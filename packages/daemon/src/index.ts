@@ -163,6 +163,8 @@ export {
   catalogDir,
   connectedCatalogSites,
   type DailyCatalogResult,
+  type LatestCatalogDay,
+  latestCatalogDay,
   runDailyCatalogRecords,
 } from './runtime/site-catalog.ts';
 export {

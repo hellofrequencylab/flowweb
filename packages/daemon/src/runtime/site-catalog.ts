@@ -7,8 +7,15 @@
 // one system.backup_completed event (kind site_catalog) that says what changed in plain words; a
 // site that fails is one system.health_degraded event and the rest still run. Nothing here writes to
 // the platform, and the secret is removed from any error text before it is recorded.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type CatalogReader, openCatalogReader, recordCatalogDay } from '@fw/adapters';
+import {
+  type CatalogReader,
+  type CatalogRecord,
+  describeCatalogChange,
+  openCatalogReader,
+  recordCatalogDay,
+} from '@fw/adapters';
 import type { Reader, Writer } from '@fw/eventlog';
 import { readSites } from '@fw/ledger';
 import { redactLiterals, resolveCredential } from '../creds/index.ts';
@@ -39,6 +46,41 @@ export function catalogDir(home: string, siteId: string): string {
   if (typeof siteId !== 'string' || !SITE_ID_RE.test(siteId))
     throw new UnsafePathError(`invalid site id: ${JSON.stringify(siteId)}`);
   return join(home, 'sites', siteId, 'catalog');
+}
+
+/** FW-C-204: the newest day's record for one site, as a page can show it. */
+export interface LatestCatalogDay {
+  day: string;
+  taken_at: string;
+  /** The earlier day it was compared with; null on the first day. */
+  compared_with: string | null;
+  changes: number;
+  /** Every change as a plain sentence. */
+  summary: string[];
+  currency: string | null;
+}
+
+/**
+ * Reads the newest record a site has, or null when it has none yet. It only reads the file fwd
+ * already wrote. A record that cannot be read throws, so a damaged file is never shown as "no changes".
+ */
+export function latestCatalogDay(home: string, siteId: string): LatestCatalogDay | null {
+  const dir = catalogDir(home, siteId);
+  if (!existsSync(dir)) return null;
+  const file = readdirSync(dir)
+    .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .sort()
+    .at(-1);
+  if (!file) return null;
+  const r = JSON.parse(readFileSync(join(dir, file), 'utf8')) as CatalogRecord;
+  return {
+    day: r.date,
+    taken_at: r.taken_at,
+    compared_with: r.previous?.date ?? null,
+    changes: r.changes.length,
+    summary: r.changes.map((c) => describeCatalogChange(c, r.catalog.currency)),
+    currency: r.catalog.currency,
+  };
 }
 
 /** Today's product and price record for every site that does not have one yet. */

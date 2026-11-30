@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 191,
+    "row_count": 192,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6708,6 +6708,39 @@
         "packages/ledger/src/projects/sites.ts",
         "packages/cli/src/commands/site.ts",
         "packages/cli/src/client.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-204",
+      "title": "The daily digest lists the day's product and price changes for a connected store, says nothing on a day without any, and a page can read the newest day's changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-197"
+      ],
+      "description": "FW-C-197 keeps a daily record of what a connected store sells and for how much, and writes one event a day that says what changed. Nobody saw it unless they read the event log. This row puts the changes where people look. The query registry gains store_changes: for a project and period it returns each recorded change as one plain sentence, the total number of changes, and how many did not fit in the day's event. The daily digest (FW-C-023, FW-C-061) adds one line per change to its list of what happened, each starting with Store: and citing that query, and counts them in the headline. On a day with no changes, and on the first reading, it adds nothing and the headline does not mention the store. The digest's own check treats these lines as it treats every other: a line that repeats a recorded sentence word for word is accepted whole; any other line must still have every number reproduced, so an altered price or an invented change is refused and not published. A day with more changes than the event carries lists the first ones and says how many more are in the record. For pages, the daemon exports latestCatalogDay(home, site id): the newest record's day, the day it was compared with, the number of changes, every change as a sentence and the currency, or null when there is no record yet. It only reads the file fwd already wrote. Putting that on GET /v1/sites and on flowweb.app is done on the site host's own row. Nothing here reads or writes a platform, and no schema or contract changes.",
+      "acceptance": [
+        "On a day the store did not change, and on its first reading, the digest has no store line and its headline does not mention the store",
+        "On a day with price, compare-at, status, added and removed changes, the digest lists each as one plain sentence citing store_changes, counts them in the headline, passes its own check and is published",
+        "latestCatalogDay returns the newest day's date, the day compared with, the count, the currency and the same sentences, and null before any record exists",
+        "store_changes is a registered read-only query, and a store line with an altered price or one never recorded is refused and not published",
+        "Another project's digest never shows this store's changes",
+        "A day with more changes than one event carries lists the first ones and counts the rest"
+      ],
+      "verify_probe": "pnpm probe workstreams/digest-store-changes",
+      "files_hint": [
+        "packages/ledger/src/queries/registry.ts",
+        "packages/daemon/src/streams/digest/digest.ts",
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/digest-store-changes.test.ts"
       ],
       "origin": "new Core row"
     }
