@@ -518,6 +518,13 @@ export interface SiteConnectReport {
   event_seq?: number | null;
 }
 
+export interface SiteDoctorReport {
+  project_id: string;
+  slug: string;
+  ok: boolean;
+  checks: { name: string; status: 'pass' | 'warn' | 'fail'; detail: string }[];
+}
+
 /** What `fw supervisor run` prints. */
 export interface SupervisorRunReport {
   fire_id: string;
@@ -552,6 +559,8 @@ export interface CoreClient {
   projectBrief?(ref: string, answers?: Record<string, string | undefined>): Promise<ProjectBriefReport>;
   /** FW-C-176: with input, connect the project to a site; without, read its connection. */
   siteConnect?(ref: string, input?: SiteConnectInput): Promise<SiteConnectReport>;
+  /** FW-C-185: check a project's site connection end to end (the daemon package serves it). */
+  siteDoctor?(ref: string): Promise<SiteDoctorReport>;
   /** Run commands: optional, because only a provider with the runtime (the daemon) serves them. */
   runStart?(code: string, opts?: RunStartOptions): Promise<RunStartReport>;
   runList?(opts?: { status?: string; limit?: number }): Promise<RunSummary[]>;
