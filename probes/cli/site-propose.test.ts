@@ -13,6 +13,7 @@
 //   3. fw site proposals lists it, and the site's propose log records it.
 //   4. A viewer is refused with nothing left behind, and the refusal is in the propose log.
 //   5. The mirror FlowWeb keeps of a site's repository is cloned once and brought up to date after.
+//      It sits outside the folders a backup carries, and an address holding a token is refused.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -154,12 +155,13 @@ describe('FW-C-187 fw site propose', () => {
 
   test("5. the mirror of a site's repository is cloned once, then kept up to date", async () => {
     const dir = await siteRepoMirror(home, 'prj_mirror', bare);
-    expect(dir).toBe(join(home, 'sites', 'prj_mirror', 'repo.git'));
+    expect(dir).toBe(join(home, 'cache', 'site-repos', 'prj_mirror.git'));
     const head = () => g(dir, 'rev-parse', 'main').trim();
     expect(head()).toBe(g(bare, 'rev-parse', 'main').trim());
     g(checkout, 'commit', '--quiet', '--allow-empty', '-m', 'a later release');
     g(checkout, 'push', '--quiet', 'origin', 'main');
     expect(await siteRepoMirror(home, 'prj_mirror', bare)).toBe(dir);
     expect(head()).toBe(g(checkout, 'rev-parse', 'main').trim());
+    await expect(siteRepoMirror(home, 'prj_t', 'https://user:token@example.invalid/r.git')).rejects.toThrow(/token/);
   });
 });
