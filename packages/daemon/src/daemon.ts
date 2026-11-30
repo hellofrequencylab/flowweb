@@ -17,6 +17,7 @@ import {
   type ProjectAdd,
   parkRow,
   type SiteConnectInput,
+  siteOf,
 } from '@fw/ledger';
 import { ApiError, sendError } from './api/http.ts';
 import { buildRouter, principalOf, type RunStartBody } from './api/routes.ts';
@@ -62,6 +63,7 @@ import { runStart } from './pipeline/run-start.ts';
 import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
+import { projectProposals, proposeForProject } from './sites/propose-project.ts';
 import {
   DIGEST_STREAM_KEY,
   digestDue,
@@ -461,6 +463,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       label: (ref, change) => labelProject(writer, ref, change),
       brief: (ref, answers) => briefProject(writer, ref, answers),
       site: (ref, input) => connectSite(writer, ref, input as unknown as SiteConnectInput),
+    },
+    sites: {
+      propose: (ref, body) =>
+        proposeForProject(siteOf(writer, ref), body, {
+          home: fwHome,
+          ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
+        }),
+      proposals: (ref) => projectProposals(fwHome, siteOf(writer, ref)),
     },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),

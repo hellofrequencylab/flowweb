@@ -1,0 +1,39 @@
+{
+  "id": "FW-C-187",
+  "title": "fw site propose and fwd's proposal routes hand a connected project's playground changes over for sign-off, and list what has been proposed",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "L",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-180",
+    "FW-C-185"
+  ],
+  "description": "FW-C-180 added the Propose step as a function nothing called. This row gives it two doors. fw site propose <project> --copy <id> --title <t> --by <person> reads the project's site connection, opens the site the one guarded way, and runs Propose against the site's repository: a checkout named with --repo-dir, or a bare mirror FlowWeb keeps under $FW_HOME/sites/<project>/repo.git, cloned from the connection's repository on first use and brought up to date on every call. fw site proposals <project> lists what has been proposed. fwd serves the same two things at POST and GET /v1/projects/{id}/site/proposals for the relay, with the CLI token only; the route never accepts a folder path from the caller. Every proposal and every refusal is appended to $FW_HOME/sites/<project>/propose-log.jsonl, and an error from the platform is scrubbed of the secret before it is shown. Nothing here publishes or records an approval decision.",
+  "acceptance": [
+    "A connected site starts with no proposals",
+    "fw site propose makes a preview copy holding live plus the playground's change, opens a pull request with exactly that change, and prints the approval ask bound to the preview's content",
+    "The live site is not written, nothing is published or deleted, client-owned files are left out, and the secret is in no output",
+    "fw site proposals lists the proposal and the propose log records it",
+    "A viewer is refused with nothing left behind, and the refusal is logged",
+    "The mirror of the site's repository is cloned once and brought up to date after"
+  ],
+  "verify_probe": "pnpm probe cli/site-propose",
+  "files_hint": [
+    "packages/daemon/src/sites/propose-project.ts",
+    "packages/daemon/src/index.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/local-client.ts",
+    "packages/daemon/test/site-proposals-api.test.ts",
+    "packages/cli/src/client.ts",
+    "packages/cli/src/commands/site.ts",
+    "packages/cli/src/commands/system.ts",
+    "packages/cli/test/main.test.ts"
+  ],
+  "origin": "new Core row"
+}
