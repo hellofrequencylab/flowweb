@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 185,
+    "row_count": 186,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6498,6 +6498,38 @@
       "verify_probe": "pnpm probe policy/site-actions",
       "files_hint": [
         "contracts-core/core-policy.yaml"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-177",
+      "title": "Playgrounds: each person gets one private copy of the live site to change, with a preview link and a reset that puts it back to live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "A client's people need somewhere to try changes to their website where a mistake costs nothing. This row gives each person a playground: one copy of the live site that is theirs, made through the site guard from FW-C-173, so the live site is never written and nothing is deleted. A playground is an ordinary copy on the platform whose name ends in a marker holding a short hash of the member id and a generation number; FlowWeb keeps no record of its own, so there is nothing to drift from the site, and the member id never reaches the platform. Opening a playground twice returns the same copy. A write through this module can only land in the caller's own playground. Reset puts every file back to the live site's version as it is now, client-owned files included; because the port cannot remove a file, a playground that holds files the live site does not have is reset by starting the next generation from live and leaving the old copy where it is. A playground that someone made live on the platform is no longer treated as one. An optional limit on how many copies the site may hold refuses a new playground before any copy is made. Every creation, reset and refusal is reported as an event. This is the library only: the commands and pages that call it arrive with fw site connect (FW-C-176) and the client side on flowweb.app (FW-C-182).",
+      "acceptance": [
+        "Opening a playground gives a copy identical to the live site with a preview link, and opening again makes no second copy",
+        "Two people get two copies, and a write for one changes neither the other's copy nor the live site",
+        "The member id does not appear in the copy's name on the platform",
+        "Reset makes the same copy match the live site as it is now, client-owned files included",
+        "A reset that would need a delete starts a new copy from live and keeps the old one",
+        "A playground that was made live is never written, and the person gets a new one",
+        "A missing person, a reset with no playground and a playground past the copy limit are refused and reported as events",
+        "The module has no delete"
+      ],
+      "verify_probe": "pnpm probe sites/playground",
+      "files_hint": [
+        "packages/daemon/src/sites/playground.ts",
+        "packages/daemon/test/sites-playground.test.ts"
       ],
       "origin": "new Core row"
     }
