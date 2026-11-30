@@ -200,3 +200,19 @@ export {
   type ShopifyExec,
   type ShopifySiteOptions,
 } from './shopify/site.ts';
+export {
+  type Catalog,
+  type CatalogChange,
+  type CatalogDayResult,
+  type CatalogEvent,
+  type CatalogProduct,
+  type CatalogReader,
+  type CatalogRecord,
+  type CatalogVariant,
+  catalogHash,
+  describeCatalogChange,
+  diffCatalog,
+  normalizeCatalog,
+  type RecordCatalogOptions,
+  recordCatalogDay,
+} from './site/catalog.ts';

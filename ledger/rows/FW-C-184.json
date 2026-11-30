@@ -1,0 +1,30 @@
+{
+  "id": "FW-C-184",
+  "title": "A read-only daily record of a client's products and prices: each day is kept and the changes since the day before are named in plain words, where the platform offers it",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P2",
+  "size": "M",
+  "lane": "adapters",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-173"
+  ],
+  "description": "The safe workspace epic protects how a client's site looks. Products, prices and whether a product is on sale are edited in the platform's own admin and go live the moment they are saved, so FlowWeb cannot hold them behind an approval. This row adds the safety net the plan names for that gap: a read-only daily record, built vendor-blind beside the site port. A platform that lets products be read gives a CatalogReader, which has one method and it reads; there is no write. recordCatalogDay keeps one file per day holding the full catalog (products, options, SKUs, prices, compare-at prices, status), the changes since the most recent earlier day with the values before and after, and the hash of the record before it, and returns the changes as plain sentences. A day is written once and never replaced or removed; a second run the same day returns the first record. A reading that fails records nothing, so a half-read catalog is never taken for removed products. A platform with no reader is reported as not offered. Every outcome is reported as an event. No daemon, CLI, schema or policy change here: the reader for the first real platform is its own row, and the daily trigger and the place the records live in a FlowWeb home arrive with the daily snapshot of the live site.",
+  "acceptance": [
+    "The first day records the catalog with no changes; the next day names exactly the price, status, added and removed changes with the values before and after",
+    "A day's record is written once, earlier records never change or disappear, and each record carries the hash of the one before it",
+    "The record never calls anything on a reader except its one read",
+    "A reading that fails records nothing; a platform with no reader is reported as not offered and nothing is written",
+    "Recorded, already recorded, failed and not offered are each reported as an event"
+  ],
+  "verify_probe": "pnpm probe adapters/site-catalog",
+  "files_hint": [
+    "packages/adapters/src/site/catalog.ts",
+    "packages/adapters/src/index.ts",
+    "packages/adapters/test/site-catalog.test.ts"
+  ],
+  "origin": "new Core row"
+}
