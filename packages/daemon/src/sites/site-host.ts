@@ -239,7 +239,12 @@ export function createSiteHost(d: SiteHostDeps) {
           content_hash: x.preview.content_hash,
           proposed_by: x.proposer.id,
         };
-        return publishProposal({ ...releaseCtx(s), gitHost: await gitHostOf(s) }, proposal, approvalOf(body));
+        const gitHost = await gitHostOf(s);
+        return publishProposal(
+          { ...releaseCtx(s), ...(gitHost ? { gitHost } : {}) },
+          proposal,
+          approvalOf(body),
+        );
       }),
 
     /** POST .../site/releases/{rid}/restore { approval }: undo to a kept release. */
