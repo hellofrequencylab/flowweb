@@ -193,6 +193,15 @@ export function routeAdapter(
   return routeWith(table, request, { ...opts, registry: opts.registry ?? adapterRegistry() });
 }
 export {
+  createShopifyCatalog,
+  SHOPIFY_ADMIN_API_VERSION,
+  SHOPIFY_CATALOG_QUERY,
+  SHOPIFY_SCOPES_QUERY,
+  SHOPIFY_TOKEN_HEADER,
+  type ShopifyCatalogOptions,
+  type ShopifyFetch,
+} from './shopify/catalog.ts';
+export {
   type CliResult,
   createShopifySite,
   SHOPIFY_FORBIDDEN_ARGS,
