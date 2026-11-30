@@ -12,6 +12,7 @@ import type { SitePlatform } from '@fw/adapters';
 import type { Reader } from '@fw/eventlog';
 import { loadRemoteApprovals, readSites, type SiteConnection, siteOf } from '@fw/ledger';
 import { findPolicy, loadPolicy } from '@fw/policy';
+import { latestCatalogDay } from '../runtime/site-catalog.ts';
 import { openConnectedSite } from '../runtime/site-open.ts';
 import { createPlaygrounds, parsePlaygroundName } from './playground.ts';
 import { listProposals, readProposal } from './propose.ts';
@@ -150,6 +151,14 @@ export function createSiteHost(d: SiteHostDeps) {
             approved_by: r.approved_by,
             current: r.current,
           })),
+          // FW-C-206: the store's newest product and price record. A damaged record says so, never "no changes".
+          catalog_changes: (() => {
+            try {
+              return latestCatalogDay(d.home, projectId);
+            } catch (e) {
+              return { error: `the product and price record could not be read: ${(e as Error).message}` };
+            }
+          })(),
           error: null as string | null,
         };
         try {

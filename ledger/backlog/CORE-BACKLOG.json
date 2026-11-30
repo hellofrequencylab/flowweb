@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 197,
+    "row_count": 198,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6908,6 +6908,33 @@
         "packages/daemon/src/runtime/site-catalog.ts",
         "packages/daemon/src/index.ts",
         "packages/daemon/test/digest-store-changes.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-206",
+      "title": "The client page shows the store's newest product and price changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "S",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-198",
+        "FW-C-204"
+      ],
+      "description": "GET /v1/sites gains catalog_changes for each site: the newest daily product and price record (its day, the day it was compared with, how many changes, each change as a sentence, and the currency), or null before the first record. A record that cannot be read shows as an error on that site, never as no changes, and the rest of the list still answers. The relay already mirrors GET /v1/sites, so the page can show it.",
+      "acceptance": [
+        "A site with no record shows catalog_changes as null",
+        "After two days, catalog_changes names the newest day, the day before it, the count, and each change as a sentence",
+        "A damaged record shows as an error on that site, and the list still answers"
+      ],
+      "verify_probe": "pnpm probe sites/site-catalog-view",
+      "files_hint": [
+        "packages/daemon/src/sites/site-host.ts"
       ],
       "origin": "new Core row"
     }
