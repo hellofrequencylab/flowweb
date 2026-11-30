@@ -236,6 +236,7 @@ aff6fd907ad1c2f77a321ceba0491f5181dd7179e69fb423ad193c987d9df566  probes/sites/p
 69a25f24e62d66f1f1bf79baf82b745b3f1dc065e62eda8b579c0e53302cb0e0  probes/sites/publish-live-edits.test.ts
 8ef36cfa2a16765c9923c675a1e08a4f11238dd8bf917534ea2c7e77af39d002  probes/sites/publish-undo.test.ts
 648077098fe56b32058ec6c2b15bffdc37caf45b587d98b13f75bd2fec32b322  probes/sites/site-catalog-view.test.ts
+e95600c23b8def283b6ab18e445b419d0a5e784c22cfb3cf2a6a453073cfb7ca  probes/sites/site-publish-guard.test.ts
 3a9e35a4ada9b109da42ead0bafdc0b61b36dab1acff7d75b39018441f2b5c37  probes/sites/site-routes.test.ts
 a81090f23511ee7d542cad93633d104d9c7d082d1fc67e281091379190104f5f  probes/ui/agent-team.mjs
 26a76d1c1ee4a73873761e9d57586d59ddf154758167b48419fd7938474ec393  probes/ui/agent-team.spec.tsx

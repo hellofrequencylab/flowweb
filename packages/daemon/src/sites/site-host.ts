@@ -12,10 +12,12 @@ import type { SitePlatform } from '@fw/adapters';
 import type { Reader } from '@fw/eventlog';
 import { loadRemoteApprovals, readSites, type SiteConnection, siteOf } from '@fw/ledger';
 import { findPolicy, loadPolicy } from '@fw/policy';
+import { resolveGitHost } from '../pipeline/run-start.ts';
 import { latestCatalogDay } from '../runtime/site-catalog.ts';
 import { openConnectedSite } from '../runtime/site-open.ts';
 import { createPlaygrounds, parsePlaygroundName } from './playground.ts';
 import { listProposals, readProposal } from './propose.ts';
+import { siteRepoMirror } from './propose-project.ts';
 import {
   listReleases,
   publishProposal,
@@ -32,6 +34,8 @@ export interface SiteHostDeps {
   now?: () => Date;
   /** For tests: the platform for a connection instead of opening one. */
   platformFor?: (c: SiteConnection) => SitePlatform;
+  /** For tests: the site repository's pull requests instead of the mirror's host. */
+  gitHostFor?: (c: SiteConnection, siteId: string) => Promise<ReleaseContext['gitHost']>;
 }
 
 export interface SiteComment {
@@ -85,6 +89,18 @@ export function createSiteHost(d: SiteHostDeps) {
     remote: loadRemoteApprovals(d.repoRoot, d.home),
     now,
   });
+  // FW-C-208: publish checks that no live edit is still waiting, which needs the site repository's
+  // pull requests. When they cannot be read the host is left out, and publish refuses: safe, not stuck.
+  const gitHostOf = async (s: ReturnType<typeof open>): Promise<ReleaseContext['gitHost']> => {
+    try {
+      if (d.gitHostFor) return await d.gitHostFor(s.connection, s.project_id);
+      if (!s.connection.repo_url) return undefined;
+      const cwd = await siteRepoMirror(d.home, s.project_id, s.connection.repo_url);
+      return resolveGitHost(process.env.FW_GIT_HOST, cwd, process.env);
+    } catch {
+      return undefined;
+    }
+  };
   const approvalOf = (body: Record<string, unknown>): SiteApproval => {
     const a = body.approval;
     if (!a || typeof a !== 'object')
@@ -215,7 +231,7 @@ export function createSiteHost(d: SiteHostDeps) {
 
     /** POST .../site/proposals/{pid}/publish { approval }. */
     publish: (ref: string, pid: string, body: Record<string, unknown>) =>
-      onSite(ref, (s) => {
+      onSite(ref, async (s) => {
         const x = PID.test(pid) ? readProposal(d.home, s.project_id, pid) : null;
         if (!x) throw refused('NOT_FOUND', `${s.slug} has no proposal ${pid}`);
         const proposal = {
@@ -223,7 +239,7 @@ export function createSiteHost(d: SiteHostDeps) {
           content_hash: x.preview.content_hash,
           proposed_by: x.proposer.id,
         };
-        return publishProposal(releaseCtx(s), proposal, approvalOf(body));
+        return publishProposal({ ...releaseCtx(s), gitHost: await gitHostOf(s) }, proposal, approvalOf(body));
       }),
 
     /** POST .../site/releases/{rid}/restore { approval }: undo to a kept release. */

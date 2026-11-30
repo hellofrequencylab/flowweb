@@ -1355,7 +1355,8 @@ export function buildRouter(deps: ApiDeps): Router {
     } catch (e) {
       const code = (e as { code?: unknown })?.code;
       const msg = (e as Error).message;
-      if (code === 'RELEASE_BUSY') throw new ApiError(409, 'conflict', msg, { fw_code: code });
+      if (code === 'RELEASE_BUSY' || code === 'RELEASE_LIVE_EDITS')
+        throw new ApiError(409, 'conflict', msg, { fw_code: code });
       if (code === 'RELEASE_NOT_FOUND') throw new ApiError(404, 'not_found', msg, { fw_code: code });
       if (code === 'FORBIDDEN' || (typeof code === 'string' && /^RELEASE_(APPROVAL|SELF)/.test(code)))
         throw new ApiError(403, 'forbidden', msg, { fw_code: code ?? 'FORBIDDEN' });
