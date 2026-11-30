@@ -1,0 +1,36 @@
+{
+  "id": "FW-C-190",
+  "title": "flowweb.app has a Your site page: your playground, the previews waiting for a yes and every release, with an authenticator code before an owner or admin makes one live",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "L",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-182"
+  ],
+  "description": "The page half of the client side of safe workspaces, at /site and under More. Each person sees their own playground (a private copy of the live site) with Open my playground, Propose this change and Reset to live, every open proposal with its preview link, checks and comments, and every release. Helpers propose and comment, viewers comment, and neither is shown a way to publish. An owner or admin presses Make this live or Put this back, reads what will happen to the live site, and enters a code from their authenticator app; the page verifies the code with the auth server first and only then sends the approval, which carries nothing but the target. Someone with no authenticator app is walked through setting one up there. A proposer sees why they cannot approve their own change. The page only queues requests; the database decides (FW-C-182). The passkey prompt is not built: the database accepts a passkey second factor when the auth server reports one, and the page offers the authenticator code. Until fwd serves GET /v1/sites the page says no site is connected.",
+  "acceptance": [
+    "A helper sees their own playground, proposes its changes and resets it after confirming",
+    "A helper or viewer is never shown a way to make anything live; a viewer can comment",
+    "An admin's approval is sent only after the auth server accepts a code, and carries only the target",
+    "A wrong code approves nothing, and a proposer cannot approve their own proposal",
+    "An admin puts an earlier release back the same way, and someone with no playground can make one",
+    "The page's role table agrees with the server's"
+  ],
+  "verify_probe": "pnpm probe ui/site-page",
+  "files_hint": [
+    "packages/web/src/site/SitePage.tsx",
+    "packages/web/src/site/can.ts",
+    "packages/web/src/hosted/auth.ts",
+    "packages/web/src/api/client.ts",
+    "packages/web/src/shell/routes.ts",
+    "packages/web/src/shell/Layout.tsx",
+    "packages/web/src/shell/Nav.tsx",
+    "packages/web/src/console/console-model.ts"
+  ],
+  "origin": "new Core row"
+}

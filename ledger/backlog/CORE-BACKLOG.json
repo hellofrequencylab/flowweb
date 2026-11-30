@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 188,
+    "row_count": 189,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 116
+    "new_core_rows": 117
   },
   "rows": [
     {
@@ -6606,6 +6606,42 @@
         "hosted/test/sites.test.mjs",
         "hosted/relay/fw-relay.mjs",
         "api/v1.mjs"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-190",
+      "title": "flowweb.app has a Your site page: your playground, the previews waiting for a yes and every release, with an authenticator code before an owner or admin makes one live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-182"
+      ],
+      "description": "The page half of the client side of safe workspaces, at /site and under More. Each person sees their own playground (a private copy of the live site) with Open my playground, Propose this change and Reset to live, every open proposal with its preview link, checks and comments, and every release. Helpers propose and comment, viewers comment, and neither is shown a way to publish. An owner or admin presses Make this live or Put this back, reads what will happen to the live site, and enters a code from their authenticator app; the page verifies the code with the auth server first and only then sends the approval, which carries nothing but the target. Someone with no authenticator app is walked through setting one up there. A proposer sees why they cannot approve their own change. The page only queues requests; the database decides (FW-C-182). The passkey prompt is not built: the database accepts a passkey second factor when the auth server reports one, and the page offers the authenticator code. Until fwd serves GET /v1/sites the page says no site is connected.",
+      "acceptance": [
+        "A helper sees their own playground, proposes its changes and resets it after confirming",
+        "A helper or viewer is never shown a way to make anything live; a viewer can comment",
+        "An admin's approval is sent only after the auth server accepts a code, and carries only the target",
+        "A wrong code approves nothing, and a proposer cannot approve their own proposal",
+        "An admin puts an earlier release back the same way, and someone with no playground can make one",
+        "The page's role table agrees with the server's"
+      ],
+      "verify_probe": "pnpm probe ui/site-page",
+      "files_hint": [
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/site/can.ts",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/console/console-model.ts"
       ],
       "origin": "new Core row"
     }

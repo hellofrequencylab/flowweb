@@ -18,7 +18,8 @@ export type Route =
   | 'settings'
   | 'more'
   | 'start'
-  | 'team';
+  | 'team'
+  | 'site';
 
 const EXACT: Record<string, Route> = {
   '/': 'today',
@@ -37,6 +38,7 @@ const EXACT: Record<string, Route> = {
   '/more': 'more',
   '/start': 'start',
   '/team': 'team',
+  '/site': 'site',
 };
 
 const PARAM: [string, Route][] = [

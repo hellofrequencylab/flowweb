@@ -1243,6 +1243,56 @@ export const siteSettings = {
     ownerWrite<SiteSettings>('POST', '/site-settings', edit, onQueued),
 };
 
+/**
+ * FW-C-182: a client site as the Owner's machine reports it: each person's playground, the proposals
+ * waiting for a yes, and every release. People are named by their sign-in email.
+ */
+export interface ClientSite {
+  id: string;
+  name: string;
+  platform: string;
+  live: { copy_id: string; content_hash: string; published_at: string | null } | null;
+  playgrounds: { copy_id: string; owner: string; preview_url: string | null; changed: boolean }[];
+  proposals: {
+    id: string;
+    copy_id: string;
+    content_hash: string;
+    title: string;
+    note: string;
+    proposed_by: string;
+    created_at: string;
+    preview_url: string | null;
+    pr_url: string | null;
+    checks: 'running' | 'passed' | 'failed';
+    status: 'open' | 'published' | 'declined' | 'stale';
+    comments: { by: string; at: string; text: string }[];
+  }[];
+  releases: {
+    id: string;
+    copy_id: string;
+    content_hash: string;
+    published_at: string | null;
+    approved_by: string | null;
+    current: boolean;
+  }[];
+}
+export const clientSites = {
+  /** No site connected yet (an older machine, or none set up) reads as an empty list. */
+  list: async (): Promise<{ data_as_of: string; sites: ClientSite[] }> => {
+    try {
+      const e = await get<ClientSite[]>('/sites');
+      return { data_as_of: e.as_of, sites: e.data };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404)
+        return { data_as_of: new Date().toISOString(), sites: [] };
+      throw e;
+    }
+  },
+  /** One site change: queued for the Owner's machine, and this waits for its answer. */
+  ask: (site: string, path: string, body: unknown, onQueued?: () => void) =>
+    ownerWrite<unknown>('POST', `/sites/${enc(site)}/${path}`, body, onQueued),
+};
+
 /** FW-C-092: what the AI console sends about the page, and what it gets back. */
 export interface ConsoleQuestion {
   question: string;
