@@ -17,8 +17,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { openStore, sha256Hex, type Writer } from '@fw/eventlog';
 
-/** Directories of the home that a backup carries, besides the database. */
-export const BACKUP_DIRS = ['config', 'policy', 'flows'] as const;
+/** Directories of the home that a backup carries, besides the database. FW-C-178: sites/ holds the
+ * daily snapshots of each client's live site (runtime/site-snapshot.ts). */
+export const BACKUP_DIRS = ['config', 'policy', 'flows', 'sites'] as const;
 const DB_IN_TAR = 'db/fw.sqlite';
 const MANIFEST = 'fw-backup.json';
 

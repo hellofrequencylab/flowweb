@@ -61,6 +61,11 @@ import { rewriteDraft } from './overseer/rewrite.ts';
 import { runStart } from './pipeline/run-start.ts';
 import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
+import {
+  connectedSnapshotSites,
+  runDailySiteSnapshots,
+  type SnapshotSource,
+} from './runtime/site-snapshot.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
 import {
   DIGEST_STREAM_KEY,
@@ -115,6 +120,10 @@ export interface DaemonOptions {
   beforeListen?: (writer: Writer) => void;
   /** Admits or holds each stream fire. Default: every fire is admitted. */
   onFire?: OnFire;
+  /** FW-C-178: the sites that get one live-site snapshot a day. Default: every connected site. */
+  snapshotSites?: () => Promise<readonly { site_id: string; site: SnapshotSource }[]>;
+  /** How often to check whether a site snapshot is due. Default one hour. */
+  siteSnapshotCheckMs?: number;
 }
 
 export interface Daemon {
@@ -371,6 +380,30 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_HOST_MOMENTS_EVERY_MS) || 300_000,
   );
   hostMomentsTimer.unref();
+  // ---- daily live-site snapshots (FW-C-178) ---------------------------------------------------
+  // Checked soon after start and then hourly, so a day missed while fwd was off is taken on return.
+  // A site that already has today's snapshot is skipped; a failing site is recorded and logged.
+  let snapshotting = false;
+  const snapshotSitesNow = (): void => {
+    if (snapshotting) return;
+    snapshotting = true;
+    const fail = (e: unknown) => log(`site-snapshot: run failed: ${(e as Error)?.message ?? e}`);
+    const connected = async () => connectedSnapshotSites(writer, fwHome, process.env.FW_SITE_CLI_BIN);
+    (opts.snapshotSites ?? connected)()
+      .then((sites) => runDailySiteSnapshots(fwHome, writer, sites))
+      .then((rs) => {
+        for (const r of rs)
+          if (r.error) log(`site-snapshot: ${r.site_id} failed: ${r.error}`);
+          else if (r.taken) log(`site-snapshot: ${r.site_id} saved for ${r.day}`);
+      }, fail)
+      .finally(() => {
+        snapshotting = false;
+      });
+  };
+  const firstSiteSnapshot = setTimeout(snapshotSitesNow, 10_000);
+  firstSiteSnapshot.unref();
+  const siteSnapshotTimer = setInterval(snapshotSitesNow, opts.siteSnapshotCheckMs ?? 3_600_000);
+  siteSnapshotTimer.unref();
 
   // ---- auth --------------------------------------------------------------------------------
   const pairing = new PairingStore(join(fwHome, 'pairing'));
@@ -542,6 +575,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearTimeout(firstReview);
     clearInterval(reviewTimer);
     clearInterval(hostMomentsTimer);
+    clearTimeout(firstSiteSnapshot);
+    clearInterval(siteSnapshotTimer);
     try {
       writer.appendEvent({
         type: 'system.stopped',
@@ -663,6 +698,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearTimeout(firstReview);
     clearInterval(reviewTimer);
     clearInterval(hostMomentsTimer);
+    clearTimeout(firstSiteSnapshot);
+    clearInterval(siteSnapshotTimer);
     for (const end of [...streams]) end();
     await new Promise<void>((ok) => {
       server.close(() => ok());
