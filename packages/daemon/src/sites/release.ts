@@ -186,7 +186,7 @@ function load(ctx: ReleaseContext, refuse: (code: ReleaseErrorCode, detail: stri
 }
 
 /**
- * FW-C-206: an edit a client made straight on the live site is raised as a pull request by the daily
+ * FW-C-210: an edit a client made straight on the live site is raised as a pull request by the daily
  * live-edit catch. If that pull request was closed without merging, the edit is on the live site and
  * nowhere in the record, and a publish could overwrite it for good. So a publish waits. It reads the
  * newest daily record ($FW_HOME/sites/<site>/live-edits/<day>.json): no record or `none` is clear; a

@@ -1,4 +1,4 @@
-// Probe for FW-C-206 (no publish over a client's live edit that was raised and then closed without
+// Probe for FW-C-210 (no publish over a client's live edit that was raised and then closed without
 // merging): `pnpm probe sites/publish-live-edits`. Tier 0.
 // Surfaces: publishProposal and restoreRelease from packages/daemon/src/sites/release.ts, the fake site
 // behind guardSite, the real contracts-core/core-policy.yaml, and the daily live-edit record
@@ -86,7 +86,7 @@ beforeEach(() => {
   events.length = 0;
 });
 
-describe('FW-C-206 publishing waits for unmerged live edits', () => {
+describe('FW-C-210 publishing waits for unmerged live edits', () => {
   test('1. no record, or a newest record with no live edits, lets a publish through', async () => {
     expect(await tryPublish()).toBe('published');
     record('2026-12-02', { format: 1, site_id: SITE, outcome: 'none', branch: null });
