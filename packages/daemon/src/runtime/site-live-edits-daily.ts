@@ -3,7 +3,7 @@
 // After the daily snapshot (FW-C-178) has saved a site's live files, this compares that snapshot
 // with the site's repository and raises any difference as one pull request (catchLiveEdits,
 // FW-C-179). It reads the snapshot, so the platform is read once a day and never written. The
-// repository is the bare mirror FlowWeb keeps under $FW_HOME/sites/<project>/repo.git unless the
+// repository is the bare mirror FlowWeb keeps under $FW_HOME/cache/site-repos/<project>.git unless the
 // caller names a checkout.
 //
 //   $FW_HOME/sites/<site_id>/live-edits/<YYYY-MM-DD>.json   what that day's check found
@@ -47,12 +47,19 @@ export interface DailyLiveEditOptions {
 
 /**
  * The bare mirror of a site's repository, cloned on first use and brought up to date on every call.
- * Same place and same commands as the Propose step, so the two share one mirror. Nothing is pruned.
+ * Same place and same commands as the Propose step, so the two share one mirror. It lives under
+ * cache/, which backups skip: it can always be cloned again. An address that carries a user name
+ * or token is refused, so no credential is ever written into the mirror's config.
  */
 async function repoMirror(home: string, siteId: string, repoUrl: string): Promise<string> {
-  const dir = join(home, 'sites', siteId, 'repo.git');
-  if (!existsSync(dir)) await git(join(dir, '..'), ['clone', '--quiet', '--bare', '--', repoUrl, dir]);
-  else await git(dir, ['fetch', '--quiet', 'origin', '+refs/heads/*:refs/heads/*']);
+  if (/^[a-z][a-z0-9+.-]*:\/\/[^/]*@/i.test(repoUrl))
+    throw new Error('the repository address carries a user name or token; connect it again without one');
+  const parent = join(home, 'cache', 'site-repos');
+  const dir = join(parent, `${siteId}.git`);
+  if (!existsSync(dir)) {
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    await git(parent, ['clone', '--quiet', '--bare', '--', repoUrl, dir]);
+  } else await git(dir, ['fetch', '--quiet', 'origin', '+refs/heads/*:refs/heads/*']);
   return dir;
 }
 

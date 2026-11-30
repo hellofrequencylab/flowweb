@@ -7,12 +7,12 @@
 // Proves:
 //   1. Before today's snapshot exists nothing is checked: no pull request, no record, no mirror.
 //   2. After the snapshot, a live edit is raised as one pull request holding the live version, from
-//      a mirror kept under $FW_HOME/sites/<id>/repo.git. The day's finding is recorded on disk, one
+//      a mirror kept under $FW_HOME/cache/site-repos/<id>.git, outside what backups carry. The day's finding is recorded on disk, one
 //      reconciler.drift_detected event is written, and the platform is not read again.
 //   3. A second pass the same day does nothing more.
 //   4. A site with no repository is reported and skipped; a site whose repository cannot be reached
-//      is one system.health_degraded event and no record, the other sites still run, and the next
-//      pass tries it again.
+//      or whose address carries a user name or token is one system.health_degraded event and no
+//      record, the other sites still run, and the next pass tries a failed site again.
 //   5. The next day the mirror is brought up to date first: once the pull request has merged, a day
 //      with no new live edit raises nothing; a further live edit raises a new pull request.
 //   6. fwd runs the catch on its own after the snapshot, with no command from anyone.
@@ -110,6 +110,7 @@ describe('the daily live-edit catch (FW-C-199)', () => {
       expect(await runDaily!(home, w, { connections, now: DAY1 })).toEqual([]);
       expect(await host.listPullRequests()).toEqual([]);
       expect(existsSync(join(home, 'sites', 'shop'))).toBe(false);
+      expect(existsSync(join(home, 'cache'))).toBe(false);
 
       // 2. after the snapshot
       await takeSiteSnapshot(home, 'shop', site, { now: DAY1 });
@@ -121,7 +122,7 @@ describe('the daily live-edit catch (FW-C-199)', () => {
       expect(prs[0]).toMatchObject({ state: 'open', base: 'main', url: first[0]!.pr_url });
       expect(g(host.barePath, 'show', `${prs[0]!.head}:templates/index.json`)).toBe('{"order":["hero","sale"]}');
       expect(g(host.barePath, 'show', `${prs[0]!.head}:README.md`)).toBe('how we work');
-      expect(existsSync(join(home, 'sites', 'shop', 'repo.git', 'HEAD'))).toBe(true);
+      expect(existsSync(join(home, 'cache', 'site-repos', 'shop.git', 'HEAD'))).toBe(true);
       const record = JSON.parse(readFileSync(join(home, 'sites', 'shop', 'live-edits', '2026-12-01.json'), 'utf8'));
       expect(record).toMatchObject({ outcome: 'raised', pr_url: first[0]!.pr_url, edits: { changed: ['templates/index.json'] } });
       expect(count(w, 'reconciler.drift_detected')).toBe(1);
@@ -155,7 +156,12 @@ describe('the daily live-edit catch (FW-C-199)', () => {
     const s = store();
     const w = s.writer!;
     const missing = join(tmp, 'not-there.git');
-    const connections = { norepo: conn(null), broken: conn(missing), shop: conn(host.barePath) };
+    const connections = {
+      norepo: conn(null),
+      broken: conn(missing),
+      token: conn(`https://${['someone', 'made-up'].join(':')}@git.example/shop.git`),
+      shop: conn(host.barePath),
+    };
     try {
       for (const id of Object.keys(connections)) {
         const { site, clientEdits } = shop();
@@ -166,9 +172,13 @@ describe('the daily live-edit catch (FW-C-199)', () => {
       expect(rs.map((r) => [r.site_id, r.outcome])).toEqual([
         ['norepo', 'no_repo'],
         ['broken', 'failed'],
+        ['token', 'failed'],
         ['shop', 'raised'],
       ]);
-      expect(count(w, 'system.health_degraded')).toBe(1);
+      expect(rs[2]!.error).toMatch(/user name or token/);
+      expect(rs[2]!.error).not.toContain('made-up');
+      expect(existsSync(join(home, 'cache', 'site-repos', 'token.git'))).toBe(false);
+      expect(count(w, 'system.health_degraded')).toBe(2);
       expect(existsSync(join(home, 'sites', 'broken', 'live-edits', '2026-12-01.json'))).toBe(false);
       expect(await host.listPullRequests()).toHaveLength(1);
 
@@ -178,6 +188,7 @@ describe('the daily live-edit catch (FW-C-199)', () => {
       expect(again.map((r) => [r.site_id, r.outcome])).toEqual([
         ['norepo', 'no_repo'],
         ['broken', 'raised'],
+        ['token', 'failed'],
       ]);
       expect(await fixed.listPullRequests()).toHaveLength(1);
     } finally {
