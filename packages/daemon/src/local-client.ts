@@ -47,6 +47,7 @@ import {
 import { type BackupResult, createBackup, type RestoreResult, restoreBackup } from './runtime/backup.ts';
 import { type DoctorReport, runDoctor } from './runtime/doctor.ts';
 import { type GcReport, gcRunDirs } from './runtime/gc.ts';
+import { type SiteDoctorReport, siteDoctor } from './runtime/site-doctor.ts';
 import { type SetupReport, setupReport } from './setup/index.ts';
 import { SPEND_GROUP_NAMES, type SpendGroup, type SpendRow, spendRollup } from './spend.ts';
 
@@ -110,6 +111,8 @@ export interface DaemonCoreClient extends LocalCoreClient {
   restore(file: string): Promise<RestoreResult>;
   /** FW-C-039: GET /v1/setup from fwd, or the same report read here when fwd is down. */
   setup(): Promise<SetupReport>;
+  /** FW-C-185: checks a project's site connection end to end; reads only. */
+  siteDoctor(ref: string): Promise<SiteDoctorReport>;
 }
 
 class OwnerOnlyError extends Error {
@@ -275,6 +278,21 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
             answers,
           )
         : viaLedger(ledger.projectBrief)(ref),
+    // FW-C-176: connecting a site is a project write, so it goes to fwd when fwd holds the writer.
+    siteConnect: (ref, input) =>
+      input
+        ? viaFwdWhenLocked(
+            () => viaLedger(ledger.siteConnect)(ref, input),
+            'POST',
+            `/v1/projects/${encodeURIComponent(ref)}/site`,
+            input,
+          )
+        : viaLedger(ledger.siteConnect)(ref),
+    async siteDoctor(ref) {
+      const shown = await viaLedger(ledger.siteConnect)(ref);
+      const bin = process.env.FW_SITE_CLI_BIN;
+      return siteDoctor(shown as Parameters<typeof siteDoctor>[0], { home, ...(bin ? { bin } : {}) });
+    },
     async runStart(code, o = {}) {
       let writer: Writer;
       try {

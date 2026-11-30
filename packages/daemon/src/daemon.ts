@@ -11,10 +11,12 @@ import {
   addProject,
   briefProject,
   closeRow,
+  connectSite,
   expireDecisionItems,
   labelProject,
   type ProjectAdd,
   parkRow,
+  type SiteConnectInput,
 } from '@fw/ledger';
 import { ApiError, sendError } from './api/http.ts';
 import { buildRouter, principalOf, type RunStartBody } from './api/routes.ts';
@@ -458,6 +460,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       add: (input) => addProject(writer, input as unknown as ProjectAdd),
       label: (ref, change) => labelProject(writer, ref, change),
       brief: (ref, answers) => briefProject(writer, ref, answers),
+      site: (ref, input) => connectSite(writer, ref, input as unknown as SiteConnectInput),
     },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),
