@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 188,
+    "row_count": 189,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 116
+    "new_core_rows": 117
   },
   "rows": [
     {
@@ -6608,6 +6608,38 @@
         "packages/daemon/src/local-client.ts",
         "packages/daemon/src/index.ts",
         "packages/daemon/test/site-snapshot.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-179",
+      "title": "An edit made straight on a client's live site is caught and raised as one pull request where the client's version wins",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "A client's people can still change their live site in the platform's own editor, outside FlowWeb. If nothing notices, the next release from the record quietly undoes their work. This row adds catchLiveEdits in the daemon: it takes the live site's files (read just now, or from a daily snapshot), compares them with the record branch of the site's repository, and when they differ it pushes one branch and opens one pull request that holds the live version of every differing file, so the client's version wins and a person reviews it. A file gone from the live site is removed in the pull request only inside a top-level folder the live site has, so a README or workflow folder that was never part of the site is left alone. The branch is named by the live content and the record commit, so the same edits are raised once, including after the pull request is closed; a further live edit opens a new pull request and says so on the old one. It only reads: it never writes, copies or publishes on the site, and it leaves the repository checkout as it found it. A live file with an unsafe path is left out and reported. Every outcome (nothing to raise, raised, already raised, left out) is reported as an event. Scheduling it daily for each connected site arrives with the rows that connect a site and take the daily snapshot.",
+      "acceptance": [
+        "A live site that matches the record raises nothing, and reports that",
+        "Changed, added and removed live files become one pull request against the record whose branch holds the live version of each",
+        "Files that were never part of the site, and the repository checkout, are untouched",
+        "The live site is only read: no write, copy or publish reaches the platform",
+        "The same edits are raised once; after the pull request merges the site matches the record",
+        "A further live edit opens a new pull request and comments on the earlier one",
+        "A live file with an unsafe path is left out and reported"
+      ],
+      "verify_probe": "pnpm probe runtime/site-live-edits",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-live-edits.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-live-edits.test.ts"
       ],
       "origin": "new Core row"
     }

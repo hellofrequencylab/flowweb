@@ -158,6 +158,14 @@ export {
   weakestLevel,
 } from './runtime/sandbox.ts';
 export {
+  type CatchLiveEditsInput,
+  type CatchLiveEditsResult,
+  catchLiveEdits,
+  diffLiveAgainstRecord,
+  type LiveEditEvent,
+  type LiveEdits,
+} from './runtime/site-live-edits.ts';
+export {
   connectedSnapshotSites,
   type DailySnapshotResult,
   listSiteSnapshots,
