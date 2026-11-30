@@ -133,7 +133,8 @@ async function snapshot() {
   const site = await fwd('/site-settings').catch(ifFound);
   if (site) put('/site-settings', site);
   // FW-C-182: client sites with their playgrounds, proposals and releases, for the Site page.
-  const sites = await fwd('/sites').catch(ifFound);
+  // A machine that hosts no sites answers 501; that is "none", not a failed sync.
+  const sites = await fwd('/sites').catch((e) => (e?.status === 501 ? null : ifFound(e)));
   if (sites) put('/sites', sites);
   const supervisor = await fwd('/supervisor').catch(ifFound);
   if (supervisor) {
