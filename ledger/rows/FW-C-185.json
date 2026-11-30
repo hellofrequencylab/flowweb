@@ -1,0 +1,36 @@
+{
+  "id": "FW-C-185",
+  "title": "fw site doctor checks a project's site connection end to end, reading only, and the daemon gets one guarded way to open a connected site",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "cli",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-176"
+  ],
+  "description": "Split from the site connection row to stay under the size cap. fw site doctor <project> checks a connected site end to end and only reads: the adapter named by the connection exists, the credential handle resolves, the platform answers, exactly one copy is live, the client-owned files exist on live, and a repository is named. Each check is pass, warn or fail with one line; the secret is scrubbed from any platform error; it exits 1 on a failure. FW_SITE_CLI_BIN points it at the platform CLI when that is not on PATH. The adapters package gains openSitePlatform, which opens an adapter by the opaque platform name a connection stores, so the kernel never names a vendor. The daemon gains openConnectedSite, the one way any later piece (playgrounds, snapshots, publish) opens a connected site: it resolves the handle, opens the adapter, and wraps it in guardSite with the client-owned paths, so every caller gets the same safety rules.",
+  "acceptance": [
+    "Before connecting, doctor fails and names fw site connect",
+    "Connecting calls no platform",
+    "With the handle not set, doctor fails on the credential without calling the platform",
+    "With the handle set, doctor passes every check using only list and read calls, and the secret is in no output and not in the database"
+  ],
+  "verify_probe": "pnpm probe cli/site-doctor",
+  "files_hint": [
+    "packages/adapters/src/site/open.ts",
+    "packages/adapters/src/index.ts",
+    "packages/daemon/src/runtime/site-open.ts",
+    "packages/daemon/src/runtime/site-doctor.ts",
+    "packages/daemon/src/local-client.ts",
+    "packages/daemon/test/site-doctor.test.ts",
+    "packages/cli/src/commands/site.ts",
+    "packages/cli/src/commands/system.ts",
+    "packages/cli/src/client.ts",
+    "packages/cli/test/main.test.ts"
+  ],
+  "origin": "new Core row"
+}

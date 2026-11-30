@@ -27,11 +27,25 @@ import {
   type ProjectAdd,
   type ProjectAddReport,
 } from './projects/projects.ts';
+import {
+  connectSite,
+  type SiteConnectInput,
+  type SiteConnection,
+  type SiteConnectReport,
+  siteOf,
+} from './projects/sites.ts';
 import { listRows, nextRow, type RowDetail, retestCandidates, showRow } from './queries.ts';
 import type { RowView } from './rows.ts';
 import { addStream, listStreams, type StreamAddReport, type StreamView } from './streams/streams.ts';
 import { type SyncReport, syncRows } from './sync.ts';
 import { type IssueReport, issueWorkOrder } from './workorder/issue.ts';
+
+/** A project's site connection as read; connection null when it has none. */
+export interface SiteShowReport {
+  project_id: string;
+  slug: string;
+  connection: SiteConnection | null;
+}
 
 export interface LocalClientOptions {
   /** FW_HOME; default $FW_HOME or ~/.flowweb. */
@@ -61,6 +75,8 @@ export interface LocalCoreClient {
   projectAdd(input: ProjectAdd): Promise<ProjectAddReport>;
   /** FW-C-039: with answers, saves the brief (all five or nothing); without, reads it. */
   projectBrief(ref: string, answers?: Record<string, string | undefined>): Promise<BriefReport>;
+  /** FW-C-176: with input, connects the project to a site; without, reads its connection. */
+  siteConnect(ref: string, input?: SiteConnectInput): Promise<SiteConnectReport | SiteShowReport>;
   close(): void;
 }
 
@@ -142,6 +158,9 @@ export function createCoreClient(opts: LocalClientOptions): LocalCoreClient {
     },
     async projectBrief(ref, answers) {
       return answers ? briefProject(writer(), ref, answers) : getBrief(reader(), ref);
+    },
+    async siteConnect(ref, input) {
+      return input ? connectSite(writer(), ref, input) : siteOf(reader(), ref);
     },
     close() {
       store?.close();

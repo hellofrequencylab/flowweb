@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 185,
+    "row_count": 187,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6498,6 +6498,80 @@
       "verify_probe": "pnpm probe policy/site-actions",
       "files_hint": [
         "contracts-core/core-policy.yaml"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-176",
+      "title": "fw site connect ties a project to its live site, the credential handle that opens it, its repository and the files the client owns",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-175"
+      ],
+      "description": "Before FlowWeb can make playgrounds or publish for a client, a project has to know which live site it looks after. fw site connect <project> saves the site's platform (an adapter name the adapters package resolves, so the kernel stays vendor-blind), its address, a credential handle (never the secret: anything that is not a crd_ handle is refused), the repository its files are kept in, and the files the client owns (globs copied from live and never authored, refused when absolute or escaping). It is stored in settings('site_connections') keyed by project id, so no schema change, and every change writes one project.updated event; when fwd holds the writer the CLI hands the write to it (POST /v1/projects/{id}/site, CLI token only). fw site show prints it. Connecting calls no platform; checking the connection against the live site is the next row (fw site doctor).",
+      "acceptance": [
+        "A project starts with no site",
+        "A secret instead of a credential handle, or an owned path outside the site, is refused and nothing is saved",
+        "connect saves platform, site, handle, repository and client-owned files; show returns them; the same values again change nothing",
+        "A refused secret never reaches the database"
+      ],
+      "verify_probe": "pnpm probe cli/site-connect",
+      "files_hint": [
+        "packages/ledger/src/projects/sites.ts",
+        "packages/ledger/src/index.ts",
+        "packages/ledger/src/local-client.ts",
+        "packages/ledger/test/sites.test.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/src/main.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-185",
+      "title": "fw site doctor checks a project's site connection end to end, reading only, and the daemon gets one guarded way to open a connected site",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-176"
+      ],
+      "description": "Split from the site connection row to stay under the size cap. fw site doctor <project> checks a connected site end to end and only reads: the adapter named by the connection exists, the credential handle resolves, the platform answers, exactly one copy is live, the client-owned files exist on live, and a repository is named. Each check is pass, warn or fail with one line; the secret is scrubbed from any platform error; it exits 1 on a failure. FW_SITE_CLI_BIN points it at the platform CLI when that is not on PATH. The adapters package gains openSitePlatform, which opens an adapter by the opaque platform name a connection stores, so the kernel never names a vendor. The daemon gains openConnectedSite, the one way any later piece (playgrounds, snapshots, publish) opens a connected site: it resolves the handle, opens the adapter, and wraps it in guardSite with the client-owned paths, so every caller gets the same safety rules.",
+      "acceptance": [
+        "Before connecting, doctor fails and names fw site connect",
+        "Connecting calls no platform",
+        "With the handle not set, doctor fails on the credential without calling the platform",
+        "With the handle set, doctor passes every check using only list and read calls, and the secret is in no output and not in the database"
+      ],
+      "verify_probe": "pnpm probe cli/site-doctor",
+      "files_hint": [
+        "packages/adapters/src/site/open.ts",
+        "packages/adapters/src/index.ts",
+        "packages/daemon/src/runtime/site-open.ts",
+        "packages/daemon/src/runtime/site-doctor.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/test/site-doctor.test.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/test/main.test.ts"
       ],
       "origin": "new Core row"
     }
