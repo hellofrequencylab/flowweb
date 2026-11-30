@@ -1282,6 +1282,14 @@ export interface ClientSite {
     approved_by: string | null;
     current: boolean;
   }[];
+  /** FW-C-207: the newest daily record of product and price changes. Null before the first record. */
+  catalog_changes?: SiteCatalogChanges | { error: string } | null;
+}
+export interface SiteCatalogChanges {
+  day: string;
+  taken_at?: string;
+  compared_with?: string | null;
+  summary: string[];
 }
 export const clientSites = {
   /** No site connected yet (an older machine, or none set up) reads as an empty list. */

@@ -20,6 +20,7 @@ import { Empty, ResourceView } from '../ui-kit/honest';
 import { PageHead, SectionHead } from '../ui-kit/page';
 import { AskChange } from './AskChange';
 import { personKey, siteCan } from './can';
+import { StoreChanges } from './StoreChanges';
 
 type Proposal = ClientSite['proposals'][number];
 type Ask = (path: string, body: unknown, done: string) => Promise<boolean>;
@@ -151,6 +152,7 @@ function SiteView({ site, role, reload }: { site: ClientSite; role: string | nul
           ))}
         </ul>
       </div>
+      <StoreChanges changes={site.catalog_changes} />
     </section>
   );
 }
