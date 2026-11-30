@@ -157,6 +157,14 @@ export {
   spawnInSandbox,
   weakestLevel,
 } from './runtime/sandbox.ts';
+export {
+  type CatchLiveEditsInput,
+  type CatchLiveEditsResult,
+  catchLiveEdits,
+  diffLiveAgainstRecord,
+  type LiveEditEvent,
+  type LiveEdits,
+} from './runtime/site-live-edits.ts';
 export { AGENT_INSTRUCTION_FILES, TIER0_PATHS } from './runtime/tier0.ts';
 export {
   type CreateWorktreeResult,
