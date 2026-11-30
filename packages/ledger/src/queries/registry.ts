@@ -1,6 +1,8 @@
 // The query registry (FW-C-023): named, read-only, parameterised SQL whose results a report may cite as
 // `[q:<id>]`. Every query takes :project, :from and :to (ISO timestamps, from inclusive, to exclusive),
-// returns numeric columns, and is hashed so a reader can tell a recompute saw the same rows.
+// returns numeric columns, and is hashed so a reader can tell a recompute saw the same rows. A query may
+// also return whole sentences as text (FW-C-204); a report line that repeats one word for word is checked
+// against it as a whole.
 import { canonicalJson, type Reader, sha256Hex } from '@fw/eventlog';
 import { LedgerError } from '../errors.ts';
 
@@ -25,6 +27,11 @@ export interface QueryResult {
 /** Events that describe work, not the digest describing it. */
 const WORK_EVENTS = `project_id = :project AND ts >= :from AND ts < :to AND type NOT LIKE 'digest.%'`;
 
+// FW-C-204: the day's product and price changes, as recorded by the daily site catalog run. A site's
+// id is its project id. One row per recorded sentence, cut to fit a report line.
+const catalogEvents = (t: string) =>
+  `${t}type = 'system.backup_completed' AND json_extract(${t}payload, '$.kind') = 'site_catalog'
+   AND json_extract(${t}payload, '$.site_id') = :project AND ${t}ts >= :from AND ${t}ts < :to`;
 export const QUERIES: readonly RegisteredQuery[] = [
   {
     id: 'activity',
@@ -63,6 +70,17 @@ export const QUERIES: readonly RegisteredQuery[] = [
            AND status IN ('claimed','running','verifying','awaiting_approval','merging','watching')) AS active,
         wip_limit AS wip_limit
       FROM projects WHERE id = :project AND :from <= :to`,
+  },
+  {
+    id: 'store_changes',
+    title: 'Product and price changes recorded in the period',
+    sql: `SELECT 'Store: ' || substr(c.value, 1, 200) AS line, t.changes AS changes, t.more AS more
+      FROM (SELECT coalesce(sum(json_extract(payload, '$.changes')), 0) AS changes,
+          coalesce(sum(json_extract(payload, '$.changes') - json_array_length(payload, '$.summary')), 0) AS more
+        FROM events WHERE ${catalogEvents('')}) t
+      LEFT JOIN (SELECT e.seq AS seq, j.key AS key, j.value AS value
+        FROM events e, json_each(e.payload, '$.summary') j WHERE ${catalogEvents('e.')}) c ON 1 = 1
+      ORDER BY c.seq, c.key`,
   },
 ];
 

@@ -371,11 +371,10 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
       // The last backup is read from the event log; no database yet means no backup either.
       let lastBackupAt: string | null = null;
       if (existsSync(path)) {
-        const row = open(false)
-          .reader()
-          .get<{ ts: string }>(
-            "SELECT ts FROM events WHERE type = 'system.backup_completed' ORDER BY seq DESC LIMIT 1",
-          );
+        const row = open(false).reader().get<{ ts: string }>(
+          // FW-C-178: a site snapshot is not a backup of this home, so it does not count here.
+          "SELECT ts FROM events WHERE type = 'system.backup_completed' AND json_extract(payload, '$.kind') IS NULL ORDER BY seq DESC LIMIT 1",
+        );
         lastBackupAt = row?.ts ?? null;
       }
       return runDoctor(home, { repoDir, lastBackupAt });

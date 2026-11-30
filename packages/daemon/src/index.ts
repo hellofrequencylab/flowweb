@@ -157,6 +157,26 @@ export {
   spawnInSandbox,
   weakestLevel,
 } from './runtime/sandbox.ts';
+export {
+  CATALOG_EVENT_LINES,
+  type CatalogSite,
+  catalogDir,
+  connectedCatalogSites,
+  type DailyCatalogResult,
+  type LatestCatalogDay,
+  latestCatalogDay,
+  runDailyCatalogRecords,
+} from './runtime/site-catalog.ts';
+export {
+  connectedSnapshotSites,
+  type DailySnapshotResult,
+  listSiteSnapshots,
+  readSiteSnapshot,
+  runDailySiteSnapshots,
+  type SiteSnapshot,
+  type SnapshotSource,
+  takeSiteSnapshot,
+} from './runtime/site-snapshot.ts';
 export { AGENT_INSTRUCTION_FILES, TIER0_PATHS } from './runtime/tier0.ts';
 export {
   type CreateWorktreeResult,

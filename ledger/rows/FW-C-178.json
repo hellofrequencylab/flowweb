@@ -1,0 +1,36 @@
+{
+  "id": "FW-C-178",
+  "title": "A snapshot of each client's live site is taken every day, kept where no agent action can remove it, and carried in fw backup",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "L",
+  "lane": "runtime",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-173",
+    "FW-C-185"
+  ],
+  "description": "The safe workspace epic promises a daily safety net: whatever happens to a client's site, yesterday's version is on file. This row adds the snapshot itself. Once a day FlowWeb reads the live copy of each connected site through the site port (FW-C-173) and stores it in the home: each file body once under its hash, and one small record per day listing the files, the copy that was live and the same content hash approvals bind to. Taking a snapshot only reads; nothing is written to the platform. There is one snapshot per site per day and none is ever overwritten or deleted. A stored file that no longer matches its hash is refused when read. fwd checks hourly and soon after start, so a day missed while the machine was off is taken on return; each new snapshot is an event and a site that fails is reported without stopping the others. The sites folder joins the folders fw backup carries, and fw doctor's last-backup check ignores site snapshots. The sites are the ones connected with fw site connect, each opened the one guarded way fw site doctor uses. Putting a snapshot back onto a site is FW-C-181, and comparing snapshots to catch direct edits is FW-C-179.",
+  "acceptance": [
+    "A snapshot holds every file of the live copy and its content hash, and taking it sends no write, copy or publish to the platform",
+    "A second run on the same day changes nothing on disk",
+    "A later day gets its own snapshot, the earlier day still reads back unchanged, and an unchanged file is stored once",
+    "A stored file that was altered is refused when the snapshot is read",
+    "A site id that could escape the home is refused",
+    "The daily run records one event per new snapshot, and a failing site is reported and does not stop the others",
+    "fw backup carries the snapshots, fw restore puts them back readable, and a site snapshot alone does not satisfy fw doctor's last-backup check"
+  ],
+  "verify_probe": "pnpm probe runtime/site-snapshot",
+  "files_hint": [
+    "packages/daemon/src/runtime/site-snapshot.ts",
+    "packages/daemon/src/runtime/backup.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/local-client.ts",
+    "packages/daemon/src/index.ts",
+    "packages/daemon/test/site-snapshot.test.ts"
+  ],
+  "origin": "new Core row"
+}

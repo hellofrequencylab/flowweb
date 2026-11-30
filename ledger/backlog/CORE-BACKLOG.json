@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 192,
+    "row_count": 197,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6739,6 +6739,175 @@
         "packages/daemon/test/site-host.test.ts",
         "packages/ledger/src/policy.ts",
         "packages/ledger/src/index.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-178",
+      "title": "A snapshot of each client's live site is taken every day, kept where no agent action can remove it, and carried in fw backup",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-185"
+      ],
+      "description": "The safe workspace epic promises a daily safety net: whatever happens to a client's site, yesterday's version is on file. This row adds the snapshot itself. Once a day FlowWeb reads the live copy of each connected site through the site port (FW-C-173) and stores it in the home: each file body once under its hash, and one small record per day listing the files, the copy that was live and the same content hash approvals bind to. Taking a snapshot only reads; nothing is written to the platform. There is one snapshot per site per day and none is ever overwritten or deleted. A stored file that no longer matches its hash is refused when read. fwd checks hourly and soon after start, so a day missed while the machine was off is taken on return; each new snapshot is an event and a site that fails is reported without stopping the others. The sites folder joins the folders fw backup carries, and fw doctor's last-backup check ignores site snapshots. The sites are the ones connected with fw site connect, each opened the one guarded way fw site doctor uses. Putting a snapshot back onto a site is FW-C-181, and comparing snapshots to catch direct edits is FW-C-179.",
+      "acceptance": [
+        "A snapshot holds every file of the live copy and its content hash, and taking it sends no write, copy or publish to the platform",
+        "A second run on the same day changes nothing on disk",
+        "A later day gets its own snapshot, the earlier day still reads back unchanged, and an unchanged file is stored once",
+        "A stored file that was altered is refused when the snapshot is read",
+        "A site id that could escape the home is refused",
+        "The daily run records one event per new snapshot, and a failing site is reported and does not stop the others",
+        "fw backup carries the snapshots, fw restore puts them back readable, and a site snapshot alone does not satisfy fw doctor's last-backup check"
+      ],
+      "verify_probe": "pnpm probe runtime/site-snapshot",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-snapshot.ts",
+        "packages/daemon/src/runtime/backup.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-snapshot.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-184",
+      "title": "A read-only daily record of a client's products and prices: each day is kept and the changes since the day before are named in plain words, where the platform offers it",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "The safe workspace epic protects how a client's site looks. Products, prices and whether a product is on sale are edited in the platform's own admin and go live the moment they are saved, so FlowWeb cannot hold them behind an approval. This row adds the safety net the plan names for that gap: a read-only daily record, built vendor-blind beside the site port. A platform that lets products be read gives a CatalogReader, which has one method and it reads; there is no write. recordCatalogDay keeps one file per day holding the full catalog (products, options, SKUs, prices, compare-at prices, status), the changes since the most recent earlier day with the values before and after, and the hash of the record before it, and returns the changes as plain sentences. A day is written once and never replaced or removed; a second run the same day returns the first record. A reading that fails records nothing, so a half-read catalog is never taken for removed products. A platform with no reader is reported as not offered. Every outcome is reported as an event. No daemon, CLI, schema or policy change here: the reader for the first real platform is its own row, and the daily trigger and the place the records live in a FlowWeb home arrive with the daily snapshot of the live site.",
+      "acceptance": [
+        "The first day records the catalog with no changes; the next day names exactly the price, status, added and removed changes with the values before and after",
+        "A day's record is written once, earlier records never change or disappear, and each record carries the hash of the one before it",
+        "The record never calls anything on a reader except its one read",
+        "A reading that fails records nothing; a platform with no reader is reported as not offered and nothing is written",
+        "Recorded, already recorded, failed and not offered are each reported as an event"
+      ],
+      "verify_probe": "pnpm probe adapters/site-catalog",
+      "files_hint": [
+        "packages/adapters/src/site/catalog.ts",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/site-catalog.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-196",
+      "title": "FlowWeb reads a Shopify store's products and prices for the daily record, and cannot change them: fixed queries only, and a token that could write is refused",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-174",
+        "FW-C-184"
+      ],
+      "description": "The daily record of products and prices (FW-C-184) needs a reader for each platform. The first is Shopify, because the first client to try safe workspaces runs a Shopify store. The Shopify CLI that FW-C-174 drives for themes cannot read products, so this reader talks to the store's Admin API, and it is built so it can only read even when handed a token that could do more. It sends two fixed queries and nothing else, with no way to pass it other text. Before reading any product it asks the store what the token may do and refuses a token that carries any write scope, so the client makes a custom app with read_products only. Every request goes to the store's own myshopify.com address with redirects forbidden, so the token is never sent anywhere else; the token travels only in a header and is removed from any error text. It reads every page of variants, waits when the store's rate limit says to, and fails the whole reading if any page fails or the store stops giving a new place to continue, so a half catalog is never returned. Prices are kept as the exact text the store gives, with the store's currency. No daemon, CLI, schema or policy change here: where the token's credential handle is named on a site connection, and the daily trigger, arrive with the rows that wire the record into a FlowWeb home; checking against a real store is part of plugging in the first client.",
+      "acceptance": [
+        "Every request is a POST to the store's own Admin API address, carries a query and never a mutation, and forbids redirects; every page of variants is read",
+        "The token is only in the request header, never in the address, the body or an error message",
+        "A token with any write scope is refused before any product is read",
+        "A page that fails part way fails the whole reading and the daily record keeps nothing for that day",
+        "Through the daily record, a price changed in the store shows the next day with both values and the store's currency"
+      ],
+      "verify_probe": "pnpm probe adapters/shopify-catalog",
+      "files_hint": [
+        "packages/adapters/src/shopify/catalog.ts",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/shopify-catalog.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-197",
+      "title": "fwd keeps the daily product and price record for each connected site that names a read-only catalog credential, beside the daily site snapshot and inside FlowWeb's backups",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-178",
+        "FW-C-184",
+        "FW-C-196"
+      ],
+      "description": "FW-C-184 built the daily record of product and price changes and FW-C-196 the first reader, but nothing ran them. This row makes it happen every day without anyone asking. A site connection (FW-C-176) gains one optional field, catalog_credential: a second credential handle, for a secret that can only read products and prices. It is separate from the site's own credential because a platform's theme secret usually cannot read products and should not be widened to. fw site connect takes it as --catalog-credential and fw site show prints it; a secret in its place, or the site's own handle, is refused, and a connection without one is saved exactly as before. On the same check as the daily site snapshot (FW-C-178), fwd opens the platform's catalog reader by the connection's platform name for every connected site that names the handle, and keeps that day's record under $FW_HOME/sites/<project id>/catalog/, a folder fw backup already carries. Each new record is one system.backup_completed event with kind site_catalog that carries the number of changes and up to 20 of them as plain sentences; fw doctor's last-backup check ignores it. A site that fails, or whose secret is missing, is one system.health_degraded event with the secret removed, writes nothing, and does not stop the other sites or the snapshots. A site with no catalog credential, or on a platform with no reader, is skipped. Nothing here writes to a platform. Showing the changes in the daily digest and on flowweb.app is a later row.",
+      "acceptance": [
+        "fw site connect saves a catalog credential handle, refuses a secret or the site's own handle in its place, and saves a connection without one exactly as before",
+        "Only a site that names the handle is read; the daily run keeps one record under the site's catalog folder and one event, and a second run the same day adds neither",
+        "The next day's event says what changed in plain words and the record is chained to the day before",
+        "A failing site, or one whose secret is missing, is reported as one event without the secret, writes nothing, and does not stop the others",
+        "Only queries are sent, and only to the connected store's own address",
+        "fw backup carries the records, fw restore puts them back, and a record alone does not count as a backup for fw doctor"
+      ],
+      "verify_probe": "pnpm probe runtime/site-catalog-daily",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-catalog.test.ts",
+        "packages/adapters/src/site/open.ts",
+        "packages/adapters/src/index.ts",
+        "packages/ledger/src/projects/sites.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/client.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-204",
+      "title": "The daily digest lists the day's product and price changes for a connected store, says nothing on a day without any, and a page can read the newest day's changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-197"
+      ],
+      "description": "FW-C-197 keeps a daily record of what a connected store sells and for how much, and writes one event a day that says what changed. Nobody saw it unless they read the event log. This row puts the changes where people look. The query registry gains store_changes: for a project and period it returns each recorded change as one plain sentence, the total number of changes, and how many did not fit in the day's event. The daily digest (FW-C-023, FW-C-061) adds one line per change to its list of what happened, each starting with Store: and citing that query, and counts them in the headline. On a day with no changes, and on the first reading, it adds nothing and the headline does not mention the store. The digest's own check treats these lines as it treats every other: a line that repeats a recorded sentence word for word is accepted whole; any other line must still have every number reproduced, so an altered price or an invented change is refused and not published. A day with more changes than the event carries lists the first ones and says how many more are in the record. For pages, the daemon exports latestCatalogDay(home, site id): the newest record's day, the day it was compared with, the number of changes, every change as a sentence and the currency, or null when there is no record yet. It only reads the file fwd already wrote. Putting that on GET /v1/sites and on flowweb.app is done on the site host's own row. Nothing here reads or writes a platform, and no schema or contract changes.",
+      "acceptance": [
+        "On a day the store did not change, and on its first reading, the digest has no store line and its headline does not mention the store",
+        "On a day with price, compare-at, status, added and removed changes, the digest lists each as one plain sentence citing store_changes, counts them in the headline, passes its own check and is published",
+        "latestCatalogDay returns the newest day's date, the day compared with, the count, the currency and the same sentences, and null before any record exists",
+        "store_changes is a registered read-only query, and a store line with an altered price or one never recorded is refused and not published",
+        "Another project's digest never shows this store's changes",
+        "A day with more changes than one event carries lists the first ones and counts the rest"
+      ],
+      "verify_probe": "pnpm probe workstreams/digest-store-changes",
+      "files_hint": [
+        "packages/ledger/src/queries/registry.ts",
+        "packages/daemon/src/streams/digest/digest.ts",
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/digest-store-changes.test.ts"
       ],
       "origin": "new Core row"
     }

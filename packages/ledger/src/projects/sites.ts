@@ -20,6 +20,8 @@ export interface SiteConnection {
   repo_url: string | null;
   /** Globs for files the client owns: copied from live, never written by FlowWeb. */
   owned_paths: string[];
+  /** FW-C-197: a second handle, for a secret that can only read products and prices. Absent: none. */
+  catalog_credential?: string;
   connected_at: string;
 }
 
@@ -29,6 +31,7 @@ export interface SiteConnectInput {
   credential: string;
   repo_url?: string | null;
   owned_paths?: string[];
+  catalog_credential?: string | null;
 }
 
 export interface SiteConnectReport {
@@ -89,7 +92,19 @@ function normalize(input: SiteConnectInput): Omit<SiteConnection, 'connected_at'
   for (const g of owned)
     if (!GLOB_RE.test(g) || g.startsWith('/') || g.split('/').includes('..'))
       throw bad(`owned path ${JSON.stringify(g)} must be a relative path or glob inside the site`);
-  return { platform, site, credential, repo_url: repo || null, owned_paths: owned };
+  const catalog = input.catalog_credential == null ? '' : String(input.catalog_credential).trim();
+  if (catalog && !HANDLE_RE.test(catalog))
+    throw bad('catalog credential must be a credential handle (crd_...), never the secret');
+  if (catalog && catalog === credential)
+    throw bad('catalog credential must be its own handle: a secret that can only read products');
+  return {
+    platform,
+    site,
+    credential,
+    repo_url: repo || null,
+    owned_paths: owned,
+    ...(catalog ? { catalog_credential: catalog } : {}),
+  };
 }
 
 /**
