@@ -70,6 +70,7 @@ import {
   type SnapshotSource,
 } from './runtime/site-snapshot.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
+import { askForMember } from './site/ask.ts';
 import { projectProposals, proposeForProject } from './sites/propose-project.ts';
 import { createSiteHost } from './sites/site-host.ts';
 import {
@@ -554,6 +555,13 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
         }),
       proposals: (ref) => projectProposals(fwHome, siteOf(writer, ref)),
+      ask: (ref, body) =>
+        askForMember(siteOf(writer, ref), body, {
+          home: fwHome,
+          repoDir: REPO_ROOT,
+          env: process.env,
+          writer,
+        }),
       ...createSiteHost({
         home: fwHome,
         repoRoot: REPO_ROOT,

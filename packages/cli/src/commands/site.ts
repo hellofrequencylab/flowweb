@@ -96,6 +96,33 @@ const doctor: Command = {
   },
 };
 
+// FW-C-186: fw site ask <project> --say <text> [--copy <id>]: an agent makes the change on a copy and
+// the answer is a preview link. Exits 1 unless a preview is ready. Nothing here can make it live.
+const ask: Command = {
+  path: ['site', 'ask'],
+  usage: 'fw site ask <project> --say <text> [--copy <copy id>]',
+  summary: 'Ask in plain words for a site change; an agent makes it on a copy and answers with a preview',
+  args: ['project'],
+  options: ['say', 'copy'],
+  required: ['say'],
+  async run(ctx) {
+    const r = await need(ctx.client, 'siteAsk')(ctx.args[0]!, {
+      text: ctx.opts.say!,
+      ...(ctx.opts.copy !== undefined ? { copy: ctx.opts.copy } : {}),
+    });
+    if (ctx.json) ctx.io.out(JSON.stringify(r, null, 2));
+    else
+      ctx.io.out(
+        [
+          r.reply,
+          ...r.changed.map((p) => `  changed  ${p}`),
+          ...r.skipped.map((s) => `  left     ${s.path} (${s.why})`),
+        ].join('\n'),
+      );
+    return r.status === 'preview_ready' ? EXIT.OK : EXIT.FAILED;
+  },
+};
+
 const propose: Command = {
   path: ['site', 'propose'],
   usage:
@@ -150,4 +177,4 @@ const proposals: Command = {
   },
 };
 
-export const siteCommands: Command[] = [connect, show, doctor, propose, proposals];
+export const siteCommands: Command[] = [connect, show, doctor, ask, propose, proposals];

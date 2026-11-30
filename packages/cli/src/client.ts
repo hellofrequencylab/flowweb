@@ -525,6 +525,19 @@ export interface SiteConnectReport {
   event_seq?: number | null;
 }
 
+/** FW-C-186: the answer to a plain-word site change request. Nothing in it is live. */
+export interface SiteAskReport {
+  slug: string;
+  status: 'preview_ready' | 'no_change' | 'refused' | 'failed';
+  copy: { id: string; name: string; preview_url: string | null } | null;
+  content_hash: string | null;
+  changed: string[];
+  skipped: { path: string; why: string }[];
+  reply: string;
+  cost_usd: number;
+  spend_recorded: boolean;
+}
+
 export interface SiteDoctorReport {
   project_id: string;
   slug: string;
@@ -592,6 +605,8 @@ export interface CoreClient {
   siteConnect?(ref: string, input?: SiteConnectInput): Promise<SiteConnectReport>;
   /** FW-C-185: check a project's site connection end to end (the daemon package serves it). */
   siteDoctor?(ref: string): Promise<SiteDoctorReport>;
+  /** FW-C-186: ask for a site change in plain words; an agent makes it on a copy (the daemon package serves it). */
+  siteAsk?(ref: string, input: { text: string; copy?: string }): Promise<SiteAskReport>;
   /** FW-C-187: with a request, propose a playground's changes; without, list the site's proposals. */
   sitePropose?(ref: string, input?: SiteProposeInput): Promise<SiteProposalReport[]>;
   /** Run commands: optional, because only a provider with the runtime (the daemon) serves them. */

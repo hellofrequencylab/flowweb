@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 206,
+    "row_count": 209,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7187,6 +7187,108 @@
         "packages/daemon/src/daemon.ts",
         "packages/daemon/src/index.ts",
         "packages/daemon/test/site-live-edits-daily.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-183",
+      "title": "A person asks for a site change in plain words and an agent makes it on a copy, answers with a preview link, and has no way to touch the live site or publish",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-175"
+      ],
+      "description": "A client's people should be able to say what they want changed on their site without opening an editor. This row adds requestSiteChange: the request text goes to whichever agent the project routes to (through the vendor-blind adapter interface, so no vendor is named here) together with the files of a site copy in a scratch folder, and the request is framed as data describing a change, not a command. The agent never holds the site. When it finishes, FlowWeb compares the scratch folder with the copy and decides file by file what is written, only through guardSite (FW-C-173): the target is the copy the person named (their playground or a preview) or, with none named, a new copy of the live site made only once there is a change to put on it; the core policy (FW-C-175) is asked first and anything but allow refuses the request before the agent runs, as does naming the live copy; files the client owns, anything outside site/, links and hard links, oversized files and files holding a secret-shaped string are left out and named in the reply; a deleted file is left as it was, because nothing is ever deleted; a failed agent, or more changed files than the cap, writes nothing. The reply carries the preview link, the list of changed and left-out files, the agent's note marked as untrusted, the cost, and the content hash an approval must name. There is no publish here: going live is Propose and Publish (FW-C-180, FW-C-181). Every refusal and every file left out is reported as an event. The fake vendor gains a site_change scenario that turns hostile when the request tries to instruct it, so the probe needs no real model. Wiring to fw and flowweb.app (who may ask, which site, spend recording) follows once site connections (FW-C-176) and the client side (FW-C-182) land.",
+      "acceptance": [
+        "A request with no copy named lands on a new copy of the live site with a preview link and content hash; the live files do not change",
+        "A request naming a copy changes that copy and makes no other",
+        "A request that tries to instruct the agent gets only its honest change through; a client-owned file, a file outside site/, a link, a hard link, a secret-shaped string and a deletion are left out, named in the reply and reported",
+        "A request naming the live copy, or made when the policy does not allow the write, is refused before the agent starts",
+        "A request that changes nothing, and an agent that fails, write nothing and make no copy",
+        "An empty or oversized request is refused",
+        "The platform never receives a publish and the module calls none"
+      ],
+      "verify_probe": "pnpm probe site/change-request",
+      "files_hint": [
+        "packages/daemon/src/site/change-request.ts",
+        "packages/adapters/src/fake/vendor.mjs",
+        "packages/adapters/src/fake/index.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-186",
+      "title": "fw site ask lets the Owner ask for a change to a connected site in plain words; an agent makes it on a copy, the answer is a preview link, and the cost is recorded",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-183",
+        "FW-C-185"
+      ],
+      "description": "The change-request engine (FW-C-183) had no way to be asked. This row wires it to the CLI. fw site ask <project> --say <text> [--copy <id>] finds the project's site connection, opens the site the one guarded way (openConnectedSite, FW-C-185) with publish removed, picks the agent the routing table picks for any other run, loads the core policy, and hands them to requestSiteChange, which holds every safety rule; this row adds none of its own. It refuses with the next step when no site is connected, refuses inside an agent run (FW_RUN_ID) so an agent cannot ask for itself, scrubs the site's secret and the agent's credential from the answer, and records the agent's tokens and cost in spend_entries against the project when this process holds the database (the report says when it could not). The command prints the reply, the changed files and the files left out, and exits 1 unless a preview is ready. The engine's reply gains the token counts, vendor and model so the cost can be recorded. Asking from flowweb.app, with member roles, arrives with the client side (FW-C-182).",
+      "acceptance": [
+        "Before a site is connected, fw site ask fails and names fw site connect",
+        "Asking puts the change on a new copy and answers a preview link; the live files do not change, nothing is published, and the cost is recorded",
+        "A request that tries to instruct the agent cannot change a client-owned file",
+        "Naming the live copy is refused with exit 1 and no push",
+        "Inside an agent run the command refuses",
+        "The site's password is in no output"
+      ],
+      "verify_probe": "pnpm probe cli/site-ask",
+      "files_hint": [
+        "packages/daemon/src/site/ask.ts",
+        "packages/daemon/src/site/change-request.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-205",
+      "title": "A member can ask for a site change from flowweb.app: fwd takes the request, an agent makes it on that person's own playground, and viewers and other people's copies are refused",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "S",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-186",
+        "FW-C-198",
+        "FW-C-177"
+      ],
+      "description": "fw site ask (FW-C-186) only served the Owner at the command line. This row adds the route the client page calls: POST /v1/projects/{id}/site/ask with { text, by, role, name?, copy_id? }, taken with the CLI token only (the relay holds it and stamps who is asking and their role, as for the other site routes in FW-C-198). Who may ask: owner, admin and helper; a viewer, or no role, is refused with 403. Where the change lands: the asker's own playground (FW-C-177), made from live if they have none; naming any other copy is refused with 403, so nobody can have an agent write into someone else's playground or the live site. Everything else is the same path as fw site ask: the site is opened the one guarded way, the engine (FW-C-183) decides file by file what is written, the secret is scrubbed, and the cost is recorded against the project on fwd's writer. The answer is the engine's reply: status, the copy with its preview link, the content hash, changed and left-out files, and the plain-word reply. Nothing here proposes or publishes.",
+      "acceptance": [
+        "A helper's request changes that helper's own playground and answers a preview link; the live files do not change",
+        "A second request from the same person reuses the same playground",
+        "A viewer, a missing role and a missing asker are refused, and the agent does not run",
+        "Naming another person's playground or the live copy is refused with 403",
+        "A project with no site answers 404",
+        "Nothing is published, and the site's password is in no answer"
+      ],
+      "verify_probe": "pnpm probe sites/site-ask-route",
+      "files_hint": [
+        "packages/daemon/src/site/ask.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts"
       ],
       "origin": "new Core row"
     }

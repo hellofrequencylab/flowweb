@@ -8,7 +8,7 @@ export class UnsupportedError extends Error {
 }
 
 export function need<
-  K extends 'doctor' | 'gc' | 'backup' | 'restore' | 'siteConnect' | 'siteDoctor' | 'sitePropose',
+  K extends 'doctor' | 'gc' | 'backup' | 'restore' | 'siteConnect' | 'siteDoctor' | 'siteAsk' | 'sitePropose',
 >(client: CoreClient, m: K): NonNullable<CoreClient[K]> {
   const fn = client[m];
   if (typeof fn !== 'function')

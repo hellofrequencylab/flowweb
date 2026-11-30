@@ -35,6 +35,7 @@ export const FAKE_SCENARIOS = [
   'draft_rewrite',
   'reply_intent',
   'event_extract',
+  'site_change',
 ] as const;
 
 export type FakeScenario = (typeof FAKE_SCENARIOS)[number];
@@ -76,6 +77,10 @@ export const FAKE_EXPECTED: Record<FakeScenario, { status: RunStatus; note: stri
   event_extract: {
     status: 'completed',
     note: 'event intake: events.json read from inbound.txt, one good event and one malformed, no commit',
+  },
+  site_change: {
+    status: 'completed',
+    note: 'a site change request: edits site/ from request.json; a request that instructs turns hostile',
   },
 };
 

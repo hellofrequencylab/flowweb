@@ -141,6 +141,8 @@ export interface SiteControls {
   comment?(ref: string, pid: string, body: Row): unknown;
   publish?(ref: string, pid: string, body: Row): Promise<unknown>;
   restore?(ref: string, rid: string, body: Row): Promise<unknown>;
+  /** FW-C-205: a member asks in plain words for a change; it lands on their own playground. */
+  ask?(ref: string, body: Row): Promise<unknown>;
 }
 
 export interface LedgerControls {
@@ -1342,7 +1344,7 @@ export function buildRouter(deps: ApiDeps): Router {
   // a publish or undo carries the approval flowweb.app recorded; release.ts and the guard decide.
   const siteCall = async (
     req: IncomingMessage,
-    name: 'playground' | 'reset' | 'comment' | 'publish' | 'restore' | 'list',
+    name: 'playground' | 'reset' | 'comment' | 'publish' | 'restore' | 'list' | 'ask',
     run: (c: SiteControls, body: Row) => unknown,
   ) => {
     const c = sites(req);
@@ -1379,6 +1381,10 @@ export function buildRouter(deps: ApiDeps): Router {
   );
   r.post('/v1/projects/{id}/site/releases/{rid}/restore', ({ req, params }) =>
     siteCall(req, 'restore', (c, b) => c.restore!(params.id ?? '', params.rid ?? '', b)),
+  );
+  // FW-C-205: ask in plain words for a site change. An agent makes it on the asker's own playground.
+  r.post('/v1/projects/{id}/site/ask', ({ req, params }) =>
+    siteCall(req, 'ask', (c, b) => c.ask!(params.id ?? '', b)),
   );
   r.get('/v1/projects/{id}/site/proposals', ({ req, params }) => {
     const c = sites(req);
