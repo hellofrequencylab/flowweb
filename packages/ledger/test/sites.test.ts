@@ -48,7 +48,7 @@ describe('site connections', () => {
 
   test('a secret, a bad path or a bad address is refused and nothing is written', () => {
     for (const bad of [
-      { ...input, credential: 'shpat_0123456789abcdef' },
+      { ...input, credential: 'the store password itself' },
       { ...input, owned_paths: ['../escape'] },
       { ...input, owned_paths: ['/etc/passwd'] },
       { ...input, site: 'not a site' },
