@@ -14,3 +14,5 @@ a13d445814d611ff2d5522aa93f690ab9e732ee8:packages/eventlog/test/secrets.test.ts:
 b1e49076764c469570ff1b81df9474c41720bd92:probes/hosted/frequency-contract.mjs:generic-api-key:51
 #   one-prompt.spec.tsx      a flow copy key ('neighborhood-activation--2') in a fetch stub read as a generic key (Owner OK 2026-11-11)
 b61d7b90a6799e70bf6723dd4076a25fe4366c16:probes/ui/one-prompt.spec.tsx:generic-api-key:52
+#   sites.test.ts            a made-up store password in a test, replaced in d72ac86 (Owner OK 2026-11-30)
+ea9eeda0a4f454bfa935267ab94da68a32db3a14:packages/ledger/test/sites.test.ts:generic-api-key:51
