@@ -70,6 +70,7 @@ export { detectInjection } from './sdk/injection.ts';
 export { buildSandboxEnv, DENY_ALL_PROXY, ENV_ALLOWLIST, groupAlive, killGroup } from './sdk/process.ts';
 export { findSecrets, Redactor, SECRET_PATTERNS } from './sdk/redact.ts';
 export type * from './sdk/types.ts';
+export * from './site/index.ts';
 
 export const ADAPTER_NAMES = ['fake', 'noop', 'claude', 'codex'] as const;
 export type AdapterName = (typeof ADAPTER_NAMES)[number];

@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-173",
+  "title": "A site platform port whose safety rules no adapter can skip: the live site is never written, client-owned files are never authored, and publishing needs a grant for the exact content approved",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "adapters",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [],
+  "description": "The Owner wants FlowWeb to give a client's people a safe place to change their website without being able to break the live site, starting with Shopify but not tied to it. This row adds the port every site platform adapter implements (list copies of the site's files, read, write, make a copy, publish) and guardSite, the wrapper every site action goes through, so the rules live in one place and not in each vendor adapter: the live copy is never written; files the client owns (for example a store's merchandising settings) are never authored by FlowWeb, and with carryOwned the live version is copied across instead; unsafe paths are refused; publishing needs a grant for that copy, unexpired, unused and minted for the exact content the copy holds now; and nothing is ever deleted (the port has no delete, and publishing keeps the old live copy). Every refusal and publish is reported as an event. It also adds an in-memory fake platform and a conformance suite that later adapters (FW-C-174, Shopify) must pass. No daemon, CLI or policy change here: the action classes that let the daemon use this arrive in FW-C-175.",
+  "acceptance": [
+    "The fake platform passes the conformance suite",
+    "A write to the live copy is refused and reported, and the live files do not change",
+    "A write naming a client-owned file is refused; with carryOwned the live version is written instead",
+    "Publishing is refused for a grant naming another copy, an expired grant, a grant made before a later write, and a grant used before",
+    "A valid grant publishes once and the old live copy is kept",
+    "Neither the platform nor the guarded site has a delete"
+  ],
+  "verify_probe": "pnpm probe adapters/site-platform",
+  "files_hint": [
+    "packages/adapters/src/site/types.ts",
+    "packages/adapters/src/site/guard.ts",
+    "packages/adapters/src/site/fake.ts",
+    "packages/adapters/src/site/conformance.ts",
+    "packages/adapters/src/site/index.ts",
+    "packages/adapters/src/index.ts",
+    "packages/adapters/test/site.test.ts"
+  ],
+  "origin": "new Core row"
+}
