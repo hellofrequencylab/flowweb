@@ -6615,7 +6615,7 @@
       "phase": 3,
       "epic": "C3.1 Safe workspaces",
       "priority": "P1",
-      "size": "S",
+      "size": "M",
       "lane": "cli",
       "agent_suitability": "pair",
       "gate": "owner-approval",
