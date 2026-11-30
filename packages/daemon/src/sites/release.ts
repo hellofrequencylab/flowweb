@@ -1,19 +1,14 @@
-// FW-C-181: publish and undo for a client site. The only two ways a site copy becomes live.
-//
-// A publish makes an approved preview copy live. An undo puts a kept release back. Both go through
-// goLive, which holds the rules the core policy sets (contracts-core/core-policy.yaml, pol_0130,
-// pol_0135 and approvals.remote) so no caller can skip them:
-//
-//   1. The policy must still ask for an approval at L3 for this kind of publish. Anything else refuses.
+// FW-C-181: publish and undo for a client site, the only two ways a site copy becomes live. Both go
+// through goLive, which holds what the core policy sets (pol_0130, pol_0135, approvals.remote):
+//   1. The policy must still ask for an approval at L3 for this kind of publish, or nothing happens.
 //   2. The approval must come from flowweb.app, from an owner or admin, with a second factor, for this
 //      site, this copy and this exact content, inside its 60 minutes, and never from the proposer.
-//   3. An approval works once. Its id is kept in the release record on disk, so a restart forgets nothing.
-//   4. One at a time: a slot file per site serializes publishes, like the merge slot serializes merges.
-//      A slot left by a crash is settled against the platform before the next publish starts.
-//   5. Every release is kept. The record ($FW_HOME/sites/<site>/releases.jsonl) is append-only and
-//      hash-chained; a record that does not verify stops publishing. Nothing is removed from the
-//      platform: the port has no delete and guardSite keeps the old live copy.
-//
+//   3. An approval works once. Its id is kept in the release record, so a restart forgets nothing.
+//   4. One at a time: a slot file per site serializes publishes, as the merge slot does for merges.
+//      A slot older than its time limit was left by a crash and is taken over.
+//   5. Every release is kept in $FW_HOME/sites/<site>/releases.jsonl, append-only and hash-chained; a
+//      record that does not verify stops publishing. Whatever is live is recorded before it is
+//      replaced, so a change made outside FlowWeb, or a publish cut short by a crash, is kept too.
 // guardSite then checks the grant again against the copy as it is at that moment. Every refusal and
 // every release is reported through onEvent before the call returns or throws.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,52 +18,25 @@ import { canonicalJson, sha256Hex } from '@fw/eventlog';
 import { decide, type Policy } from '@fw/policy';
 
 /** The decision flowweb.app records when an owner or admin approves a publish or an undo. */
-export interface SiteApproval {
-  id: string;
-  surface: string;
-  action: 'publish' | 'undo';
-  site_id: string;
-  copy_id: string;
-  content_hash: string;
-  approver: string;
-  approver_role: string;
-  method: string;
-  step_up_at: string;
-  approved_at: string;
-  expires_at: string;
-}
+export type SiteApproval = { action: 'publish' | 'undo' } & Record<
+  | ('id' | 'surface' | 'site_id' | 'copy_id' | 'content_hash' | 'approver' | 'approver_role' | 'method')
+  | ('step_up_at' | 'approved_at' | 'expires_at'),
+  string
+>;
 
 /** One line of the release record. `baseline` is the live site as FlowWeb found it before a publish. */
-export interface Release {
-  seq: number;
-  id: string;
-  site_id: string;
-  kind: 'baseline' | 'publish' | 'undo';
-  copy_id: string;
-  content_hash: string;
-  published_at: string | null;
-  proposed_by: string | null;
-  approved_by: string | null;
-  method: string | null;
-  approval_id: string | null;
-  /** For an undo: the release that was put back. */
-  restores: string | null;
-  /** True when the line was written after a crash, from the slot the publish left behind. */
-  recovered: boolean;
-  prev_hash: string;
-  hash: string;
-}
+export type Release = { seq: number; kind: 'baseline' | 'publish' | 'undo' } & Record<
+  'id' | 'site_id' | 'copy_id' | 'content_hash' | 'prev_hash' | 'hash',
+  string
+> &
+  // `restores` is, for an undo, the release that was put back. All are null on a baseline.
+  Record<
+    'published_at' | 'proposed_by' | 'approved_by' | 'method' | 'approval_id' | 'restores',
+    string | null
+  >;
 
-export type ReleaseErrorCode =
-  | 'RELEASE_POLICY'
-  | 'RELEASE_APPROVAL'
-  | 'RELEASE_SELF_APPROVAL'
-  | 'RELEASE_APPROVAL_EXPIRED'
-  | 'RELEASE_APPROVAL_USED'
-  | 'RELEASE_BUSY'
-  | 'RELEASE_LOG'
-  | 'RELEASE_NOT_FOUND'
-  | 'RELEASE_CURRENT';
+type Why = 'POLICY' | 'APPROVAL' | 'SELF_APPROVAL' | 'APPROVAL_EXPIRED' | 'APPROVAL_USED';
+export type ReleaseErrorCode = `RELEASE_${Why | 'BUSY' | 'LOG' | 'NOT_FOUND' | 'CURRENT'}`;
 
 /** A refusal. The message says what was refused and why, in plain words. */
 export class ReleaseError extends Error {
@@ -81,7 +49,7 @@ export class ReleaseError extends Error {
 }
 
 export interface ReleaseEvent {
-  type: 'site.release.refused' | 'site.release.published' | 'site.release.recovered';
+  type: 'site.release.refused' | 'site.release.published';
   site_id: string;
   approval_id: string | null;
   code?: ReleaseErrorCode;
@@ -104,20 +72,20 @@ export interface ReleaseContext {
 }
 
 /** What Propose hands over: the preview copy, its content when proposed, and who proposed it. */
-export interface ProposedCopy {
-  copy_id: string;
-  content_hash: string;
-  proposed_by: string;
-}
+export type ProposedCopy = Record<'copy_id' | 'content_hash' | 'proposed_by', string>;
 
 type Entry = Omit<Release, 'seq' | 'id' | 'site_id' | 'prev_hash' | 'hash'>;
-interface Slot {
-  entry: Entry;
-  expires_at: string;
-}
 
 const SITE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const ZERO = '0'.repeat(64);
+const NOBODY = {
+  published_at: null,
+  proposed_by: null,
+  approved_by: null,
+  method: null,
+  approval_id: null,
+  restores: null,
+};
 const dirOf = (home: string, siteId: string) => join(home, 'sites', siteId);
 const logOf = (home: string, siteId: string) => join(dirOf(home, siteId), 'releases.jsonl');
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
@@ -178,12 +146,7 @@ export async function restoreRelease(
   approval: SiteApproval,
 ): Promise<Release> {
   const refuse = refuser(ctx, approval);
-  let log: Release[] = [];
-  try {
-    log = readLog(ctx.home, ctx.site_id);
-  } catch (e) {
-    refuse((e as ReleaseError).code, (e as Error).message);
-  }
+  const log = load(ctx, refuse);
   const release = log.find((r) => r.id === releaseId);
   if (!release) return refuse('RELEASE_NOT_FOUND', `${ctx.site_id} has no release ${releaseId}`);
   if (release === log.at(-1)) refuse('RELEASE_CURRENT', `${releaseId} is the release that is live now`);
@@ -202,6 +165,15 @@ const refuser =
     });
     throw new ReleaseError(code, detail);
   };
+
+/** The verified record; a record that does not verify is a reported refusal. */
+function load(ctx: ReleaseContext, refuse: (code: ReleaseErrorCode, detail: string) => never): Release[] {
+  try {
+    return readLog(ctx.home, ctx.site_id);
+  } catch (e) {
+    return refuse(e instanceof ReleaseError ? e.code : 'RELEASE_LOG', (e as Error).message);
+  }
+}
 
 async function goLive(
   ctx: ReleaseContext,
@@ -274,7 +246,6 @@ async function goLive(
     method: a.method,
     approval_id: a.id,
     restores,
-    recovered: false,
   };
 
   // 3 and 4. One at a time, and once per approval.
@@ -282,48 +253,25 @@ async function goLive(
   const slotFile = join(dir, 'publish-slot.json');
   if (!SITE_ID.test(ctx.site_id)) refuse('RELEASE_NOT_FOUND', `not a site id: ${ctx.site_id}`);
   mkdirSync(dir, { recursive: true });
-  const slot: Slot = { entry, expires_at: new Date(now + (ctx.slotTtlMs ?? 600_000)).toISOString() };
+  const slot = JSON.stringify({ approval_id: a.id, expires_at: now + (ctx.slotTtlMs ?? 600_000) });
   for (let attempt = 0; ; attempt++) {
     try {
-      writeFileSync(slotFile, JSON.stringify(slot), { flag: 'wx' });
+      writeFileSync(slotFile, slot, { flag: 'wx' });
       break;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
     }
-    let held: Slot | null = null;
+    let heldUntil = Number.POSITIVE_INFINITY;
     try {
-      held = JSON.parse(readFileSync(slotFile, 'utf8')) as Slot;
+      heldUntil = Number(JSON.parse(readFileSync(slotFile, 'utf8')).expires_at);
     } catch {}
-    if (attempt > 0 || !held || now < Date.parse(held.expires_at))
+    if (attempt > 0 || !(now >= heldUntil))
       refuse('RELEASE_BUSY', `another publish is running on ${ctx.site_id}; try again when it finishes`);
-    // The earlier publish never finished. If its copy is live, it happened: keep the release.
-    try {
-      const log = readLog(ctx.home, ctx.site_id);
-      const went = (await ctx.site.liveCopy()).id === held!.entry.copy_id;
-      if (went && !log.some((x) => x.approval_id === held!.entry.approval_id)) {
-        const rel = append(ctx.home, log, ctx.site_id, { ...held!.entry, recovered: true });
-        ctx.onEvent?.({
-          type: 'site.release.recovered',
-          site_id: ctx.site_id,
-          approval_id: rel.approval_id,
-          release_id: rel.id,
-          detail: `${rel.id} was live but not recorded after an interrupted publish; recorded now`,
-        });
-      }
-    } catch (e) {
-      if (e instanceof ReleaseError) refuse(e.code, e.message);
-      throw e;
-    }
-    rmSync(slotFile, { force: true });
+    rmSync(slotFile, { force: true }); // left by a publish that crashed; what it did is recorded below
   }
 
   try {
-    let log: Release[] = [];
-    try {
-      log = readLog(ctx.home, ctx.site_id);
-    } catch (e) {
-      refuse((e as ReleaseError).code, (e as Error).message);
-    }
+    const log = load(ctx, refuse);
     if (log.some((x) => x.approval_id === a.id))
       refuse('RELEASE_APPROVAL_USED', `approval ${a.id} was already used once`);
 
@@ -333,16 +281,10 @@ async function goLive(
     const last = log.at(-1);
     if (!last || last.copy_id !== live.id || last.content_hash !== liveHash)
       append(ctx.home, log, ctx.site_id, {
-        ...entry,
+        ...NOBODY,
         kind: 'baseline',
         copy_id: live.id,
         content_hash: liveHash,
-        published_at: null,
-        proposed_by: null,
-        approved_by: null,
-        method: null,
-        approval_id: null,
-        restores: null,
       });
 
     await ctx.site.publish(target.copy_id, {

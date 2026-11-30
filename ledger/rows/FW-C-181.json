@@ -13,21 +13,17 @@
     "FW-C-173",
     "FW-C-175"
   ],
-  "description": "The Owner wants one gate between a client's people and their live site, and a way back that a non-developer can use. This row adds the two functions that are the only way a site copy becomes live: publishProposal (an approved preview goes live) and restoreRelease (a kept release is put back). Both refuse unless the core policy still asks for an approval at L3 for that kind of publish (pol_0130, pol_0135) and the approval is the one approvals.remote describes: from flowweb.app, by an owner or admin, with a passkey or authenticator code, for this site, this copy and this exact content, inside 60 minutes of being given, and for a publish never by the person who proposed the change. An approval works once, and that survives a restart because its id is kept in the release record. One publish runs at a time per site, through a slot file that plays the part the merge slot plays for merges; a slot left by a crash is settled against the platform before the next publish. Every release is kept in an append-only, hash-chained record under the FlowWeb home ($FW_HOME/sites/<site>/releases.jsonl), starting with the live site as FlowWeb found it; a record that no longer verifies stops publishing. Nothing is removed from the platform. An undo does not apply the no-self-approval rule, because the release going back was already approved when it first went live, so a client with one admin can still go back in one approved step. The fwd routes that call these functions need Propose (FW-C-180) and are a follow-up row.",
+  "description": "The Owner wants one gate between a client's people and their live site, and a way back that a non-developer can use. This row adds the two functions that are the only way a site copy becomes live: publishProposal (an approved preview goes live) and restoreRelease (a kept release is put back). Both refuse unless the core policy still asks for an approval at L3 for that kind of publish (pol_0130, pol_0135) and the approval is the one approvals.remote describes: from flowweb.app, by an owner or admin, with a passkey or authenticator code, for this site, this copy and this exact content, inside 60 minutes of being given, and for a publish never by the person who proposed the change. An approval works once, and that survives a restart because its id is kept in the release record. One publish runs at a time per site, through a slot file that plays the part the merge slot plays for merges; a slot left by a crash is taken over after its time limit. Every release is kept in an append-only, hash-chained record under the FlowWeb home ($FW_HOME/sites/<site>/releases.jsonl), and whatever is live is recorded before it is replaced, so a change made outside FlowWeb is kept too; a record that no longer verifies stops publishing. Nothing is removed from the platform. An undo does not apply the no-self-approval rule, because the release going back was already approved when it first went live, so a client with one admin can still go back in one approved step. The fwd routes that call these functions need Propose (FW-C-180) and are a follow-up row.",
   "acceptance": [
     "An approved preview goes live, the old live copy stays on the platform and both are in the release record",
-    "A helper, a missing second factor, the proposer, another site, other content, another surface, an expired approval and one claiming more than 60 minutes are each refused and reported, and the live site does not change",
-    "A copy edited after it was approved does not go live",
-    "An approval works once, including after a restart",
-    "A second publish on the same site is refused while one is running",
+    "A helper, a missing second factor, the proposer, another site, other content, another surface, an expired approval and one claiming more than 60 minutes are each refused and reported; a copy edited after approval does not go live; the live site does not change",
+    "An approval works once, including after a restart, and a second publish on the same site is refused while one is running",
     "Undo puts the previous release back with an undo approval, and refuses a publish approval, an unknown release, the current release and a release whose copy changed since it was live",
-    "Every release stays in the record and on the platform, and an edited record stops publishing",
-    "Without the policy's publish rule or its flowweb.app approvals block nothing goes live"
+    "Every release stays in the record and on the platform, an edited record stops publishing, and without the policy's publish rule or its flowweb.app approvals block nothing goes live"
   ],
   "verify_probe": "pnpm probe sites/publish-undo",
   "files_hint": [
-    "packages/daemon/src/sites/release.ts",
-    "packages/daemon/test/site-release.test.ts"
+    "packages/daemon/src/sites/release.ts"
   ],
   "origin": "new Core row"
 }

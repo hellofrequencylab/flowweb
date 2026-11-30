@@ -2,18 +2,12 @@
 // `pnpm probe sites/publish-undo`. Tier 0.
 // Surfaces: publishProposal, restoreRelease and listReleases from packages/daemon/src/sites/release.ts,
 // run against the fake site platform behind guardSite, with the real contracts-core/core-policy.yaml.
-// Proves:
-//   1. An approved preview goes live, the old live copy stays on the platform, and both are recorded.
-//   2. Every approval the policy does not allow is refused and the live site does not change: a helper,
-//      no second factor, the proposer approving their own change, another site, other content, an
-//      approval from anywhere but flowweb.app, an expired one and one that claims more than 60 minutes.
-//   3. A copy edited after it was approved does not go live.
-//   4. An approval works once, even for a fwd that restarted in between.
-//   5. Two publishes cannot run at the same time on one site.
-//   6. Undo puts the previous release back with its own approval, and refuses a publish approval, a
-//      release whose copy changed since it was live, and a release that is not in the record.
-//   7. Every release is kept: nothing leaves the platform, and a record someone edited stops publishing.
-//   8. Without the policy's publish rule or its flowweb.app approvals block, nothing goes live.
+// Proves: (1) an approved preview goes live and the old live copy is kept and recorded; (2) every
+// approval the policy does not allow is refused and the live site does not change; (3) a copy edited
+// after it was approved does not go live; (4) an approval works once, also after a restart; (5) two
+// publishes cannot run at once on one site; (6) undo puts the previous release back with its own
+// approval; (7) every release is kept, and an edited record stops publishing; (8) without the policy's
+// publish rule or its flowweb.app approvals block nothing goes live.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -48,11 +42,7 @@ let n = 0;
 const events: { type: string; code?: string }[] = [];
 
 const ctx = (over: Record<string, unknown> = {}) => ({
-  home,
-  site_id: SITE,
-  site: guardSite(fake),
-  policy,
-  remote,
+  ...{ home, site_id: SITE, site: guardSite(fake), policy, remote },
   now: () => new Date(clock),
   onEvent: (e: { type: string; code?: string }) => events.push(e),
   ...over,
@@ -69,18 +59,10 @@ const approve = (
   t: { copy_id: string; content_hash: string },
   over: Partial<SiteApproval> = {},
 ): SiteApproval => ({
-  id: `a-${++n}`,
-  surface: 'flowweb.app',
-  action: 'publish',
-  site_id: SITE,
-  copy_id: t.copy_id,
-  content_hash: t.content_hash,
-  approver: 'admin@acme.test',
-  approver_role: 'admin',
-  method: 'totp',
-  step_up_at: iso(clock),
-  approved_at: iso(clock),
-  expires_at: iso(clock + 60 * 60_000),
+  ...{ id: `a-${++n}`, surface: 'flowweb.app', action: 'publish', site_id: SITE },
+  ...{ copy_id: t.copy_id, content_hash: t.content_hash },
+  ...{ approver: 'admin@acme.test', approver_role: 'admin', method: 'totp' },
+  ...{ step_up_at: iso(clock), approved_at: iso(clock), expires_at: iso(clock + 60 * 60_000) },
   ...over,
 });
 const code = async (p: Promise<unknown>) =>
@@ -117,16 +99,11 @@ describe('FW-C-181 publish and undo', () => {
     const p = await preview('v1');
     const other = await preview('other');
     const old = { step_up_at: iso(T0 - 61 * 60_000), approved_at: iso(T0 - 61 * 60_000) };
+    const wrong = (o: Partial<SiteApproval>): [string, Partial<SiteApproval>] => ['RELEASE_APPROVAL', o];
     const bad: [string, Partial<SiteApproval>][] = [
-      ['RELEASE_APPROVAL', { approver_role: 'helper' }],
-      ['RELEASE_APPROVAL', { approver_role: 'viewer' }],
-      ['RELEASE_APPROVAL', { method: 'deck_click' }],
-      ['RELEASE_APPROVAL', { step_up_at: '' }],
-      ['RELEASE_APPROVAL', { surface: 'local' }],
-      ['RELEASE_APPROVAL', { action: 'undo' }],
-      ['RELEASE_APPROVAL', { site_id: 'another-store' }],
-      ['RELEASE_APPROVAL', { copy_id: other.copy_id }],
-      ['RELEASE_APPROVAL', { content_hash: other.content_hash }],
+      ...[{ approver_role: 'helper' }, { approver_role: 'viewer' }, { method: 'deck_click' }].map(wrong),
+      ...[{ step_up_at: '' }, { surface: 'local' }, { action: 'undo' as const }].map(wrong),
+      ...[{ site_id: 'another-store' }, { copy_id: other.copy_id }, { content_hash: other.content_hash }].map(wrong),
       ['RELEASE_SELF_APPROVAL', { approver: 'Helper@Acme.test' }],
       ['RELEASE_APPROVAL_EXPIRED', { ...old, expires_at: iso(T0 - 60_000) }],
       // Claims four hours; the policy gives 60 minutes from the moment of approval.
@@ -174,7 +151,12 @@ describe('FW-C-181 publish and undo', () => {
     open();
     await first;
     expect(await liveId()).toBe(p.copy_id);
-    await publishProposal(ctx(), q, approve(q)); // the slot is free again
+    // A slot left behind by a crash is taken over once its time limit has passed.
+    const slot = join(home, 'sites', SITE, 'publish-slot.json');
+    writeFileSync(slot, JSON.stringify({ approval_id: 'lost', expires_at: clock + 1000 }));
+    expect(await code(publishProposal(ctx(), q, approve(q)))).toBe('RELEASE_BUSY');
+    writeFileSync(slot, JSON.stringify({ approval_id: 'lost', expires_at: clock - 1 }));
+    await publishProposal(ctx(), q, approve(q));
     expect(await liveId()).toBe(q.copy_id);
   });
 
@@ -212,10 +194,13 @@ describe('FW-C-181 publish and undo', () => {
   test('7. every release is kept, and an edited record stops publishing', async () => {
     const p = await preview('v1');
     await publishProposal(ctx(), p, approve(p));
+    const outside = await preview('made in the platform admin');
+    await fake.publish(outside.copy_id); // someone made a copy live without FlowWeb
     const q = await preview('v2');
     await publishProposal(ctx(), q, approve(q));
     const log = listReleases(home, SITE);
-    expect(log.map((r) => r.kind)).toEqual(['baseline', 'publish', 'publish']);
+    expect(log.map((r) => r.kind)).toEqual(['baseline', 'publish', 'baseline', 'publish']);
+    expect(log[2]!.copy_id).toBe(outside.copy_id);
     const ids = (await fake.listCopies()).map((c) => c.id);
     for (const r of log) expect(ids).toContain(r.copy_id);
     for (let i = 1; i < log.length; i++) expect(log[i]!.prev_hash).toBe(log[i - 1]!.hash);
