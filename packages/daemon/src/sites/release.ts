@@ -11,7 +11,15 @@
 //      replaced, so a change made outside FlowWeb, or a publish cut short by a crash, is kept too.
 // guardSite then checks the grant again against the copy as it is at that moment. Every refusal and
 // every release is reported through onEvent before the call returns or throws.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { GuardedSite } from '@fw/adapters';
 import { canonicalJson, sha256Hex } from '@fw/eventlog';
@@ -35,7 +43,7 @@ export type Release = { seq: number; kind: 'baseline' | 'publish' | 'undo' } & R
     string | null
   >;
 
-type Why = 'POLICY' | 'APPROVAL' | 'SELF_APPROVAL' | 'APPROVAL_EXPIRED' | 'APPROVAL_USED';
+type Why = 'POLICY' | 'APPROVAL' | 'SELF_APPROVAL' | 'APPROVAL_EXPIRED' | 'APPROVAL_USED' | 'LIVE_EDITS';
 export type ReleaseErrorCode = `RELEASE_${Why | 'BUSY' | 'LOG' | 'NOT_FOUND' | 'CURRENT'}`;
 
 /** A refusal. The message says what was refused and why, in plain words. */
@@ -65,6 +73,8 @@ export interface ReleaseContext {
   policy: Policy;
   /** The policy's approvals.remote block, as parsed. Absent or incomplete means nothing publishes. */
   remote: unknown;
+  /** Where the site's live-edits pull requests are. Needed only when a live edit was raised. */
+  gitHost?: { listPullRequests(): Promise<{ head: string; state: string }[]> };
   now?: () => Date;
   onEvent?: (e: ReleaseEvent) => void;
   /** How long a publish may hold the slot before it counts as crashed. Default 10 minutes. */
@@ -175,6 +185,35 @@ function load(ctx: ReleaseContext, refuse: (code: ReleaseErrorCode, detail: stri
   }
 }
 
+/**
+ * FW-C-210: an edit a client made straight on the live site is raised as a pull request by the daily
+ * live-edit catch. If that pull request was closed without merging, the edit is on the live site and
+ * nowhere in the record, and a publish could overwrite it for good. So a publish waits. It reads the
+ * newest daily record ($FW_HOME/sites/<site>/live-edits/<day>.json): no record or `none` is clear; a
+ * raised pull request must be open or merged on the git host. Anything it cannot check is a refusal.
+ */
+async function liveEditsGate(ctx: ReleaseContext, refuse: ReturnType<typeof refuser>): Promise<void> {
+  const dir = join(dirOf(ctx.home, ctx.site_id), 'live-edits');
+  const days = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)) : [];
+  const newest = days.sort().at(-1);
+  if (!newest) return;
+  let state: string | undefined;
+  let pr = 'a pull request';
+  try {
+    const rec = JSON.parse(readFileSync(join(dir, newest), 'utf8')) as Record<string, unknown>;
+    if (rec.outcome === 'none') return;
+    if (typeof rec.pr_url === 'string') pr = rec.pr_url;
+    state = (await ctx.gitHost?.listPullRequests())?.find((p) => p.head === rec.branch)?.state;
+  } catch {}
+  if (state === 'open' || state === 'merged') return;
+  refuse(
+    'RELEASE_LIVE_EDITS',
+    state === 'closed'
+      ? `edits made on the live site were raised as ${pr} and closed without merging; publishing could overwrite them. Merge them into the record first`
+      : `could not check whether the live-site edits raised as ${pr} were merged; publishing waits until that can be checked`,
+  );
+}
+
 async function goLive(
   ctx: ReleaseContext,
   action: 'publish' | 'undo',
@@ -235,6 +274,8 @@ async function goLive(
   const expires = Math.min(Date.parse(a.expires_at), approved + ttlMs);
   if (!(approved <= now)) bad('it is dated in the future');
   if (!(now < expires)) refuse('RELEASE_APPROVAL_EXPIRED', 'the approval has expired; ask again');
+
+  if (action === 'publish') await liveEditsGate(ctx, refuse);
 
   const entry: Entry = {
     kind: action,

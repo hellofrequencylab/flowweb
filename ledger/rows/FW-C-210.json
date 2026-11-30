@@ -1,0 +1,29 @@
+{
+  "id": "FW-C-210",
+  "title": "A publish waits while a client's edit on the live site was raised as a pull request and closed without merging",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "kernel",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-181"
+  ],
+  "description": "The daily live-edit catch raises an edit a client made straight on the live site as a pull request on the site's repository. If someone closes that pull request without merging, the edit is on the live site and nowhere in the record, the catch does not raise it again, and a later publish could overwrite it for good. This row closes that gap in publishProposal. Before it takes the publish slot it reads the newest daily record under the FlowWeb home ($FW_HOME/sites/<site>/live-edits/<day>.json). No record, or a newest record that found no live edits, is clear. A record that raised a pull request is checked on the git host: open or merged lets the publish through, closed refuses it with RELEASE_LIVE_EDITS and names the pull request. If the pull request cannot be looked up (no git host given, the host fails, no pull request with that branch, an unreadable record) the publish is refused. Undo is not blocked, because going back must always work. The check reads the record file only and imports nothing from the catch. Limits the Owner should know: the record is at most a day old, so an edit made after today's snapshot is not seen until tomorrow; and there is no way yet to say a closed pull request was closed on purpose, so the block holds until it is merged or the live site changes.",
+  "acceptance": [
+    "With no live-edit record, or a newest record that found none, a publish works",
+    "With a raised pull request that is open or merged, a publish works",
+    "With a raised pull request closed without merging, a publish is refused and reported with the pull request named, and the live site does not change",
+    "When the pull request cannot be checked, a publish is refused",
+    "An older closed pull request does not block once a newer daily record is clear",
+    "Undo is not blocked"
+  ],
+  "verify_probe": "pnpm probe sites/publish-live-edits",
+  "files_hint": [
+    "packages/daemon/src/sites/release.ts"
+  ],
+  "origin": "new Core row"
+}
