@@ -49,6 +49,8 @@ import { type DoctorReport, runDoctor } from './runtime/doctor.ts';
 import { type GcReport, gcRunDirs } from './runtime/gc.ts';
 import { type SiteDoctorReport, siteDoctor } from './runtime/site-doctor.ts';
 import { type SetupReport, setupReport } from './setup/index.ts';
+import type { SiteProposal } from './sites/propose.ts';
+import { type ProposeRequest, projectProposals, proposeForProject } from './sites/propose-project.ts';
 import { SPEND_GROUP_NAMES, type SpendGroup, type SpendRow, spendRollup } from './spend.ts';
 
 export interface RunStartRequest {
@@ -113,6 +115,8 @@ export interface DaemonCoreClient extends LocalCoreClient {
   setup(): Promise<SetupReport>;
   /** FW-C-185: checks a project's site connection end to end; reads only. */
   siteDoctor(ref: string): Promise<SiteDoctorReport>;
+  /** FW-C-187: with a request, proposes a playground's changes; without, lists the site's proposals. */
+  sitePropose(ref: string, input?: ProposeRequest & { repo_dir?: string }): Promise<SiteProposal[]>;
 }
 
 class OwnerOnlyError extends Error {
@@ -292,6 +296,19 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
       const shown = await viaLedger(ledger.siteConnect)(ref);
       const bin = process.env.FW_SITE_CLI_BIN;
       return siteDoctor(shown as Parameters<typeof siteDoctor>[0], { home, ...(bin ? { bin } : {}) });
+    },
+    async sitePropose(ref, input) {
+      const shown = (await viaLedger(ledger.siteConnect)(ref)) as Parameters<typeof proposeForProject>[0];
+      if (!input) return projectProposals(home, shown);
+      const { repo_dir, ...body } = input;
+      const bin = process.env.FW_SITE_CLI_BIN;
+      return [
+        await proposeForProject(shown, body, {
+          home,
+          ...(bin ? { bin } : {}),
+          ...(repo_dir ? { repoDir: repo_dir } : {}),
+        }),
+      ];
     },
     async runStart(code, o = {}) {
       let writer: Writer;

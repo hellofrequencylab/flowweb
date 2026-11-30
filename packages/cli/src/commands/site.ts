@@ -3,6 +3,9 @@
 //   [--owned <glob,glob>]: saves the connection (a credential handle, never the secret). --owned names
 //   the files the client owns, which FlowWeb copies from live and never writes.
 // fw site show <project>: the saved connection.
+// FW-C-187: fw site propose <project> --copy <id> --title <t> --by <person> [--role r] [--note n]
+//   [--repo-dir d] [--base b]: a playground's changes become a pull request, a preview copy and an
+//   approval ask. fw site proposals <project> lists them. Neither publishes anything.
 // FW-C-185: fw site doctor <project>: checks it end to end, reading only. Exits 1 when a check fails.
 import { EXIT, table } from '../output.ts';
 import { need } from './system.ts';
@@ -89,4 +92,58 @@ const doctor: Command = {
   },
 };
 
-export const siteCommands: Command[] = [connect, show, doctor];
+const propose: Command = {
+  path: ['site', 'propose'],
+  usage:
+    'fw site propose <project> --copy <copy id> --title <title> --by <person> [--name <n>] [--role <owner|admin|helper>] [--note <text>] [--repo-dir <dir>] [--base <branch>]',
+  summary:
+    "Hand a playground's changes over for sign-off: a pull request, a preview copy and an approval ask",
+  args: ['project'],
+  options: ['copy', 'title', 'by', 'name', 'role', 'note', 'repo-dir', 'base'],
+  required: ['copy', 'title', 'by'],
+  async run(ctx) {
+    const o = ctx.opts;
+    const [p] = await need(ctx.client, 'sitePropose')(ctx.args[0]!, {
+      copy_id: o.copy!,
+      title: o.title!,
+      by: o.by!,
+      role: o.role ?? 'owner',
+      ...(o.name !== undefined ? { name: o.name } : {}),
+      ...(o.note !== undefined ? { note: o.note } : {}),
+      ...(o.base !== undefined ? { base: o.base } : {}),
+      ...(o['repo-dir'] !== undefined ? { repo_dir: o['repo-dir'] } : {}),
+    });
+    if (ctx.json) ctx.io.out(JSON.stringify(p, null, 2));
+    else
+      ctx.io.out(
+        [
+          `Proposed "${p!.title}" (${p!.id}): ${p!.files.length} file(s). Nothing is live yet.`,
+          table([
+            ['preview', p!.preview.preview_url ?? `copy ${p!.preview.copy_id}`],
+            ['pull request', p!.pr.url],
+            ['content', p!.preview.content_hash],
+            ['approval', `${p!.approval.id}, open until ${p!.approval.expires_at}`],
+            ['left as the client has them', p!.skipped_owned.join(', ') || '-'],
+          ]),
+        ].join('\n'),
+      );
+    return EXIT.OK;
+  },
+};
+
+const proposals: Command = {
+  path: ['site', 'proposals'],
+  usage: 'fw site proposals <project>',
+  summary: "List the changes proposed for a project's site, newest first",
+  args: ['project'],
+  options: [],
+  async run(ctx) {
+    const list = await need(ctx.client, 'sitePropose')(ctx.args[0]!);
+    if (ctx.json) ctx.io.out(JSON.stringify(list, null, 2));
+    else if (!list.length) ctx.io.out('no proposals yet');
+    else ctx.io.out(table(list.map((p) => [p.id, p.created_at, p.proposer.name, p.title, p.pr.url])));
+    return EXIT.OK;
+  },
+};
+
+export const siteCommands: Command[] = [connect, show, doctor, propose, proposals];

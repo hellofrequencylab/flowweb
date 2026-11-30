@@ -125,8 +125,15 @@ export interface ApiDeps {
   supervisor?: SupervisorControls;
   /** FW-C-039: project writes on fwd's writer. Absent: those routes answer 501. */
   projects?: ProjectControls;
+  /** FW-C-187: propose a playground's changes and read a site's proposals. Absent: 501. */
+  sites?: SiteControls;
   /** WS-P0-021: fw ledger close on fwd's writer, for when fwd holds the lock. Absent: 501. */
   ledger?: LedgerControls;
+}
+
+export interface SiteControls {
+  propose(ref: string, body: Row): Promise<unknown>;
+  proposals(ref: string): unknown;
 }
 
 export interface LedgerControls {
@@ -1299,6 +1306,41 @@ export function buildRouter(deps: ApiDeps): Router {
       return c.site(params.id ?? '', b);
     }),
   );
+
+  // FW-C-187: Propose reaches the platform and the site's repository, so it takes the CLI token only
+  // (the relay holds it). The body names the person and their role; nothing here publishes.
+  const sites = (req: IncomingMessage): SiteControls => {
+    if (!deps.sites) throw new ApiError(501, 'not_implemented', 'this fwd does not host site proposals');
+    const kind = principalOf.get(req)?.kind;
+    if (kind !== 'cli' && kind !== 'dev_no_auth')
+      throw new ApiError(
+        403,
+        'forbidden',
+        'site proposals are made with the CLI token, not a browser session',
+      );
+    return deps.sites;
+  };
+  r.post('/v1/projects/{id}/site/proposals', async ({ req, params }) => {
+    const c = sites(req);
+    const body = await readJsonBody(req);
+    let data: unknown;
+    try {
+      data = await c.propose(params.id ?? '', body);
+    } catch (e) {
+      throw kernelError(e);
+    }
+    return env(() => ({ data }));
+  });
+  r.get('/v1/projects/{id}/site/proposals', ({ req, params }) => {
+    const c = sites(req);
+    return env(() => {
+      try {
+        return { data: c.proposals(params.id ?? '') };
+      } catch (e) {
+        throw kernelError(e);
+      }
+    });
+  });
 
   r.get('/v1/projects/{id}', ({ params }) =>
     env(() => {
