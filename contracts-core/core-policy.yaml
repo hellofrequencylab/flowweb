@@ -5,10 +5,12 @@
 # evolution map in CORE-SPEC.md section 9 names the phase and trigger for each omitted block.
 #
 # Conservative by design:
-#   - nothing outward-facing (deploy, email, publish, spend, migrations, IAM) is allowed at all;
-#   - agents work at L1/L2 (draft, or act in a disposable sandbox);
-#   - the only real-world action Core performs is "merge a PR", and it is ALWAYS L3: a hash-bound
-#     approval from the Owner, through the single merge slot;
+#   - nothing outward-facing (deploy, email, spend, migrations, IAM) is allowed at all, and the only
+#     publish is a client site copy made live (or put back) through an approval for that exact copy;
+#   - agents work at L1/L2 (draft, or act in a disposable sandbox; a site playground or preview copy
+#     counts as a sandbox, the live site is never written);
+#   - the real-world actions Core performs are "merge a PR" and "make a site copy live", and both are
+#     ALWAYS L3: a hash-bound approval from a person, used once;
 #   - the global ceiling is L3. There is no L4 in Core, so nothing auto-merges.
 # `rules` (bottom) is compiled into the policy_rules table; each entry validates against
 # json-schema/policy-rule.json (checked by contracts-core/validate.py).
@@ -69,7 +71,16 @@ autonomy_matrix:
   deploy_production:             { description: Core never deploys,           irreversible: false, sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: false, dual_control: false }
   prod_db_migration:             { description: Core never migrates a database, irreversible: true,  sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: true,  dual_control: false }
   outbound_email_external:       { description: Core never sends mail,         irreversible: true,  sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: false, dual_control: false }
-  publish_external:              { description: Core never publishes,          irreversible: true,  sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: false, dual_control: false }
+  # publish_external is open only for a client site: making one copy live, or putting the previous
+  # release back. Rules pol_0130 and pol_0135 ask for it at L3; pol_0900 still denies every other publish.
+  publish_external:
+    description: Make a client site copy live, or put the previous release back; nothing else is published
+    irreversible: false              # the old live copy is kept, so a publish is undone by publishing it again
+    sandbox:    { default: L0, cap: L0 }
+    staging:    { default: L0, cap: L0 }
+    production: { default: L3, cap: L3 }
+    challenge_required: false        # step-up (passkey or authenticator code) instead, see approvals.remote
+    dual_control: false
   spend_money:                   { description: Core never spends real money,  irreversible: true,  sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: false, dual_control: false }
   config_secrets_iam_dns_billing: { description: Core never touches secrets, IAM, DNS or billing, irreversible: true, sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: true, dual_control: false }
   policy_or_gate_change:         { description: Owner only (Tier 0),           irreversible: true,  sandbox: { default: L0, cap: L0 }, staging: { default: L0, cap: L0 }, production: { default: L0, cap: L0 }, challenge_required: true,  dual_control: false }
@@ -118,7 +129,7 @@ approvals:
   default_ttl_minutes: 240
   default_on_timeout: deny
   max_per_hour: 12
-  methods_allowed: [deck_click, cli_signed]      # passkey/totp/hardware_key arrive with remote access (see evolution map)
+  methods_allowed: [deck_click, cli_signed, passkey, totp]   # passkey/totp only through approvals.remote
   challenge:
     required_for: [policy_or_gate_change, config_secrets_iam_dns_billing, prod_db_migration]
     also_required_when: project.auto_deploys_on_merge
@@ -131,7 +142,23 @@ approvals:
   red_scan_blocks_request: true
   no_self_approval: true
   llm_reviewer_is: advisory_evidence_only
-  session: loopback_only_with_pairing_code        # the web UI refuses non-loopback origins until step-up is built
+  session: loopback_only_with_pairing_code        # the local web UI stays loopback-only; remote approvals use approvals.remote
+  # Approvals from flowweb.app, for client site publishing only. A merge, a policy change or anything
+  # else is still approved on the Owner's own machine.
+  remote:
+    surface: flowweb.app
+    action_classes: [publish_external]
+    target_kinds: [site_copy, site_release]
+    approver_roles: [owner, admin]               # helpers and viewers never publish
+    proposer_roles: [owner, admin, helper]       # may make a playground, propose and comment
+    commenter_roles: [owner, admin, helper, viewer]
+    step_up_methods: [passkey, totp]             # a second factor on every remote approval, never a plain click
+    ttl_minutes: 60
+    on_timeout: deny
+    single_use: true
+    bind: [site_id, copy_id, content_hash]       # the exact preview approved; any later write makes it stale
+    no_self_approval: true                       # the person who proposed a change cannot approve it
+    agents_may_approve: false
 
 # ---- Merge slot ----------------------------------------------------------------------------------
 merge_slot:
@@ -287,7 +314,7 @@ rules:
     effect: deny
     match:
       agent_role: [verifier, auditor]
-      tool: [fs.write, git.commit, git.push]
+      tool: [fs.write, git.commit, git.push, site.write]
       conditions:
         - { field: target.workspace_owner, op: neq, value: self }
     reason: Verifiers are read-only on maker output (maker-checker).
@@ -334,12 +361,58 @@ rules:
     version: 1
     enabled: true
     trust_tier: 0
+  - id: pol_0030
+    priority: 30
+    effect: deny
+    match:
+      tool: [site.write]
+      conditions:
+        - { field: target.copy_role, op: eq, value: live }
+    reason: The live site is never written. Changes land on a copy and reach the live site only by an approved publish.
+    version: 1
+    enabled: true
+    trust_tier: 0
+  - id: pol_0035
+    priority: 35
+    effect: deny
+    match:
+      tool: [site.delete]
+    reason: Nothing on a client site is ever deleted, by an agent or a person through FlowWeb.
+    version: 1
+    enabled: true
+    trust_tier: 0
+  - id: pol_0130
+    priority: 130
+    effect: ask
+    match:
+      action_class: [publish_external]
+      environment: [production]
+      conditions:
+        - { field: target.kind, op: eq, value: site_copy }
+    tier: L3
+    reason: Making a site copy live needs an approval bound to that exact copy and content, used once.
+    version: 1
+    enabled: true
+    trust_tier: 0
+  - id: pol_0135
+    priority: 135
+    effect: ask
+    match:
+      action_class: [publish_external]
+      environment: [production]
+      conditions:
+        - { field: target.kind, op: eq, value: site_release }
+    tier: L3
+    reason: Putting a previous release back live needs the same kind of approval as a publish.
+    version: 1
+    enabled: true
+    trust_tier: 0
   - id: pol_0900
     priority: 900
     effect: deny
     match:
       action_class: [deploy_production, prod_db_migration, outbound_email_external, publish_external, spend_money, config_secrets_iam_dns_billing]
-    reason: Outward-facing and irreversible actions are not in Core. Unmatched is denied; these are denied loudly.
+    reason: Outward-facing and irreversible actions are not in Core (a site publish is matched earlier by pol_0130 or pol_0135). Unmatched is denied; these are denied loudly.
     version: 1
     enabled: true
     trust_tier: 0

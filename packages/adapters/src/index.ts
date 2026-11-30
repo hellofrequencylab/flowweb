@@ -191,3 +191,11 @@ export function routeAdapter(
 ): Route {
   return routeWith(table, request, { ...opts, registry: opts.registry ?? adapterRegistry() });
 }
+export {
+  type CliResult,
+  createShopifySite,
+  SHOPIFY_FORBIDDEN_ARGS,
+  SHOPIFY_THEME_TOKEN_ENV,
+  type ShopifyExec,
+  type ShopifySiteOptions,
+} from './shopify/site.ts';
