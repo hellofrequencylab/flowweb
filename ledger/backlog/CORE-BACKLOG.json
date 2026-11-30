@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 204,
+    "row_count": 206,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7122,6 +7122,71 @@
         "packages/web/src/site/StoreChanges.tsx",
         "packages/web/src/site/SitePage.tsx",
         "packages/web/src/api/client.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-179",
+      "title": "An edit made straight on a client's live site is caught and raised as one pull request where the client's version wins",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "A client's people can still change their live site in the platform's own editor, outside FlowWeb. If nothing notices, the next release from the record quietly undoes their work. This row adds catchLiveEdits in the daemon: it takes the live site's files (read just now, or from a daily snapshot), compares them with the record branch of the site's repository, and when they differ it pushes one branch and opens one pull request that holds the live version of every differing file, so the client's version wins and a person reviews it. A file gone from the live site is removed in the pull request only inside a top-level folder the live site has, so a README or workflow folder that was never part of the site is left alone. The branch is named by the live content and the record commit, so the same edits are raised once, including after the pull request is closed; a further live edit opens a new pull request and says so on the old one. It only reads: it never writes, copies or publishes on the site, and it leaves the repository checkout as it found it. A live file with an unsafe path is left out and reported. Every outcome (nothing to raise, raised, already raised, left out) is reported as an event. Scheduling it daily for each connected site arrives with the rows that connect a site and take the daily snapshot.",
+      "acceptance": [
+        "A live site that matches the record raises nothing, and reports that",
+        "Changed, added and removed live files become one pull request against the record whose branch holds the live version of each",
+        "Files that were never part of the site, and the repository checkout, are untouched",
+        "The live site is only read: no write, copy or publish reaches the platform",
+        "The same edits are raised once; after the pull request merges the site matches the record",
+        "A further live edit opens a new pull request and comments on the earlier one",
+        "A live file with an unsafe path is left out and reported"
+      ],
+      "verify_probe": "pnpm probe runtime/site-live-edits",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-live-edits.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-live-edits.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-199",
+      "title": "fwd checks every connected site for live edits once a day, from the daily snapshot, and raises them as a pull request without anyone asking",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-178",
+        "FW-C-179"
+      ],
+      "description": "Catching a live edit only helps if it happens without anyone remembering to run it. This row puts the catch on the daily schedule. A few minutes behind each snapshot check, fwd looks at every connected site that has today's snapshot and has not been checked today, reads the snapshot's files (so the platform is read once a day and never written), brings the site's repository mirror under $FW_HOME/cache/site-repos/<project>.git up to date (the same mirror the Propose step uses, kept out of backups; a repository address carrying a user name or token is refused), and runs the catch against the repository's default branch. What it found is recorded once per site and day under $FW_HOME/sites/<project>/live-edits/, and a day with a record is not checked again. A raised pull request is one reconciler.drift_detected event; a live file left out for an unsafe path, or a site whose check failed, is one system.health_degraded event. A failed check writes no record, so the next pass retries it, and one failing site does not stop the others. A site with no repository is reported and skipped. A caller may name a checkout and a branch instead of the mirror.",
+      "acceptance": [
+        "Before today's snapshot exists nothing is checked and nothing is written",
+        "After the snapshot a live edit is raised as one pull request from the repository mirror, recorded on disk and as one event, without reading the platform again",
+        "A second pass the same day does nothing more",
+        "A site with no repository is skipped; a site whose repository cannot be reached, or whose address carries a user name or token, is one health event and no record; a failed site is tried again on the next pass; other sites still run",
+        "The next day starts from the up-to-date record: nothing new raises nothing, a further edit raises a new pull request",
+        "fwd runs the catch on its own after the snapshot"
+      ],
+      "verify_probe": "pnpm probe runtime/site-live-edits-daily",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-live-edits-daily.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-live-edits-daily.test.ts"
       ],
       "origin": "new Core row"
     }
