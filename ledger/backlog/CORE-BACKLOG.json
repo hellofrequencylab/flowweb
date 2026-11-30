@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 200,
+    "row_count": 204,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6992,6 +6992,136 @@
       "files_hint": [
         "packages/daemon/src/sites/site-host.ts",
         "packages/daemon/src/api/routes.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-182",
+      "title": "A client's people ask for site changes from flowweb.app, and only an owner or admin with a second factor can approve making an exact preview live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "hosted",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-175"
+      ],
+      "description": "The server half of the client side of safe workspaces. From flowweb.app a person may ask for four things about their business's site, as ordinary queued requests the relay applies: make my playground, reset it, propose its changes, comment on a proposal. Helpers do all four, viewers only comment. Making a proposal live, or putting an earlier release back, needs an approval, and the rule is enforced in the hosted database by fw_site_approve (migration 0016), which is the code approvals.remote in the core policy asked for: owner or admin only, a second factor verified in the last five minutes and spent by one approval, bound to the site, copy and content hash the machine last reported (read from the mirror, never from the caller), checks passed, not the proposer, one approval per exact content, 60 minutes. A plain request can never queue a publish or an undo. The relay stamps every request with the signed-in email and passes on only an approval the database wrote for that site and action; fwd checks it again before anything goes live. The fwd routes this talks to (GET /v1/sites and the six POSTs under /v1/sites/{site}) are other rows. The page is the next row.",
+      "acceptance": [
+        "Helpers can make a playground and propose, viewers can only comment, and a one-flow member can do neither",
+        "Nobody can queue a publish or an undo except through an approval",
+        "An approval is refused for a helper or viewer, without a fresh second factor, when checks have not passed, and for the proposer",
+        "A good approval is bound to the copy and content hash the machine reported, lasts 60 minutes, and cannot be given twice for the same content or paid for twice by one second factor",
+        "The relay hands fwd the signed-in email and the database's approval, and nothing for a made-up one",
+        "The hosted /v1 sends only the target of an approval to the database and says each refusal in plain words"
+      ],
+      "verify_probe": "pnpm probe hosted/site-client",
+      "files_hint": [
+        "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+        "hosted/server/sites.mjs",
+        "hosted/server/requests.mjs",
+        "hosted/test/sites.test.mjs",
+        "hosted/relay/fw-relay.mjs",
+        "api/v1.mjs"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-190",
+      "title": "flowweb.app has a Your site page: your playground, the previews waiting for a yes and every release, with an authenticator code before an owner or admin makes one live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-182"
+      ],
+      "description": "The page half of the client side of safe workspaces, at /site and under More. Each person sees their own playground (a private copy of the live site) with Open my playground, Propose this change and Reset to live, every open proposal with its preview link, checks and comments, and every release. Helpers propose and comment, viewers comment, and neither is shown a way to publish. An owner or admin presses Make this live or Put this back, reads what will happen to the live site, and enters a code from their authenticator app; the page verifies the code with the auth server first and only then sends the approval, which carries nothing but the target. Someone with no authenticator app is walked through setting one up there. A proposer sees why they cannot approve their own change. The page only queues requests; the database decides (FW-C-182). The passkey prompt is not built: the database accepts a passkey second factor when the auth server reports one, and the page offers the authenticator code. Until fwd serves GET /v1/sites the page says no site is connected.",
+      "acceptance": [
+        "A helper sees their own playground, proposes its changes and resets it after confirming",
+        "A helper or viewer is never shown a way to make anything live; a viewer can comment",
+        "An admin's approval is sent only after the auth server accepts a code, and carries only the target",
+        "A wrong code approves nothing, and a proposer cannot approve their own proposal",
+        "An admin puts an earlier release back the same way, and someone with no playground can make one",
+        "The page's role table agrees with the server's"
+      ],
+      "verify_probe": "pnpm probe ui/site-page",
+      "files_hint": [
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/site/can.ts",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/console/console-model.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-200",
+      "title": "On flowweb.app, a person asks for a site change in plain words and gets a preview on their own playground",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-190"
+      ],
+      "description": "The Your site page gets an Ask for a change box. An owner, admin or helper writes what they want in plain words; the request is queued like the other site requests, the relay passes it to fwd's site ask route (another row) with the person's sign-in email, and an agent on the Owner's machine makes the change on that person's own playground (made from the live site if they have none). The page waits, then shows the reply, a link to the preview, what changed and what was left alone. The browser cannot name another person's playground, a role or who is asking: the server drops everything but the words. A viewer cannot ask. Nothing here proposes or publishes; after a preview the person uses Propose. The request kind is added to hosted migration 0016, which is not applied yet.",
+      "acceptance": [
+        "A helper's ask is queued with only their words, and the relay's call carries their sign-in email and no playground id",
+        "A viewer's ask is refused by the database",
+        "The page shows a waiting state, then the reply and the preview link",
+        "A refused or failed ask is shown as such, with the reason"
+      ],
+      "verify_probe": "pnpm probe hosted/site-ask",
+      "files_hint": [
+        "packages/web/src/site/AskChange.tsx",
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/api/client.ts",
+        "hosted/server/sites.mjs",
+        "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+        "hosted/test/sites.test.mjs"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-207",
+      "title": "The Your site page shows the store's newest product and price changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "S",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-190"
+      ],
+      "description": "Each site the machine reports can carry catalog_changes, the newest daily record of product and price changes. The Your site page shows it under Releases as Store changes on that day, one sentence per change, to everyone who can see the page. A day with no changes says so, a record that could not be read says so without alarming anyone about the site, and a machine that reports nothing shows nothing. Read-only: no button, no request.",
+      "acceptance": [
+        "A record with changes is shown as Store changes on its day, one line per sentence",
+        "A day with no changes says there were none",
+        "A record that could not be read is said plainly, and no record shows nothing"
+      ],
+      "verify_probe": "pnpm probe ui/site-store-changes",
+      "files_hint": [
+        "packages/web/src/site/StoreChanges.tsx",
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/api/client.ts"
       ],
       "origin": "new Core row"
     }

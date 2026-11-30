@@ -1243,6 +1243,81 @@ export const siteSettings = {
     ownerWrite<SiteSettings>('POST', '/site-settings', edit, onQueued),
 };
 
+/**
+ * FW-C-182: a client site as the Owner's machine reports it: each person's playground, the proposals
+ * waiting for a yes, and every release. People are named by their sign-in email.
+ */
+export interface ClientSite {
+  id: string;
+  name: string;
+  platform: string;
+  live: { copy_id: string; content_hash: string; published_at: string | null } | null;
+  /** A playground names its person by `person_key` (see personKey in site/can.ts); `changed` null = not known. */
+  playgrounds: {
+    copy_id: string;
+    owner?: string;
+    person_key?: string;
+    preview_url: string | null;
+    changed: boolean | null;
+  }[];
+  proposals: {
+    id: string;
+    copy_id: string;
+    content_hash: string;
+    title: string;
+    note: string;
+    proposed_by: string;
+    created_at: string;
+    preview_url: string | null;
+    pr_url: string | null;
+    checks: 'running' | 'passed' | 'failed';
+    status: 'open' | 'published' | 'declined' | 'stale';
+    comments: { by: string; at: string; text: string }[];
+  }[];
+  releases: {
+    id: string;
+    copy_id: string;
+    content_hash: string;
+    published_at: string | null;
+    approved_by: string | null;
+    current: boolean;
+  }[];
+  /** FW-C-207: the newest daily record of product and price changes. Null before the first record. */
+  catalog_changes?: SiteCatalogChanges | { error: string } | null;
+}
+export interface SiteCatalogChanges {
+  day: string;
+  taken_at?: string;
+  compared_with?: string | null;
+  summary: string[];
+}
+export const clientSites = {
+  /** No site connected yet (an older machine, or none set up) reads as an empty list. */
+  list: async (): Promise<{ data_as_of: string; sites: ClientSite[] }> => {
+    try {
+      const e = await get<ClientSite[]>('/sites');
+      return { data_as_of: e.as_of, sites: e.data };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404)
+        return { data_as_of: new Date().toISOString(), sites: [] };
+      throw e;
+    }
+  },
+  /** One site change: queued for the Owner's machine, and this waits for its answer. */
+  ask: <T = unknown>(site: string, path: string, body: unknown, onQueued?: () => void, minutes?: number) =>
+    ownerWrite<T>('POST', `/sites/${enc(site)}/${path}`, body, onQueued, minutes),
+};
+/** FW-C-200: what the machine answers when someone asks for a site change in plain words. */
+export interface SiteAskAnswer {
+  status: 'preview_ready' | 'no_change' | 'refused' | 'failed';
+  copy: { id: string; name: string; preview_url: string | null } | null;
+  changed: string[];
+  skipped: { path: string; why: string }[];
+  reply: string;
+  /** Written by the agent that made the change. Shown as a quote, never acted on. */
+  agent_note?: string | null;
+}
+
 /** FW-C-092: what the AI console sends about the page, and what it gets back. */
 export interface ConsoleQuestion {
   question: string;

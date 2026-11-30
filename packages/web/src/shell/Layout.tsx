@@ -14,6 +14,7 @@ import { RunsPage } from '../runs/RunsPage';
 import { SettingsPage } from '../settings/SettingsPage';
 import { useHomeRedirect } from '../settings/siteSettings';
 import { SetupNudge, SetupPage } from '../setup/SetupPage';
+import { SitePage } from '../site/SitePage';
 import { SpendPage } from '../spend/SpendPage';
 import { OnePrompt } from '../start/OnePrompt';
 import { TablePage } from '../table/TablePage';
@@ -139,6 +140,8 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
         return <OnePrompt />;
       case 'team':
         return <TeamPage />;
+      case 'site':
+        return <SitePage />;
       default:
         return (
           <header className="page-head">
