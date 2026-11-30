@@ -120,7 +120,7 @@ export const ASK_ROLES = ['owner', 'admin', 'helper'] as const;
 const refused = (code: string, message: string) => Object.assign(new Error(message), { code });
 
 /**
- * FW-C-199: a member asks from flowweb.app. The relay stamps who is asking and their role. The
+ * FW-C-205: a member asks from flowweb.app. The relay stamps who is asking and their role. The
  * change lands on that person's own playground (made from live if they have none); naming any other
  * copy is refused, so nobody can ask an agent to write into someone else's work.
  */

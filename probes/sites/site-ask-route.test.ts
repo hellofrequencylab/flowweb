@@ -1,4 +1,4 @@
-// Probe for FW-C-199 (a member asks for a site change from flowweb.app, through fwd):
+// Probe for FW-C-205 (a member asks for a site change from flowweb.app, through fwd):
 // `pnpm probe sites/site-ask-route`. Tier 0.
 // probe-timeout-s: 180
 // Surfaces: fwd's HTTP API (startDaemon from packages/daemon/src/daemon.ts, pairing off for the test),
@@ -111,7 +111,7 @@ afterAll(async () => {
   await stop?.();
 });
 
-describe('FW-C-199 ask for a site change through fwd', () => {
+describe('FW-C-205 ask for a site change through fwd', () => {
   let mine = '';
 
   test('1. a helper asks; the change lands on their own playground with a preview', async () => {
