@@ -88,6 +88,9 @@ function normalize(input: SiteConnectInput): Omit<SiteConnection, 'connected_at'
   const repo = input.repo_url == null ? '' : String(input.repo_url).trim();
   if (repo && !/^(https:\/\/|git@)[^\s]+$/.test(repo))
     throw bad('repo must be an https:// or git@ repository URL');
+  // A user name or token inside an https address would put a secret in settings and in every clone.
+  if (/^https:\/\/[^/]*@/.test(repo))
+    throw bad('repo must not carry a user name or token; use the credential handle for access');
   const owned = [...new Set((input.owned_paths ?? []).map((g) => g.trim()).filter(Boolean))].sort();
   for (const g of owned)
     if (!GLOB_RE.test(g) || g.startsWith('/') || g.split('/').includes('..'))
