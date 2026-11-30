@@ -61,6 +61,7 @@ import { rewriteDraft } from './overseer/rewrite.ts';
 import { runStart } from './pipeline/run-start.ts';
 import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
+import { type CatalogSite, connectedCatalogSites, runDailyCatalogRecords } from './runtime/site-catalog.ts';
 import {
   connectedSnapshotSites,
   runDailySiteSnapshots,
@@ -124,6 +125,9 @@ export interface DaemonOptions {
   snapshotSites?: () => Promise<readonly { site_id: string; site: SnapshotSource }[]>;
   /** How often to check whether a site snapshot is due. Default one hour. */
   siteSnapshotCheckMs?: number;
+  /** FW-C-197: the sites that get one product and price record a day. Default: every connected site
+   * whose connection names a catalog credential. Runs on the same check as the snapshots. */
+  catalogSites?: () => Promise<readonly CatalogSite[]>;
 }
 
 export interface Daemon {
@@ -396,6 +400,18 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           if (r.error) log(`site-snapshot: ${r.site_id} failed: ${r.error}`);
           else if (r.taken) log(`site-snapshot: ${r.site_id} saved for ${r.day}`);
       }, fail)
+      // FW-C-197: then the day's product and price record, whether or not a snapshot failed.
+      .then(() => (opts.catalogSites ?? (async () => connectedCatalogSites(writer, fwHome)))())
+      .then((sites) => runDailyCatalogRecords(fwHome, writer, sites))
+      .then(
+        (rs) => {
+          for (const r of rs)
+            if (r.error) log(`site-catalog: ${r.site_id} failed: ${r.error}`);
+            else if (r.status === 'recorded')
+              log(`site-catalog: ${r.site_id} recorded for ${r.day}, ${r.changes} change(s)`);
+        },
+        (e) => log(`site-catalog: run failed: ${(e as Error)?.message ?? e}`),
+      )
       .finally(() => {
         snapshotting = false;
       });

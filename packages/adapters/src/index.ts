@@ -71,7 +71,7 @@ export { buildSandboxEnv, DENY_ALL_PROXY, ENV_ALLOWLIST, groupAlive, killGroup }
 export { findSecrets, Redactor, SECRET_PATTERNS } from './sdk/redact.ts';
 export type * from './sdk/types.ts';
 export * from './site/index.ts';
-export { type OpenSiteOptions, openSitePlatform, SITE_PLATFORMS } from './site/open.ts';
+export { type OpenSiteOptions, openCatalogReader, openSitePlatform, SITE_PLATFORMS } from './site/open.ts';
 
 export const ADAPTER_NAMES = ['fake', 'noop', 'claude', 'codex'] as const;
 export type AdapterName = (typeof ADAPTER_NAMES)[number];

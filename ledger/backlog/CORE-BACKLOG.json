@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 190,
+    "row_count": 191,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6669,6 +6669,45 @@
         "packages/adapters/src/shopify/catalog.ts",
         "packages/adapters/src/index.ts",
         "packages/adapters/test/shopify-catalog.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-197",
+      "title": "fwd keeps the daily product and price record for each connected site that names a read-only catalog credential, beside the daily site snapshot and inside FlowWeb's backups",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-178",
+        "FW-C-184",
+        "FW-C-196"
+      ],
+      "description": "FW-C-184 built the daily record of product and price changes and FW-C-196 the first reader, but nothing ran them. This row makes it happen every day without anyone asking. A site connection (FW-C-176) gains one optional field, catalog_credential: a second credential handle, for a secret that can only read products and prices. It is separate from the site's own credential because a platform's theme secret usually cannot read products and should not be widened to. fw site connect takes it as --catalog-credential and fw site show prints it; a secret in its place, or the site's own handle, is refused, and a connection without one is saved exactly as before. On the same check as the daily site snapshot (FW-C-178), fwd opens the platform's catalog reader by the connection's platform name for every connected site that names the handle, and keeps that day's record under $FW_HOME/sites/<project id>/catalog/, a folder fw backup already carries. Each new record is one system.backup_completed event with kind site_catalog that carries the number of changes and up to 20 of them as plain sentences; fw doctor's last-backup check ignores it. A site that fails, or whose secret is missing, is one system.health_degraded event with the secret removed, writes nothing, and does not stop the other sites or the snapshots. A site with no catalog credential, or on a platform with no reader, is skipped. Nothing here writes to a platform. Showing the changes in the daily digest and on flowweb.app is a later row.",
+      "acceptance": [
+        "fw site connect saves a catalog credential handle, refuses a secret or the site's own handle in its place, and saves a connection without one exactly as before",
+        "Only a site that names the handle is read; the daily run keeps one record under the site's catalog folder and one event, and a second run the same day adds neither",
+        "The next day's event says what changed in plain words and the record is chained to the day before",
+        "A failing site, or one whose secret is missing, is reported as one event without the secret, writes nothing, and does not stop the others",
+        "Only queries are sent, and only to the connected store's own address",
+        "fw backup carries the records, fw restore puts them back, and a record alone does not count as a backup for fw doctor"
+      ],
+      "verify_probe": "pnpm probe runtime/site-catalog-daily",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-catalog.test.ts",
+        "packages/adapters/src/site/open.ts",
+        "packages/adapters/src/index.ts",
+        "packages/ledger/src/projects/sites.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/client.ts"
       ],
       "origin": "new Core row"
     }

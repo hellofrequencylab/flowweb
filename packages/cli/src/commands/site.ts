@@ -2,6 +2,8 @@
 // fw site connect <project> --platform <p> --site <address> --credential <crd_...> [--repo-url <url>]
 //   [--owned <glob,glob>]: saves the connection (a credential handle, never the secret). --owned names
 //   the files the client owns, which FlowWeb copies from live and never writes.
+//   FW-C-197: --catalog-credential <crd_...> names a second handle, for a secret that can only read
+//   products and prices; with it, fwd keeps a daily record of product and price changes.
 // fw site show <project>: the saved connection.
 // FW-C-185: fw site doctor <project>: checks it end to end, reading only. Exits 1 when a check fails.
 import { EXIT, table } from '../output.ts';
@@ -14,10 +16,10 @@ const NEXT = (slug: string) => `Next: pnpm fw site doctor ${slug}`;
 const connect: Command = {
   path: ['site', 'connect'],
   usage:
-    'fw site connect <project> --platform <p> --site <address> --credential <crd_...> [--repo-url <url>] [--owned <globs>]',
+    'fw site connect <project> --platform <p> --site <address> --credential <crd_...> [--repo-url <url>] [--owned <globs>] [--catalog-credential <crd_...>]',
   summary: 'Tie a project to its live site, the credential handle that opens it, and its repository',
   args: ['project'],
-  options: ['platform', 'site', 'credential', 'repo-url', 'owned'],
+  options: ['platform', 'site', 'credential', 'repo-url', 'owned', 'catalog-credential'],
   required: ['platform', 'site', 'credential'],
   async run(ctx) {
     const o = ctx.opts;
@@ -27,6 +29,7 @@ const connect: Command = {
       credential: o.credential!,
       ...(o['repo-url'] !== undefined ? { repo_url: o['repo-url'] } : {}),
       ...(o.owned !== undefined ? { owned_paths: o.owned.split(',') } : {}),
+      ...(o['catalog-credential'] !== undefined ? { catalog_credential: o['catalog-credential'] } : {}),
     });
     if (ctx.json) ctx.io.out(JSON.stringify(r, null, 2));
     else {
@@ -60,6 +63,7 @@ const show: Command = {
           ['credential', c.credential],
           ['repository', c.repo_url ?? '-'],
           ['client-owned', c.owned_paths.join(', ') || '-'],
+          ['product record', c.catalog_credential ?? 'off (no --catalog-credential)'],
           ['connected', c.connected_at],
         ]),
       );

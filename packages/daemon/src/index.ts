@@ -158,6 +158,14 @@ export {
   weakestLevel,
 } from './runtime/sandbox.ts';
 export {
+  CATALOG_EVENT_LINES,
+  type CatalogSite,
+  catalogDir,
+  connectedCatalogSites,
+  type DailyCatalogResult,
+  runDailyCatalogRecords,
+} from './runtime/site-catalog.ts';
+export {
   connectedSnapshotSites,
   type DailySnapshotResult,
   listSiteSnapshots,

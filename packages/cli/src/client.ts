@@ -508,12 +508,19 @@ export interface SiteConnectInput {
   credential: string;
   repo_url?: string | null;
   owned_paths?: string[];
+  /** FW-C-197: a handle for a secret that can only read products and prices. */
+  catalog_credential?: string | null;
 }
 
 export interface SiteConnectReport {
   project_id: string;
   slug: string;
-  connection: (Required<SiteConnectInput> & { connected_at: string }) | null;
+  connection:
+    | (Required<Omit<SiteConnectInput, 'catalog_credential'>> & {
+        catalog_credential?: string;
+        connected_at: string;
+      })
+    | null;
   changed?: boolean;
   event_seq?: number | null;
 }
