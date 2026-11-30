@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 184,
+    "row_count": 185,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6469,6 +6469,35 @@
         "packages/adapters/src/shopify/site.ts",
         "packages/adapters/src/index.ts",
         "packages/adapters/test/shopify-site.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-175",
+      "title": "The core policy lets FlowWeb make a client site copy live, and nothing else outward, through a one-time approval for that copy that a client admin can give from flowweb.app",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "S",
+      "lane": "policy",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "Until now the core policy said FlowWeb never publishes and only takes approvals on the Owner's machine. The safe workspace epic needs exactly one exception, and this row writes it into contracts-core/core-policy.yaml (Tier 0, Owner reviewed line by line). Writing to a site playground or preview copy is an ordinary sandbox write, allowed for agents at L2 like code. Writing to the live site is denied for everyone (pol_0030), and so is deleting anything on a site (pol_0035). Making a site copy live (pol_0130) and putting the previous release back (pol_0135) are publish_external in production, asked at L3: an approval bound to that copy and its content hash, used once. Every other publish, deploy, mail and spend stays denied by pol_0900. Verifiers stay read-only on site copies. A new approvals.remote block declares approvals from flowweb.app for site publishing only: owner or admin role, a passkey or authenticator code every time, bound to site, copy and content hash, single use, 60 minutes then deny, no self-approval, never an agent. Merges, policy changes and everything else are still approved on the Owner's machine. The code that takes those remote approvals arrives with the client side on flowweb.app (FW-C-182).",
+      "acceptance": [
+        "An agent writing to a site copy in the sandbox is allowed at L2",
+        "Writing to the live site, or deleting anything on a site, is denied for every role and environment",
+        "Publishing a site copy and putting the last release back are asked at L3, only in production",
+        "Every other publish, deploy, mail and spend is still denied",
+        "A verifier cannot write to a site copy",
+        "approvals.remote limits flowweb.app approvals to site publishing by an owner or admin with a second factor, bound to the exact copy and content, single use, short-lived, no self-approval, never an agent"
+      ],
+      "verify_probe": "pnpm probe policy/site-actions",
+      "files_hint": [
+        "contracts-core/core-policy.yaml"
       ],
       "origin": "new Core row"
     }
