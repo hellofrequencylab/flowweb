@@ -61,6 +61,7 @@ import { rewriteDraft } from './overseer/rewrite.ts';
 import { runStart } from './pipeline/run-start.ts';
 import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
+import { type DailyLiveEditOptions, runDailyLiveEditCatch } from './runtime/site-live-edits-daily.ts';
 import {
   connectedSnapshotSites,
   runDailySiteSnapshots,
@@ -124,6 +125,10 @@ export interface DaemonOptions {
   snapshotSites?: () => Promise<readonly { site_id: string; site: SnapshotSource }[]>;
   /** How often to check whether a site snapshot is due. Default one hour. */
   siteSnapshotCheckMs?: number;
+  /** FW-C-199: how long after start the first daily live-edit catch runs. Default five minutes. */
+  liveEditCatchDelayMs?: number;
+  /** FW-C-199: overrides for the daily live-edit catch. Default: every connected site, its mirror. */
+  liveEditCatch?: DailyLiveEditOptions;
 }
 
 export interface Daemon {
@@ -404,6 +409,34 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   firstSiteSnapshot.unref();
   const siteSnapshotTimer = setInterval(snapshotSitesNow, opts.siteSnapshotCheckMs ?? 3_600_000);
   siteSnapshotTimer.unref();
+  // ---- daily live-edit catch (FW-C-199) -------------------------------------------------------
+  // Runs a few minutes behind the snapshot check and then hourly, so it follows each snapshot pass.
+  // It reads today's snapshot, never the platform. A site already checked today is skipped; a
+  // failing site is recorded as an event, logged, and tried again on the next pass.
+  let catchingLiveEdits = false;
+  const catchLiveEditsNow = (): void => {
+    if (catchingLiveEdits) return;
+    catchingLiveEdits = true;
+    runDailyLiveEditCatch(fwHome, writer, opts.liveEditCatch)
+      .then(
+        (rs) => {
+          for (const r of rs)
+            if (r.error) log(`site-live-edits: ${r.site_id} failed: ${r.error}`);
+            else if (r.outcome === 'raised') log(`site-live-edits: ${r.site_id} raised ${r.pr_url}`);
+        },
+        (e) => log(`site-live-edits: run failed: ${(e as Error)?.message ?? e}`),
+      )
+      .finally(() => {
+        catchingLiveEdits = false;
+      });
+  };
+  let liveEditTimer: ReturnType<typeof setInterval> | undefined;
+  const firstLiveEditCatch = setTimeout(() => {
+    catchLiveEditsNow();
+    liveEditTimer = setInterval(catchLiveEditsNow, opts.siteSnapshotCheckMs ?? 3_600_000);
+    liveEditTimer.unref();
+  }, opts.liveEditCatchDelayMs ?? 300_000);
+  firstLiveEditCatch.unref();
 
   // ---- auth --------------------------------------------------------------------------------
   const pairing = new PairingStore(join(fwHome, 'pairing'));
@@ -577,6 +610,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(hostMomentsTimer);
     clearTimeout(firstSiteSnapshot);
     clearInterval(siteSnapshotTimer);
+    clearTimeout(firstLiveEditCatch);
+    clearInterval(liveEditTimer);
     try {
       writer.appendEvent({
         type: 'system.stopped',
@@ -700,6 +735,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(hostMomentsTimer);
     clearTimeout(firstSiteSnapshot);
     clearInterval(siteSnapshotTimer);
+    clearTimeout(firstLiveEditCatch);
+    clearInterval(liveEditTimer);
     for (const end of [...streams]) end();
     await new Promise<void>((ok) => {
       server.close(() => ok());

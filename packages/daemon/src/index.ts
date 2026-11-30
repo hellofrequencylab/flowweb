@@ -166,6 +166,11 @@ export {
   type LiveEdits,
 } from './runtime/site-live-edits.ts';
 export {
+  type DailyLiveEditOptions,
+  type DailyLiveEditResult,
+  runDailyLiveEditCatch,
+} from './runtime/site-live-edits-daily.ts';
+export {
   connectedSnapshotSites,
   type DailySnapshotResult,
   listSiteSnapshots,
