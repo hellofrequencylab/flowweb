@@ -1,7 +1,8 @@
 -- FlowWeb hosted, migration 0016 (row FW-C-182): the client side of safe workspaces on flowweb.app.
 --
 -- People in a business ask for site changes from the site: make my playground, reset it, propose its
--- changes, comment on a proposal. Those are ordinary queued requests (fw_requests) the relay applies.
+-- changes, comment on a proposal, ask for a change in plain words. Those are ordinary queued requests
+-- (fw_requests) the relay applies.
 -- Making a proposal live, or putting an earlier release back, is different: it needs an approval, and
 -- contracts-core/core-policy.yaml (approvals.remote) says what a flowweb.app approval must be. This
 -- file is where that rule is enforced, in the database, so a browser cannot talk its way around it:
@@ -30,7 +31,7 @@ alter table public.fw_requests add constraint fw_requests_kind_check
     'links.funnels',
     'team.edit',
     'email-queue.stage',
-    'site.playground', 'site.reset', 'site.propose', 'site.comment', 'site.publish', 'site.undo'
+    'site.playground', 'site.reset', 'site.propose', 'site.comment', 'site.ask', 'site.publish', 'site.undo'
   ));
 
 -- Same table as 0014, plus the three site actions.

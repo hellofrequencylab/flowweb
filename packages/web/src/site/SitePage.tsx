@@ -18,6 +18,7 @@ import {
 import { Button } from '../ui-kit/Button';
 import { Empty, ResourceView } from '../ui-kit/honest';
 import { PageHead, SectionHead } from '../ui-kit/page';
+import { AskChange } from './AskChange';
 import { personKey, siteCan } from './can';
 
 type Proposal = ClientSite['proposals'][number];
@@ -97,7 +98,10 @@ function SiteView({ site, role, reload }: { site: ClientSite; role: string | nul
             Viewers can open previews and comment. A helper, admin or owner can change the site.
           </p>
         ) : mine ? (
-          <Playground mine={mine} ask={ask} />
+          <>
+            <AskChange site={site.id} done={reload} />
+            <Playground mine={mine} ask={ask} />
+          </>
         ) : (
           <>
             <p className="small muted">
@@ -107,6 +111,7 @@ function SiteView({ site, role, reload }: { site: ClientSite; role: string | nul
             <Button variant="primary" onClick={() => ask('playgrounds', {}, 'Your playground is ready.')}>
               Make my playground
             </Button>
+            <AskChange site={site.id} done={reload} />
           </>
         )}
       </div>

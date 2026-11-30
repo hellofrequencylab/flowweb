@@ -75,3 +75,15 @@ test('roles and refusals in plain words', () => {
   assert.equal(approvalRefusal('FWSLF').status, 403);
   assert.equal(approvalRefusal('XX000').status, 500);
 });
+
+test('asking for a change in plain words lands on the asker\'s own playground', () => {
+  const asked = requestOf('POST', `${S}/ask`, { text: ' Make the banner green ', copy_id: 'c900', by: 'x@example.com', role: 'owner' });
+  assert.deepEqual(asked, { kind: 'site.ask', flow: 'all', draft_id: 'prj_shop', payload: { text: 'Make the banner green' } });
+  assert.ok(siteRequestOf('POST', `${S}/ask`, { text: '  ' }).error);
+  assert.ok(siteRequestOf('POST', `${S}/ask`, { text: 'x'.repeat(2001) }).error);
+  assert.equal(siteRequestOf('GET', `${S}/ask`, {}), null);
+  const call = fwdCallFor({ ...asked, created_by: 'Helper@Example.com' });
+  assert.deepEqual(call, { method: 'POST', path: `${F}/ask`, body: { text: 'Make the banner green', by: 'helper@example.com', role: 'helper' } });
+  assert.equal(siteFwdCallFor({ ...asked, created_by: '' }), null);
+  assert.equal(siteFwdCallFor({ ...asked, payload: {}, created_by: 'x@example.com' }), null);
+});

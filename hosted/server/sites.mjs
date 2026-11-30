@@ -1,7 +1,8 @@
 // FW-C-182: the client side of safe workspaces. What a person may ask for about their business's
 // site from flowweb.app, and the fwd call the relay makes for each. Pure functions, tested.
 //
-// Four are ordinary queued requests: make my playground, reset it, propose its changes, comment.
+// Five are ordinary queued requests: make my playground, reset it, propose its changes, comment, and ask
+// for a change in plain words (FW-C-200).
 // Two are approvals (make a proposal live, put a release back): the site only names the target, and the
 // database function fw_site_approve (migration 0016) decides and writes the approval the relay carries.
 // Nothing here writes a site. People are named by their sign-in email, which the database stamps on the
@@ -25,6 +26,14 @@ const queued = (kind, site, payload) => ({ kind, flow: 'all', draft_id: site, pa
 
 /** The queued request a site call asks for, { error } for bad input, or null when it is not one of these. */
 export function siteRequestOf(method, path, body) {
+  // FW-C-200: a change asked for in plain words. It lands on the asker's own playground, never anywhere else.
+  const asked = /^\/sites\/([^/]+)\/ask$/.exec(path);
+  if (asked && method === 'POST') {
+    const words = text(body?.text);
+    if (!SITE.test(asked[1])) return { error: 'unknown site or item' };
+    if (!words || words.length > TEXT_MAX) return { error: `say what to change (up to ${TEXT_MAX} characters)` };
+    return queued('site.ask', asked[1], { text: words });
+  }
   const m = /^\/sites\/([^/]+)\/(playgrounds|proposals)(?:\/([^/]+)\/(reset|comments))?$/.exec(path);
   if (!m || method !== 'POST') return null;
   const [, site, what, id, action] = m;
@@ -80,6 +89,11 @@ export function siteFwdCallFor(req) {
   const post = (path, body) => ({ method: 'POST', path: `${at}${path}`, body });
   if (kind === 'site.playground') return post('/playgrounds', { owner: by });
   if (kind === 'site.reset') return ID.test(String(p.copy_id)) ? post(`/playgrounds/${p.copy_id}/reset`, { by }) : null;
+  if (kind === 'site.ask') {
+    // No copy_id is passed on: fwd puts the change on the asker's own playground. Role as for propose below.
+    const words = text(p.text);
+    return words && words.length <= TEXT_MAX ? post('/ask', { text: words, by, role: 'helper' }) : null;
+  }
   if (kind === 'site.propose') {
     const asked = siteRequestOf('POST', `/sites/${site}/proposals`, p);
     // fwd wants a role and refuses a viewer. The database only queues this for a helper or above, and the

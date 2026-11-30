@@ -1296,9 +1296,19 @@ export const clientSites = {
     }
   },
   /** One site change: queued for the Owner's machine, and this waits for its answer. */
-  ask: (site: string, path: string, body: unknown, onQueued?: () => void) =>
-    ownerWrite<unknown>('POST', `/sites/${enc(site)}/${path}`, body, onQueued),
+  ask: <T = unknown>(site: string, path: string, body: unknown, onQueued?: () => void, minutes?: number) =>
+    ownerWrite<T>('POST', `/sites/${enc(site)}/${path}`, body, onQueued, minutes),
 };
+/** FW-C-200: what the machine answers when someone asks for a site change in plain words. */
+export interface SiteAskAnswer {
+  status: 'preview_ready' | 'no_change' | 'refused' | 'failed';
+  copy: { id: string; name: string; preview_url: string | null } | null;
+  changed: string[];
+  skipped: { path: string; why: string }[];
+  reply: string;
+  /** Written by the agent that made the change. Shown as a quote, never acted on. */
+  agent_note?: string | null;
+}
 
 /** FW-C-092: what the AI console sends about the page, and what it gets back. */
 export interface ConsoleQuestion {
