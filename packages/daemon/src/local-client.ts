@@ -49,6 +49,7 @@ import { type DoctorReport, runDoctor } from './runtime/doctor.ts';
 import { type GcReport, gcRunDirs } from './runtime/gc.ts';
 import { type SiteDoctorReport, siteDoctor } from './runtime/site-doctor.ts';
 import { type SetupReport, setupReport } from './setup/index.ts';
+import { askSiteChange, type SiteAskInput, type SiteAskReport } from './site/ask.ts';
 import { SPEND_GROUP_NAMES, type SpendGroup, type SpendRow, spendRollup } from './spend.ts';
 
 export interface RunStartRequest {
@@ -113,6 +114,8 @@ export interface DaemonCoreClient extends LocalCoreClient {
   setup(): Promise<SetupReport>;
   /** FW-C-185: checks a project's site connection end to end; reads only. */
   siteDoctor(ref: string): Promise<SiteDoctorReport>;
+  /** FW-C-186: ask in plain words for a change to a project's site; it lands on a copy. Owner only. */
+  siteAsk(ref: string, input: SiteAskInput): Promise<SiteAskReport>;
 }
 
 class OwnerOnlyError extends Error {
@@ -292,6 +295,24 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
       const shown = await viaLedger(ledger.siteConnect)(ref);
       const bin = process.env.FW_SITE_CLI_BIN;
       return siteDoctor(shown as Parameters<typeof siteDoctor>[0], { home, ...(bin ? { bin } : {}) });
+    },
+    async siteAsk(ref, input) {
+      if (process.env.FW_RUN_ID)
+        throw new OwnerOnlyError('fw site ask is Owner-only and refuses to run inside an agent run');
+      const shown = await viaLedger(ledger.siteConnect)(ref);
+      let writer: Writer | undefined;
+      try {
+        writer = open(true).writer ?? undefined;
+      } catch (e) {
+        // fwd holds the writer: the change still runs, and the report says the cost was not recorded here.
+        if (!(e instanceof WriterLockError)) throw e;
+      }
+      return askSiteChange(shown as Parameters<typeof askSiteChange>[0], input, {
+        home,
+        repoDir,
+        env: process.env,
+        ...(writer ? { writer } : {}),
+      });
     },
     async runStart(code, o = {}) {
       let writer: Writer;

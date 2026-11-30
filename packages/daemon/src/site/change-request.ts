@@ -68,6 +68,10 @@ export interface ChangeRequestReply {
   /** What to tell the person, in plain words. */
   reply: string;
   cost_usd: number;
+  tokens_in: number;
+  tokens_out: number;
+  vendor: string | null;
+  model: string | null;
 }
 
 function walk(root: string, rel = ''): { path: string; plain: boolean }[] {
@@ -143,6 +147,10 @@ export async function requestSiteChange(
       agent_note: '',
       reply,
       cost_usd: 0,
+      tokens_in: 0,
+      tokens_out: 0,
+      vendor: null,
+      model: null,
       ...more,
     };
     if (status === 'refused' || status === 'failed') emit('site.change_refused', r.copy?.id ?? null, reply);
@@ -236,13 +244,20 @@ export async function requestSiteChange(
   }
   const result = await run.result;
   const cost_usd = Number(result.cost?.usd ?? 0);
+  const spent = {
+    cost_usd,
+    tokens_in: Number(result.cost?.input_tokens ?? 0),
+    tokens_out: Number(result.cost?.output_tokens ?? 0),
+    vendor: result.adapter?.vendor ?? null,
+    model: result.adapter?.model ?? null,
+  };
   const agent_note = String(result.summary ?? '').slice(0, 500);
   // Nothing is committed here, so a vendor that edited the files but named no artifact still finished:
   // the engine's no_artifact rule is for ledger runs, which must land a commit.
   const unnamed = result.status === 'failed' && (await run.meta)?.failure_class === 'no_artifact';
   if (result.status !== 'completed' && !unnamed)
     return done('failed', `The change was not made: the agent ended ${result.status}. Nothing was written.`, {
-      cost_usd,
+      ...spent,
       agent_note,
     });
 
@@ -270,11 +285,11 @@ export async function requestSiteChange(
     return done(
       'failed',
       `The change touched ${out.size} files, more than the ${MAX_CHANGED_FILES} allowed for one request. Nothing was written.`,
-      { cost_usd, agent_note },
+      { ...spent, agent_note },
     );
   if (out.size === 0)
     return done('no_change', 'Nothing was changed. Try saying what you want in a different way.', {
-      cost_usd,
+      ...spent,
       agent_note,
     });
 
@@ -292,7 +307,7 @@ export async function requestSiteChange(
       copy: { id: copy.id, name: copy.name, preview_url: copy.preview_url },
       content_hash,
       changed,
-      cost_usd,
+      ...spent,
       agent_note,
     },
   );
