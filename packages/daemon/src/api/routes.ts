@@ -140,6 +140,8 @@ export interface ProjectControls {
   add(input: Row): unknown;
   label(ref: string, change: { brand?: string | null; category?: string | null }): unknown;
   brief(ref: string, answers: Row): unknown;
+  /** FW-C-176: connect a project to a site. Optional so an older host still loads. */
+  site?(ref: string, input: Row): unknown;
 }
 
 export interface SupervisorControls {
@@ -1289,6 +1291,13 @@ export function buildRouter(deps: ApiDeps): Router {
   );
   r.post('/v1/projects/{id}/brief', ({ req, params }) =>
     projectWrite(req, (c, b) => c.brief(params.id ?? '', b), true),
+  );
+  // FW-C-176: a site connection names a credential handle, so it comes from the CLI token only.
+  r.post('/v1/projects/{id}/site', ({ req, params }) =>
+    projectWrite(req, (c, b) => {
+      if (!c.site) throw new ApiError(501, 'not_implemented', 'this fwd does not host site connections');
+      return c.site(params.id ?? '', b);
+    }),
   );
 
   r.get('/v1/projects/{id}', ({ params }) =>

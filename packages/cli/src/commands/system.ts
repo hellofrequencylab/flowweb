@@ -7,7 +7,7 @@ export class UnsupportedError extends Error {
   readonly code = 'CLIENT_UNAVAILABLE';
 }
 
-export function need<K extends 'doctor' | 'gc' | 'backup' | 'restore'>(
+export function need<K extends 'doctor' | 'gc' | 'backup' | 'restore' | 'siteConnect'>(
   client: CoreClient,
   m: K,
 ): NonNullable<CoreClient[K]> {

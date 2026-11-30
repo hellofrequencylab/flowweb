@@ -501,6 +501,23 @@ export interface SupervisorDraft {
   declined_at?: string;
 }
 
+/** FW-C-176: a project's site connection. The credential is a handle, never the secret. */
+export interface SiteConnectInput {
+  platform: string;
+  site: string;
+  credential: string;
+  repo_url?: string | null;
+  owned_paths?: string[];
+}
+
+export interface SiteConnectReport {
+  project_id: string;
+  slug: string;
+  connection: (Required<SiteConnectInput> & { connected_at: string }) | null;
+  changed?: boolean;
+  event_seq?: number | null;
+}
+
 /** What `fw supervisor run` prints. */
 export interface SupervisorRunReport {
   fire_id: string;
@@ -533,6 +550,8 @@ export interface CoreClient {
   projectAdd?(input: ProjectAddInput): Promise<ProjectAddReport>;
   /** With answers: save the brief (all five or nothing). Without: read it. */
   projectBrief?(ref: string, answers?: Record<string, string | undefined>): Promise<ProjectBriefReport>;
+  /** FW-C-176: with input, connect the project to a site; without, read its connection. */
+  siteConnect?(ref: string, input?: SiteConnectInput): Promise<SiteConnectReport>;
   /** Run commands: optional, because only a provider with the runtime (the daemon) serves them. */
   runStart?(code: string, opts?: RunStartOptions): Promise<RunStartReport>;
   runList?(opts?: { status?: string; limit?: number }): Promise<RunSummary[]>;

@@ -140,6 +140,7 @@ function fakeClient(overrides: Partial<CoreClient> = {}): CoreClient {
     projectLabel: async () => ({ project: {} as never, changed_fields: [], event_seq: null }),
     projectAdd: async () => ({ project: { slug: 'x' } as never, event_seq: 1 }),
     projectBrief: async () => ({ project: { slug: 'x' } as never, brief: null, event_seq: null }),
+    siteConnect: async () => ({ project_id: 'prj_x', slug: 'x', connection: null }),
     setup: async () => ({ ready: true, next: null, fwd: 'up', steps: [], checked_at: 'now' }),
     supervisorStatus: async () => supervisorReport,
     supervisorControl: async () => ({ ...supervisorReport, changed: true }),

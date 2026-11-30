@@ -275,6 +275,16 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
             answers,
           )
         : viaLedger(ledger.projectBrief)(ref),
+    // FW-C-176: connecting a site is a project write, so it goes to fwd when fwd holds the writer.
+    siteConnect: (ref, input) =>
+      input
+        ? viaFwdWhenLocked(
+            () => viaLedger(ledger.siteConnect)(ref, input),
+            'POST',
+            `/v1/projects/${encodeURIComponent(ref)}/site`,
+            input,
+          )
+        : viaLedger(ledger.siteConnect)(ref),
     async runStart(code, o = {}) {
       let writer: Writer;
       try {
