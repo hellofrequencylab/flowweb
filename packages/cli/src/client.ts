@@ -538,6 +538,30 @@ export interface SiteDoctorReport {
   checks: { name: string; status: 'pass' | 'warn' | 'fail'; detail: string }[];
 }
 
+export interface SiteProposeInput {
+  copy_id: string;
+  title: string;
+  note?: string;
+  by: string;
+  name?: string;
+  role: string;
+  base?: string;
+  repo_dir?: string;
+}
+
+/** A saved proposal: the preview copy, the pull request and the approval ask for the same content. */
+export interface SiteProposalReport {
+  id: string;
+  title: string;
+  proposer: { id: string; name: string; role: string };
+  preview: { copy_id: string; preview_url: string | null; content_hash: string };
+  pr: { number: number; url: string };
+  files: { path: string; change: string }[];
+  skipped_owned: string[];
+  created_at: string;
+  approval: { id: string; status: string; expires_at: string };
+}
+
 /** What `fw supervisor run` prints. */
 export interface SupervisorRunReport {
   fire_id: string;
@@ -576,6 +600,8 @@ export interface CoreClient {
   siteDoctor?(ref: string): Promise<SiteDoctorReport>;
   /** FW-C-186: ask for a site change in plain words; an agent makes it on a copy (the daemon package serves it). */
   siteAsk?(ref: string, input: { text: string; copy?: string }): Promise<SiteAskReport>;
+  /** FW-C-187: with a request, propose a playground's changes; without, list the site's proposals. */
+  sitePropose?(ref: string, input?: SiteProposeInput): Promise<SiteProposalReport[]>;
   /** Run commands: optional, because only a provider with the runtime (the daemon) serves them. */
   runStart?(code: string, opts?: RunStartOptions): Promise<RunStartReport>;
   runList?(opts?: { status?: string; limit?: number }): Promise<RunSummary[]>;

@@ -74,3 +74,14 @@ export function loadCorePolicy(repoDir: string, home?: string): CorePolicy {
     tier0_paths: tier0,
   };
 }
+
+/**
+ * FW-C-198: the approvals.remote block of the policy fwd would load (same lookup order), as parsed.
+ * Undefined when the file or the block is missing; the release code then refuses every publish.
+ */
+export function loadRemoteApprovals(repoDir: string, home?: string): unknown {
+  const path = policyCandidates(repoDir, home).find((p) => existsSync(p));
+  if (!path) return undefined;
+  const doc = parse(readFileSync(path, 'utf8')) as { approvals?: { remote?: unknown } } | null;
+  return doc?.approvals?.remote;
+}

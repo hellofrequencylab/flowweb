@@ -153,6 +153,7 @@ function fakeClient(overrides: Partial<CoreClient> = {}): CoreClient {
       cost_usd: 0,
       spend_recorded: false,
     }),
+    sitePropose: async () => [{ id: 'prp_x', title: 'x' } as never],
     setup: async () => ({ ready: true, next: null, fwd: 'up', steps: [], checked_at: 'now' }),
     supervisorStatus: async () => supervisorReport,
     supervisorControl: async () => ({ ...supervisorReport, changed: true }),

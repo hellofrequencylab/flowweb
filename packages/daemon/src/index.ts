@@ -181,6 +181,8 @@ export {
   type SchedulerOptions,
   systemClock,
 } from './scheduler/index.ts';
+export * from './sites/propose.ts';
+export * from './sites/propose-project.ts';
 export {
   SPEND_GROUP_NAMES,
   type SpendGroup,

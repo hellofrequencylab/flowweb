@@ -5,7 +5,13 @@
 // connection, scrubs the site's secret from the answer, and records what the agent cost.
 
 import { join } from 'node:path';
-import { type AdapterName, createAdapter, isAdapterName, type SitePlatform } from '@fw/adapters';
+import {
+  type AdapterName,
+  createAdapter,
+  type GuardedSite,
+  isAdapterName,
+  type SitePlatform,
+} from '@fw/adapters';
 import { newId, type Writer } from '@fw/eventlog';
 import type { SiteConnection } from '@fw/ledger';
 import { findPolicy, loadPolicy } from '@fw/policy';
@@ -13,6 +19,7 @@ import { injectCredentials, redactLiterals } from '../creds/index.ts';
 import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { openConnectedSite } from '../runtime/site-open.ts';
+import { createPlaygrounds } from '../sites/playground.ts';
 import { type ChangeRequestReply, requestSiteChange } from './change-request.ts';
 
 export interface SiteAskInput {
@@ -37,6 +44,8 @@ export interface SiteAskOptions {
   requester?: string;
   /** For tests: the platform instead of opening one. */
   platform?: SitePlatform;
+  /** Picks the copy on the opened site when the input names none (a member's own playground). */
+  pickCopy?: (site: GuardedSite, named: string | undefined) => Promise<string | undefined>;
 }
 
 export async function askSiteChange(
@@ -58,6 +67,7 @@ export async function askSiteChange(
     ...(o.platform ? { platform: o.platform } : {}),
   });
   const { publish: _never, ...site } = opened.site;
+  const copy = o.pickCopy ? await o.pickCopy(opened.site, input.copy) : input.copy;
   const reply = await requestSiteChange(
     {
       site,
@@ -72,7 +82,7 @@ export async function askSiteChange(
       text: input.text,
       requester: o.requester ?? 'owner',
       ownedPaths: shown.connection.owned_paths,
-      ...(input.copy ? { copyId: input.copy } : {}),
+      ...(copy ? { copyId: copy } : {}),
     },
   );
   const clean = (s: string) => opened.scrub(redactLiterals(s, creds.literals));
@@ -102,4 +112,41 @@ export async function askSiteChange(
     slug: shown.slug,
     spend_recorded,
   };
+}
+
+/** Who may ask from flowweb.app. Viewers may look and comment; they cannot ask for a change. */
+export const ASK_ROLES = ['owner', 'admin', 'helper'] as const;
+
+const refused = (code: string, message: string) => Object.assign(new Error(message), { code });
+
+/**
+ * FW-C-199: a member asks from flowweb.app. The relay stamps who is asking and their role. The
+ * change lands on that person's own playground (made from live if they have none); naming any other
+ * copy is refused, so nobody can ask an agent to write into someone else's work.
+ */
+export async function askForMember(
+  shown: Parameters<typeof askSiteChange>[0],
+  body: Record<string, unknown>,
+  o: Omit<SiteAskOptions, 'requester' | 'pickCopy'>,
+): Promise<SiteAskReport> {
+  const by = typeof body.by === 'string' ? body.by.trim() : '';
+  const label = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!by) throw refused('BAD_ARGUMENT', 'a change request needs who is asking (by)');
+  if (!(ASK_ROLES as readonly unknown[]).includes(body.role))
+    throw refused('FORBIDDEN', `only ${ASK_ROLES.join(', ')} may ask for a site change`);
+  if (typeof body.text !== 'string') throw refused('BAD_ARGUMENT', 'a change request needs text');
+  return askSiteChange(
+    shown,
+    { text: body.text },
+    {
+      ...o,
+      requester: by,
+      pickCopy: async (site) => {
+        const mine = await createPlaygrounds(site).open({ id: by, ...(label ? { label } : {}) });
+        if (typeof body.copy_id === 'string' && body.copy_id !== mine.copy.id)
+          throw refused('FORBIDDEN', `copy ${body.copy_id} is not the playground of the person asking`);
+        return mine.copy.id;
+      },
+    },
+  );
 }

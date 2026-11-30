@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-199",
+  "title": "A member can ask for a site change from flowweb.app: fwd takes the request, an agent makes it on that person's own playground, and viewers and other people's copies are refused",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "S",
+  "lane": "runtime",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-186",
+    "FW-C-198",
+    "FW-C-177"
+  ],
+  "description": "fw site ask (FW-C-186) only served the Owner at the command line. This row adds the route the client page calls: POST /v1/projects/{id}/site/ask with { text, by, role, name?, copy_id? }, taken with the CLI token only (the relay holds it and stamps who is asking and their role, as for the other site routes in FW-C-198). Who may ask: owner, admin and helper; a viewer, or no role, is refused with 403. Where the change lands: the asker's own playground (FW-C-177), made from live if they have none; naming any other copy is refused with 403, so nobody can have an agent write into someone else's playground or the live site. Everything else is the same path as fw site ask: the site is opened the one guarded way, the engine (FW-C-183) decides file by file what is written, the secret is scrubbed, and the cost is recorded against the project on fwd's writer. The answer is the engine's reply: status, the copy with its preview link, the content hash, changed and left-out files, and the plain-word reply. Nothing here proposes or publishes.",
+  "acceptance": [
+    "A helper's request changes that helper's own playground and answers a preview link; the live files do not change",
+    "A second request from the same person reuses the same playground",
+    "A viewer, a missing role and a missing asker are refused, and the agent does not run",
+    "Naming another person's playground or the live copy is refused with 403",
+    "A project with no site answers 404",
+    "Nothing is published, and the site's password is in no answer"
+  ],
+  "verify_probe": "pnpm probe sites/site-ask-route",
+  "files_hint": [
+    "packages/daemon/src/site/ask.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts"
+  ],
+  "origin": "new Core row"
+}

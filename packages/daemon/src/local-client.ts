@@ -50,6 +50,8 @@ import { type GcReport, gcRunDirs } from './runtime/gc.ts';
 import { type SiteDoctorReport, siteDoctor } from './runtime/site-doctor.ts';
 import { type SetupReport, setupReport } from './setup/index.ts';
 import { askSiteChange, type SiteAskInput, type SiteAskReport } from './site/ask.ts';
+import type { SiteProposal } from './sites/propose.ts';
+import { type ProposeRequest, projectProposals, proposeForProject } from './sites/propose-project.ts';
 import { SPEND_GROUP_NAMES, type SpendGroup, type SpendRow, spendRollup } from './spend.ts';
 
 export interface RunStartRequest {
@@ -116,6 +118,8 @@ export interface DaemonCoreClient extends LocalCoreClient {
   siteDoctor(ref: string): Promise<SiteDoctorReport>;
   /** FW-C-186: ask in plain words for a change to a project's site; it lands on a copy. Owner only. */
   siteAsk(ref: string, input: SiteAskInput): Promise<SiteAskReport>;
+  /** FW-C-187: with a request, proposes a playground's changes; without, lists the site's proposals. */
+  sitePropose(ref: string, input?: ProposeRequest & { repo_dir?: string }): Promise<SiteProposal[]>;
 }
 
 class OwnerOnlyError extends Error {
@@ -313,6 +317,19 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
         env: process.env,
         ...(writer ? { writer } : {}),
       });
+    },
+    async sitePropose(ref, input) {
+      const shown = (await viaLedger(ledger.siteConnect)(ref)) as Parameters<typeof proposeForProject>[0];
+      if (!input) return projectProposals(home, shown);
+      const { repo_dir, ...body } = input;
+      const bin = process.env.FW_SITE_CLI_BIN;
+      return [
+        await proposeForProject(shown, body, {
+          home,
+          ...(bin ? { bin } : {}),
+          ...(repo_dir ? { repoDir: repo_dir } : {}),
+        }),
+      ];
     },
     async runStart(code, o = {}) {
       let writer: Writer;
