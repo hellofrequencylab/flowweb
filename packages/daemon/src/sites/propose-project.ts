@@ -46,11 +46,15 @@ const refused = (code: string, message: string) => Object.assign(new Error(messa
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /**
- * The bare mirror of a site's repository under $FW_HOME, cloned on first use and brought up to date
- * on every call. Bare, so there is no working copy to drift; nothing in it is ever pruned.
+ * The bare mirror of a site's repository, cloned on first use and brought up to date on every call.
+ * Bare, so there is no working copy to drift. It lives under $FW_HOME/cache, outside the folders a
+ * backup carries: it can always be cloned again, and a backup should not grow by a whole repository.
  */
 export async function siteRepoMirror(home: string, siteId: string, repoUrl: string): Promise<string> {
-  const dir = join(home, 'sites', siteId, 'repo.git');
+  // A password or token inside the address would be saved in the mirror's settings; refuse it.
+  if (/^[a-z+]+:\/\/[^/]*@/i.test(repoUrl))
+    throw refused('PROPOSE_NO_REPO', 'the repository address must not carry a password or token');
+  const dir = join(home, 'cache', 'site-repos', `${siteId}.git`);
   if (!existsSync(dir)) {
     mkdirSync(join(dir, '..'), { recursive: true, mode: 0o700 });
     await git(join(dir, '..'), ['clone', '--quiet', '--bare', '--', repoUrl, dir]);
