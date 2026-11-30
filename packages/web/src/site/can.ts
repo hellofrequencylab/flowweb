@@ -13,3 +13,16 @@ export type SiteAction = keyof typeof SITE_ACTIONS;
 export function siteCan(role: string | null | undefined, action: SiteAction): boolean {
   return (SITE_ACTIONS[action] as readonly string[]).includes(String(role));
 }
+
+/** How a machine names whose playground a copy is: the first 10 hex characters of sha256 of their sign-in email. */
+export async function personKey(email: string): Promise<string | null> {
+  try {
+    const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.trim().toLowerCase()));
+    return [...new Uint8Array(sum)]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 10);
+  } catch {
+    return null;
+  }
+}

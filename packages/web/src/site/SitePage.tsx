@@ -18,7 +18,7 @@ import {
 import { Button } from '../ui-kit/Button';
 import { Empty, ResourceView } from '../ui-kit/honest';
 import { PageHead, SectionHead } from '../ui-kit/page';
-import { siteCan } from './can';
+import { personKey, siteCan } from './can';
 
 type Proposal = ClientSite['proposals'][number];
 type Ask = (path: string, body: unknown, done: string) => Promise<boolean>;
@@ -73,7 +73,13 @@ function SiteView({ site, role, reload }: { site: ClientSite; role: string | nul
       return false;
     }
   };
-  const mine = site.playgrounds.find((p) => p.owner.toLowerCase() === me) ?? null;
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (me) void personKey(me).then(setKey);
+  }, [me]);
+  const mine =
+    site.playgrounds.find((p) => (me && p.owner?.toLowerCase() === me) || (key && p.person_key === key)) ??
+    null;
   const open = site.proposals.filter((p) => p.status === 'open');
   const publish = HOSTED && siteCan(role, 'site_publish');
   return (
@@ -174,9 +180,11 @@ function Playground({ mine, ask }: { mine: ClientSite['playgrounds'][number]; as
   return (
     <>
       <p className="small muted">
-        {mine.changed
-          ? 'Your playground has changes that are not live.'
-          : 'Your playground matches the live site.'}
+        {mine.changed === null
+          ? 'This is your private copy of the site.'
+          : mine.changed
+            ? 'Your playground has changes that are not live.'
+            : 'Your playground matches the live site.'}
       </p>
       <div className="row">
         {mine.preview_url && (
@@ -206,7 +214,9 @@ function Playground({ mine, ask }: { mine: ClientSite['playgrounds'][number]; as
         <Button
           type="submit"
           variant="primary"
-          disabledReason={mine.changed ? null : 'Nothing to propose yet: change your playground first.'}
+          disabledReason={
+            mine.changed !== false ? null : 'Nothing to propose yet: change your playground first.'
+          }
         >
           Propose this change
         </Button>

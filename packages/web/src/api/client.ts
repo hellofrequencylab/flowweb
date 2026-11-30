@@ -1252,7 +1252,14 @@ export interface ClientSite {
   name: string;
   platform: string;
   live: { copy_id: string; content_hash: string; published_at: string | null } | null;
-  playgrounds: { copy_id: string; owner: string; preview_url: string | null; changed: boolean }[];
+  /** A playground names its person by `person_key` (see personKey in site/can.ts); `changed` null = not known. */
+  playgrounds: {
+    copy_id: string;
+    owner?: string;
+    person_key?: string;
+    preview_url: string | null;
+    changed: boolean | null;
+  }[];
   proposals: {
     id: string;
     copy_id: string;
