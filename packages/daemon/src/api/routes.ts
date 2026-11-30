@@ -134,6 +134,13 @@ export interface ApiDeps {
 export interface SiteControls {
   propose(ref: string, body: Row): Promise<unknown>;
   proposals(ref: string): unknown;
+  /** FW-C-198: the client page's read and writes. Optional so an older host still loads. */
+  list?(): Promise<unknown>;
+  playground?(ref: string, body: Row): Promise<unknown>;
+  reset?(ref: string, copyId: string, body: Row): Promise<unknown>;
+  comment?(ref: string, pid: string, body: Row): unknown;
+  publish?(ref: string, pid: string, body: Row): Promise<unknown>;
+  restore?(ref: string, rid: string, body: Row): Promise<unknown>;
 }
 
 export interface LedgerControls {
@@ -1331,6 +1338,47 @@ export function buildRouter(deps: ApiDeps): Router {
     }
     return env(() => ({ data }));
   });
+  // FW-C-198: the client page's calls. The relay stamps who is asking from the signed-in member, and
+  // a publish or undo carries the approval flowweb.app recorded; release.ts and the guard decide.
+  const siteCall = async (
+    req: IncomingMessage,
+    name: 'playground' | 'reset' | 'comment' | 'publish' | 'restore' | 'list',
+    run: (c: SiteControls, body: Row) => unknown,
+  ) => {
+    const c = sites(req);
+    if (typeof c[name] !== 'function')
+      throw new ApiError(501, 'not_implemented', `this fwd does not host site ${name}`);
+    const body = name === 'list' ? {} : await readJsonBody(req);
+    let data: unknown;
+    try {
+      data = await run(c, body);
+    } catch (e) {
+      const code = (e as { code?: unknown })?.code;
+      const msg = (e as Error).message;
+      if (code === 'RELEASE_BUSY') throw new ApiError(409, 'conflict', msg, { fw_code: code });
+      if (code === 'RELEASE_NOT_FOUND') throw new ApiError(404, 'not_found', msg, { fw_code: code });
+      if (code === 'FORBIDDEN' || (typeof code === 'string' && /^RELEASE_(APPROVAL|SELF)/.test(code)))
+        throw new ApiError(403, 'forbidden', msg, { fw_code: code ?? 'FORBIDDEN' });
+      throw kernelError(e);
+    }
+    return env(() => ({ data }));
+  };
+  r.get('/v1/sites', ({ req }) => siteCall(req, 'list', (c) => c.list!()));
+  r.post('/v1/projects/{id}/site/playgrounds', ({ req, params }) =>
+    siteCall(req, 'playground', (c, b) => c.playground!(params.id ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/playgrounds/{copy}/reset', ({ req, params }) =>
+    siteCall(req, 'reset', (c, b) => c.reset!(params.id ?? '', params.copy ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/proposals/{pid}/comments', ({ req, params }) =>
+    siteCall(req, 'comment', (c, b) => c.comment!(params.id ?? '', params.pid ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/proposals/{pid}/publish', ({ req, params }) =>
+    siteCall(req, 'publish', (c, b) => c.publish!(params.id ?? '', params.pid ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/releases/{rid}/restore', ({ req, params }) =>
+    siteCall(req, 'restore', (c, b) => c.restore!(params.id ?? '', params.rid ?? '', b)),
+  );
   r.get('/v1/projects/{id}/site/proposals', ({ req, params }) => {
     const c = sites(req);
     return env(() => {

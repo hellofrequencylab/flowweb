@@ -64,6 +64,7 @@ import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
 import { projectProposals, proposeForProject } from './sites/propose-project.ts';
+import { createSiteHost } from './sites/site-host.ts';
 import {
   DIGEST_STREAM_KEY,
   digestDue,
@@ -471,6 +472,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
         }),
       proposals: (ref) => projectProposals(fwHome, siteOf(writer, ref)),
+      ...createSiteHost({
+        home: fwHome,
+        repoRoot: REPO_ROOT,
+        reader: writer,
+        ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
+      }),
     },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),

@@ -1,0 +1,37 @@
+{
+  "id": "FW-C-198",
+  "title": "fwd serves the client page: one read of every connected site and the writes behind its buttons",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-177",
+    "FW-C-180",
+    "FW-C-181",
+    "FW-C-185"
+  ],
+  "description": "The client page on flowweb.app (piece 10) reads and writes through the relay, which calls fwd with the CLI token. fwd gains GET /v1/sites (every connected site under its project id, with its live release, playgrounds, proposals with their comments, and releases; a site that cannot be reached says why instead of failing the list) and five writes: open a person's playground, reset it (only the person's own), comment on a proposal (appended, never edited), publish a proposal and put a kept release back. Publish and undo carry the approval flowweb.app recorded and go through the release library, which checks it against the policy; the guard checks the copy again before it goes live. Every write opens the site the one guarded way, and platform errors leave with the secret scrubbed.",
+  "acceptance": [
+    "GET /v1/sites lists each connected site under its project id, and the secret is in no answer",
+    "A person's playground is made once, from live, and is listed under their key",
+    "Only the owner of a playground can reset it; anyone else gets 403",
+    "Comments, publish and restore answer 404 for a missing proposal or release, and publish or restore without an approval is refused",
+    "An unknown project or one with no site answers 404",
+    "The live site is unchanged and nothing is published or deleted by these checks"
+  ],
+  "verify_probe": "pnpm probe sites/site-routes",
+  "files_hint": [
+    "packages/daemon/src/sites/site-host.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/test/site-host.test.ts",
+    "packages/ledger/src/policy.ts",
+    "packages/ledger/src/index.ts"
+  ],
+  "origin": "new Core row"
+}
