@@ -64,38 +64,14 @@ async function proposal(id: string, by = 'toni@acme.test') {
   return { copy_id: copy.id, content_hash };
 }
 const approval = (t: { copy_id: string; content_hash: string }, id: string, over = {}) => ({
-  id,
-  surface: 'flowweb.app',
-  action: 'publish',
-  site_id: SITE,
-  ...t,
-  approver: 'dan@acme.test',
-  approver_role: 'admin',
-  method: 'totp',
-  step_up_at: iso(T0),
-  approved_at: iso(T0),
-  expires_at: iso(T0 + 30 * 60_000),
+  ...{ id, surface: 'flowweb.app', action: 'publish', site_id: SITE, ...t },
+  ...{ approver: 'dan@acme.test', approver_role: 'admin', method: 'totp' },
+  ...{ step_up_at: iso(T0), approved_at: iso(T0), expires_at: iso(T0 + 30 * 60_000) },
   ...over,
 });
 
 describe('site host', () => {
-  test('a playground is made for a person and shows up in the site list', async () => {
-    const pg = await host.playground(SITE, { owner: 'toni@acme.test', label: 'Toni' });
-    const [site] = await host.list();
-    expect(site).toMatchObject({ id: SITE, slug: 'atlas', platform: 'fake', error: null });
-    expect(site!.playgrounds.map((p) => p.copy_id)).toEqual([pg.copy.id]);
-  });
-
-  test('only the owner of a playground can reset it', async () => {
-    const pg = await host.playground(SITE, { owner: 'toni@acme.test' });
-    await expect(host.reset(SITE, pg.copy.id, { by: 'byron@acme.test' })).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    expect((await host.reset(SITE, pg.copy.id, { by: 'toni@acme.test' })).playground.person_key).toBe(
-      pg.person_key,
-    );
-  });
-
+  // Playground listing and reset-by-owner run over HTTP in probes/sites/site-routes.test.ts.
   test('comments are kept per proposal and a missing proposal is refused', async () => {
     await proposal('p1');
     host.comment(SITE, 'p1', { text: 'Looks good', by: 'dan@acme.test' });
