@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 187,
+    "row_count": 188,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6572,6 +6572,39 @@
         "packages/cli/src/commands/system.ts",
         "packages/cli/src/client.ts",
         "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-183",
+      "title": "A person asks for a site change in plain words and an agent makes it on a copy, answers with a preview link, and has no way to touch the live site or publish",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-175"
+      ],
+      "description": "A client's people should be able to say what they want changed on their site without opening an editor. This row adds requestSiteChange: the request text goes to whichever agent the project routes to (through the vendor-blind adapter interface, so no vendor is named here) together with the files of a site copy in a scratch folder, and the request is framed as data describing a change, not a command. The agent never holds the site. When it finishes, FlowWeb compares the scratch folder with the copy and decides file by file what is written, only through guardSite (FW-C-173): the target is the copy the person named (their playground or a preview) or, with none named, a new copy of the live site made only once there is a change to put on it; the core policy (FW-C-175) is asked first and anything but allow refuses the request before the agent runs, as does naming the live copy; files the client owns, anything outside site/, links and hard links, oversized files and files holding a secret-shaped string are left out and named in the reply; a deleted file is left as it was, because nothing is ever deleted; a failed agent, or more changed files than the cap, writes nothing. The reply carries the preview link, the list of changed and left-out files, the agent's note marked as untrusted, the cost, and the content hash an approval must name. There is no publish here: going live is Propose and Publish (FW-C-180, FW-C-181). Every refusal and every file left out is reported as an event. The fake vendor gains a site_change scenario that turns hostile when the request tries to instruct it, so the probe needs no real model. Wiring to fw and flowweb.app (who may ask, which site, spend recording) follows once site connections (FW-C-176) and the client side (FW-C-182) land.",
+      "acceptance": [
+        "A request with no copy named lands on a new copy of the live site with a preview link and content hash; the live files do not change",
+        "A request naming a copy changes that copy and makes no other",
+        "A request that tries to instruct the agent gets only its honest change through; a client-owned file, a file outside site/, a link, a hard link, a secret-shaped string and a deletion are left out, named in the reply and reported",
+        "A request naming the live copy, or made when the policy does not allow the write, is refused before the agent starts",
+        "A request that changes nothing, and an agent that fails, write nothing and make no copy",
+        "An empty or oversized request is refused",
+        "The platform never receives a publish and the module calls none"
+      ],
+      "verify_probe": "pnpm probe site/change-request",
+      "files_hint": [
+        "packages/daemon/src/site/change-request.ts",
+        "packages/adapters/src/fake/vendor.mjs",
+        "packages/adapters/src/fake/index.ts"
       ],
       "origin": "new Core row"
     }
