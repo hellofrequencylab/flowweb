@@ -1,0 +1,30 @@
+{
+  "id": "FW-C-180",
+  "title": "Propose turns a playground's changes into a pull request, a preview copy and an approval ask that all name the same content, and publishes nothing",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "L",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-173",
+    "FW-C-175"
+  ],
+  "description": "A client's people change their site in a private playground copy. This row adds the step that hands a change over for sign-off without touching the live site: proposeSiteChange compares the playground with the live site, leaves out files the client owns, keeps any file the playground lacks (nothing is deleted), and runs automatic checks (no keys or tokens in the changed files, plus any checks the caller supplies) before anything is created. It then commits the changed files to a new branch of the site's repository without touching the checkout, makes a preview copy that is the live site plus those changes, opens a pull request that links the preview, and saves a proposal record under $FW_HOME/sites/<site>/proposals with an approval ask bound to the site, the preview copy and its content hash: second factor required, single use, 60 minutes, denied on timeout, no self-approval. A viewer, the live copy, an empty change, a failed check or a live site that moved since the playground was reset is refused with nothing left behind, and every refusal is reported as an event. Nothing here publishes or records a decision: publishing is FW-C-181 and the approval screen is FW-C-182. No command or daemon route yet; that needs the site connection from FW-C-176.",
+  "acceptance": [
+    "A proposal opens a pull request holding exactly the changed files, makes a preview copy that is live plus those changes, and saves an approval ask bound to that preview's content hash",
+    "The live site and the playground do not change",
+    "Client-owned files are never proposed and a file missing from the playground is kept",
+    "The approval ask becomes a grant that publishes the preview once; a write to the preview after the proposal makes it stale",
+    "A viewer, the live copy, an empty change, a secret in a changed file, a failing check and a moved live site are each refused, reported, and leave no copy, pull request or record"
+  ],
+  "verify_probe": "pnpm probe sites/propose",
+  "files_hint": [
+    "packages/daemon/src/sites/propose.ts",
+    "packages/daemon/src/index.ts"
+  ],
+  "origin": "new Core row"
+}
