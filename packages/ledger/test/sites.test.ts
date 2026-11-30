@@ -53,6 +53,7 @@ describe('site connections', () => {
       { ...input, owned_paths: ['/etc/passwd'] },
       { ...input, site: 'not a site' },
       { ...input, repo_url: 'file:///tmp/x' },
+      { ...input, repo_url: 'https://someone@github.com/example/theme' },
     ])
       expect(() => connectSite(w, 'test-project', bad)).toThrow(/credential|owned path|site|repo/);
     expect(events()).toHaveLength(1);
