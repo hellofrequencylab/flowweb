@@ -17,6 +17,7 @@ import { reconcileCommands } from './commands/reconcile.ts';
 import { relayCommands } from './commands/relay.ts';
 import { runCommands } from './commands/run.ts';
 import { setupCommands } from './commands/setup.ts';
+import { siteCommands } from './commands/site.ts';
 import { spendCommands } from './commands/spend.ts';
 import { statusCommands } from './commands/status.ts';
 import { streamCommands } from './commands/stream.ts';
@@ -37,6 +38,7 @@ export const COMMANDS: Command[] = [
   ...reconcileCommands,
   ...relayCommands,
   ...projectCommands,
+  ...siteCommands,
   ...runCommands,
   ...spendCommands,
   ...auditCommands,
