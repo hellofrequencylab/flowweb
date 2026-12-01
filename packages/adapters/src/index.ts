@@ -71,6 +71,7 @@ export { buildSandboxEnv, DENY_ALL_PROXY, ENV_ALLOWLIST, groupAlive, killGroup }
 export { findSecrets, Redactor, SECRET_PATTERNS } from './sdk/redact.ts';
 export type * from './sdk/types.ts';
 export * from './site/index.ts';
+export { type OpenSiteOptions, openCatalogReader, openSitePlatform, SITE_PLATFORMS } from './site/open.ts';
 
 export const ADAPTER_NAMES = ['fake', 'noop', 'claude', 'codex'] as const;
 export type AdapterName = (typeof ADAPTER_NAMES)[number];
@@ -191,3 +192,36 @@ export function routeAdapter(
 ): Route {
   return routeWith(table, request, { ...opts, registry: opts.registry ?? adapterRegistry() });
 }
+export {
+  createShopifyCatalog,
+  SHOPIFY_ADMIN_API_VERSION,
+  SHOPIFY_CATALOG_QUERY,
+  SHOPIFY_SCOPES_QUERY,
+  SHOPIFY_TOKEN_HEADER,
+  type ShopifyCatalogOptions,
+  type ShopifyFetch,
+} from './shopify/catalog.ts';
+export {
+  type CliResult,
+  createShopifySite,
+  SHOPIFY_FORBIDDEN_ARGS,
+  SHOPIFY_THEME_TOKEN_ENV,
+  type ShopifyExec,
+  type ShopifySiteOptions,
+} from './shopify/site.ts';
+export {
+  type Catalog,
+  type CatalogChange,
+  type CatalogDayResult,
+  type CatalogEvent,
+  type CatalogProduct,
+  type CatalogReader,
+  type CatalogRecord,
+  type CatalogVariant,
+  catalogHash,
+  describeCatalogChange,
+  diffCatalog,
+  normalizeCatalog,
+  type RecordCatalogOptions,
+  recordCatalogDay,
+} from './site/catalog.ts';

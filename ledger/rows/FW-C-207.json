@@ -1,0 +1,28 @@
+{
+  "id": "FW-C-207",
+  "title": "The Your site page shows the store's newest product and price changes",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P2",
+  "size": "S",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-190"
+  ],
+  "description": "Each site the machine reports can carry catalog_changes, the newest daily record of product and price changes. The Your site page shows it under Releases as Store changes on that day, one sentence per change, to everyone who can see the page. A day with no changes says so, a record that could not be read says so without alarming anyone about the site, and a machine that reports nothing shows nothing. Read-only: no button, no request.",
+  "acceptance": [
+    "A record with changes is shown as Store changes on its day, one line per sentence",
+    "A day with no changes says there were none",
+    "A record that could not be read is said plainly, and no record shows nothing"
+  ],
+  "verify_probe": "pnpm probe ui/site-store-changes",
+  "files_hint": [
+    "packages/web/src/site/StoreChanges.tsx",
+    "packages/web/src/site/SitePage.tsx",
+    "packages/web/src/api/client.ts"
+  ],
+  "origin": "new Core row"
+}

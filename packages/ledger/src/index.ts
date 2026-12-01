@@ -67,9 +67,14 @@ export {
   type LeaseOptions,
   releaseLease,
 } from './leases/index.ts';
-export { createCoreClient, type LocalClientOptions, type LocalCoreClient } from './local-client.ts';
+export {
+  createCoreClient,
+  type LocalClientOptions,
+  type LocalCoreClient,
+  type SiteShowReport,
+} from './local-client.ts';
 export { type ParkReport, parkRow } from './park.ts';
-export { type CorePolicy, loadCorePolicy, type SizeRule } from './policy.ts';
+export { type CorePolicy, loadCorePolicy, loadRemoteApprovals, type SizeRule } from './policy.ts';
 export { type PremiseOptions, type PremiseOutcome, type PremiseReport, retestPremise } from './premise.ts';
 export {
   checkedProbe,
@@ -123,6 +128,15 @@ export {
   type ProjectBrief,
   readBriefs,
 } from './projects/projects.ts';
+export {
+  connectSite,
+  readSites,
+  SITE_CONNECTIONS_KEY,
+  type SiteConnectInput,
+  type SiteConnection,
+  type SiteConnectReport,
+  siteOf,
+} from './projects/sites.ts';
 export {
   findQuery,
   QUERIES,

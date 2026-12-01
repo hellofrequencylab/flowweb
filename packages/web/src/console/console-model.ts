@@ -21,6 +21,7 @@ const NAMES: Record<Route, string> = {
   more: 'More',
   start: 'Start',
   team: 'Your team',
+  site: 'Your site',
 };
 
 const FLOW_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/;

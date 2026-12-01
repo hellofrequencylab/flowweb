@@ -1,0 +1,36 @@
+{
+  "id": "FW-C-186",
+  "title": "fw site ask lets the Owner ask for a change to a connected site in plain words; an agent makes it on a copy, the answer is a preview link, and the cost is recorded",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "cli",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-183",
+    "FW-C-185"
+  ],
+  "description": "The change-request engine (FW-C-183) had no way to be asked. This row wires it to the CLI. fw site ask <project> --say <text> [--copy <id>] finds the project's site connection, opens the site the one guarded way (openConnectedSite, FW-C-185) with publish removed, picks the agent the routing table picks for any other run, loads the core policy, and hands them to requestSiteChange, which holds every safety rule; this row adds none of its own. It refuses with the next step when no site is connected, refuses inside an agent run (FW_RUN_ID) so an agent cannot ask for itself, scrubs the site's secret and the agent's credential from the answer, and records the agent's tokens and cost in spend_entries against the project when this process holds the database (the report says when it could not). The command prints the reply, the changed files and the files left out, and exits 1 unless a preview is ready. The engine's reply gains the token counts, vendor and model so the cost can be recorded. Asking from flowweb.app, with member roles, arrives with the client side (FW-C-182).",
+  "acceptance": [
+    "Before a site is connected, fw site ask fails and names fw site connect",
+    "Asking puts the change on a new copy and answers a preview link; the live files do not change, nothing is published, and the cost is recorded",
+    "A request that tries to instruct the agent cannot change a client-owned file",
+    "Naming the live copy is refused with exit 1 and no push",
+    "Inside an agent run the command refuses",
+    "The site's password is in no output"
+  ],
+  "verify_probe": "pnpm probe cli/site-ask",
+  "files_hint": [
+    "packages/daemon/src/site/ask.ts",
+    "packages/daemon/src/site/change-request.ts",
+    "packages/daemon/src/local-client.ts",
+    "packages/cli/src/commands/site.ts",
+    "packages/cli/src/commands/system.ts",
+    "packages/cli/src/client.ts",
+    "packages/cli/test/main.test.ts"
+  ],
+  "origin": "new Core row"
+}

@@ -52,7 +52,7 @@ export function BottomNav() {
   const tabs = [...ITEMS.slice(0, 2), { to: '/more', label: 'More', short: 'More', icon: 'more' as const }];
   const moreActive =
     tabOf(loc.path) === '/hood' ||
-    ['/settings', '/setup', '/more', '/team'].some((p) => loc.path.startsWith(p));
+    ['/settings', '/setup', '/more', '/team', '/site'].some((p) => loc.path.startsWith(p));
   return (
     <nav className="bottomnav" aria-label="Main">
       <ul>
@@ -83,6 +83,12 @@ export function MorePage() {
       label: 'Your team',
       desc: 'Your agents, from the CEO down, and what each one is judged on',
       icon: 'sparkles',
+    },
+    {
+      to: '/site',
+      label: 'Your site',
+      desc: 'Your playground, previews waiting for a yes, and every release',
+      icon: 'external',
     },
     {
       to: '/hood',

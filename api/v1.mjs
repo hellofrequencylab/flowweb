@@ -10,6 +10,7 @@ import { freshEnvelope, resolveRead, routeOfUrl } from '../hosted/server/mirror.
 import { answerSetupQuestion } from '../hosted/server/assistant.mjs';
 import { answerConsole } from '../hosted/server/console.mjs';
 import { requestOf } from '../hosted/server/requests.mjs';
+import { approvalRefusal, siteApprovalOf } from '../hosted/server/sites.mjs';
 import { nodeFromPrompt } from '../hosted/server/start.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -324,6 +325,21 @@ async function handle(request) {
     const r = await supa('/rest/v1/rpc/fw_revoke_runner', { token, method: 'POST', body: { p_id: revoke[1] } });
     if (!r.ok) return denied(r, 'remove machines');
     return new Response(null, { status: 204 });
+  }
+
+  // FW-C-182: approve making a site proposal live, or putting a release back. The database function checks
+  // the role, the second factor, the exact content and that it is not the proposer, then queues the request.
+  const approving = siteApprovalOf(method, path);
+  if (approving?.error) return err(400, 'validation_failed', approving.error);
+  if (approving) {
+    const r = await supa('/rest/v1/rpc/fw_site_approve', {
+      token,
+      method: 'POST',
+      body: { p_account: account.id, p_site: approving.site, p_action: approving.action, p_target: approving.target },
+    });
+    if (r.ok && typeof r.data === 'string') return ok(202, { request_id: r.data, status: 'queued' });
+    const no = approvalRefusal(r.data?.code);
+    return err(no.status, no.code, no.message);
   }
 
   // A draft change or a flow control (FW-C-062): queued here, applied on the Owner's machine by the relay.

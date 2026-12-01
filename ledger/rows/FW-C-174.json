@@ -1,0 +1,30 @@
+{
+  "id": "FW-C-174",
+  "title": "Shopify is a site platform: FlowWeb reads, copies, writes and publishes a store's themes through the Shopify CLI, and can never push to the live theme",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "adapters",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-173"
+  ],
+  "description": "The first real site platform for the safe workspace epic is Shopify, because the first client to try it runs a Shopify store. FlowWeb drives the Shopify CLI headless (theme list, pull, push, duplicate, publish), the same way it drives other vendor CLIs, with a store's themes as the site's copies and the published theme as the live copy. The adapter keeps its own hard limits even without the guard from FW-C-173: it never sends --live, --allow-live, --password or a delete command; every push names a theme id and carries --nodelete; a push to the published theme is refused before the CLI runs; and the Theme Access password travels only in SHOPIFY_CLI_THEME_TOKEN in a scrubbed environment, never in argv, and is removed from any error text. It must pass the FW-C-173 conformance suite. The probe drives a stand-in for the CLI holding a fake store, so no real store is touched; checking against a real store is part of plugging in the first client.",
+  "acceptance": [
+    "The adapter passes the site conformance suite against a stand-in store",
+    "A push to the live theme is refused by the adapter itself and never reaches the CLI",
+    "No call carries --live, --allow-live, --password or delete; every push carries --nodelete and a theme id",
+    "The password is only in the CLI's environment, never in argv or an error message",
+    "Preview links name the theme, and copy, write and publish work through the guard"
+  ],
+  "verify_probe": "pnpm probe adapters/shopify-site",
+  "files_hint": [
+    "packages/adapters/src/shopify/site.ts",
+    "packages/adapters/src/index.ts",
+    "packages/adapters/test/shopify-site.test.ts"
+  ],
+  "origin": "new Core row"
+}

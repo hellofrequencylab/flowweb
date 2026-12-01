@@ -1,0 +1,32 @@
+{
+  "id": "FW-C-200",
+  "title": "On flowweb.app, a person asks for a site change in plain words and gets a preview on their own playground",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-190"
+  ],
+  "description": "The Your site page gets an Ask for a change box. An owner, admin or helper writes what they want in plain words; the request is queued like the other site requests, the relay passes it to fwd's site ask route (another row) with the person's sign-in email, and an agent on the Owner's machine makes the change on that person's own playground (made from the live site if they have none). The page waits, then shows the reply, a link to the preview, what changed and what was left alone. The browser cannot name another person's playground, a role or who is asking: the server drops everything but the words. A viewer cannot ask. Nothing here proposes or publishes; after a preview the person uses Propose. The request kind is added to hosted migration 0016, which is not applied yet.",
+  "acceptance": [
+    "A helper's ask is queued with only their words, and the relay's call carries their sign-in email and no playground id",
+    "A viewer's ask is refused by the database",
+    "The page shows a waiting state, then the reply and the preview link",
+    "A refused or failed ask is shown as such, with the reason"
+  ],
+  "verify_probe": "pnpm probe hosted/site-ask",
+  "files_hint": [
+    "packages/web/src/site/AskChange.tsx",
+    "packages/web/src/site/SitePage.tsx",
+    "packages/web/src/api/client.ts",
+    "hosted/server/sites.mjs",
+    "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+    "hosted/test/sites.test.mjs"
+  ],
+  "origin": "new Core row"
+}

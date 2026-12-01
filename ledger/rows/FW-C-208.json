@@ -1,0 +1,28 @@
+{
+  "id": "FW-C-208",
+  "title": "Publishing from the client page checks for live-site edits that are still waiting",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "S",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-198",
+    "FW-C-210"
+  ],
+  "description": "fwd's publish route hands the release check the site repository's pull requests (the same host Propose resolves from the site's repository mirror), so a publish waits when edits made on the live site were raised and closed without merging, and goes ahead once they are merged. When the pull requests cannot be read, the publish is refused rather than risking an overwrite. The route answers that refusal with 409.",
+  "acceptance": [
+    "With live-site edits raised and closed without merging, publish is refused with RELEASE_LIVE_EDITS and live does not change",
+    "When the pull requests cannot be read, publish is refused the same way",
+    "Once the live edits are merged, the approved proposal publishes"
+  ],
+  "verify_probe": "pnpm probe sites/site-publish-guard",
+  "files_hint": [
+    "packages/daemon/src/sites/site-host.ts",
+    "packages/daemon/src/api/routes.ts"
+  ],
+  "origin": "new Core row"
+}

@@ -157,6 +157,39 @@ export {
   spawnInSandbox,
   weakestLevel,
 } from './runtime/sandbox.ts';
+export {
+  CATALOG_EVENT_LINES,
+  type CatalogSite,
+  catalogDir,
+  connectedCatalogSites,
+  type DailyCatalogResult,
+  type LatestCatalogDay,
+  latestCatalogDay,
+  runDailyCatalogRecords,
+} from './runtime/site-catalog.ts';
+export {
+  type CatchLiveEditsInput,
+  type CatchLiveEditsResult,
+  catchLiveEdits,
+  diffLiveAgainstRecord,
+  type LiveEditEvent,
+  type LiveEdits,
+} from './runtime/site-live-edits.ts';
+export {
+  type DailyLiveEditOptions,
+  type DailyLiveEditResult,
+  runDailyLiveEditCatch,
+} from './runtime/site-live-edits-daily.ts';
+export {
+  connectedSnapshotSites,
+  type DailySnapshotResult,
+  listSiteSnapshots,
+  readSiteSnapshot,
+  runDailySiteSnapshots,
+  type SiteSnapshot,
+  type SnapshotSource,
+  takeSiteSnapshot,
+} from './runtime/site-snapshot.ts';
 export { AGENT_INSTRUCTION_FILES, TIER0_PATHS } from './runtime/tier0.ts';
 export {
   type CreateWorktreeResult,
@@ -181,6 +214,8 @@ export {
   type SchedulerOptions,
   systemClock,
 } from './scheduler/index.ts';
+export * from './sites/propose.ts';
+export * from './sites/propose-project.ts';
 export {
   SPEND_GROUP_NAMES,
   type SpendGroup,

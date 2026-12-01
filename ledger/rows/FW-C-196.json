@@ -1,0 +1,31 @@
+{
+  "id": "FW-C-196",
+  "title": "FlowWeb reads a Shopify store's products and prices for the daily record, and cannot change them: fixed queries only, and a token that could write is refused",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P2",
+  "size": "M",
+  "lane": "adapters",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-174",
+    "FW-C-184"
+  ],
+  "description": "The daily record of products and prices (FW-C-184) needs a reader for each platform. The first is Shopify, because the first client to try safe workspaces runs a Shopify store. The Shopify CLI that FW-C-174 drives for themes cannot read products, so this reader talks to the store's Admin API, and it is built so it can only read even when handed a token that could do more. It sends two fixed queries and nothing else, with no way to pass it other text. Before reading any product it asks the store what the token may do and refuses a token that carries any write scope, so the client makes a custom app with read_products only. Every request goes to the store's own myshopify.com address with redirects forbidden, so the token is never sent anywhere else; the token travels only in a header and is removed from any error text. It reads every page of variants, waits when the store's rate limit says to, and fails the whole reading if any page fails or the store stops giving a new place to continue, so a half catalog is never returned. Prices are kept as the exact text the store gives, with the store's currency. No daemon, CLI, schema or policy change here: where the token's credential handle is named on a site connection, and the daily trigger, arrive with the rows that wire the record into a FlowWeb home; checking against a real store is part of plugging in the first client.",
+  "acceptance": [
+    "Every request is a POST to the store's own Admin API address, carries a query and never a mutation, and forbids redirects; every page of variants is read",
+    "The token is only in the request header, never in the address, the body or an error message",
+    "A token with any write scope is refused before any product is read",
+    "A page that fails part way fails the whole reading and the daily record keeps nothing for that day",
+    "Through the daily record, a price changed in the store shows the next day with both values and the store's currency"
+  ],
+  "verify_probe": "pnpm probe adapters/shopify-catalog",
+  "files_hint": [
+    "packages/adapters/src/shopify/catalog.ts",
+    "packages/adapters/src/index.ts",
+    "packages/adapters/test/shopify-catalog.test.ts"
+  ],
+  "origin": "new Core row"
+}

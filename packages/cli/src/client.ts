@@ -501,6 +501,74 @@ export interface SupervisorDraft {
   declined_at?: string;
 }
 
+/** FW-C-176: a project's site connection. The credential is a handle, never the secret. */
+export interface SiteConnectInput {
+  platform: string;
+  site: string;
+  credential: string;
+  repo_url?: string | null;
+  owned_paths?: string[];
+  /** FW-C-197: a handle for a secret that can only read products and prices. */
+  catalog_credential?: string | null;
+}
+
+export interface SiteConnectReport {
+  project_id: string;
+  slug: string;
+  connection:
+    | (Required<Omit<SiteConnectInput, 'catalog_credential'>> & {
+        catalog_credential?: string;
+        connected_at: string;
+      })
+    | null;
+  changed?: boolean;
+  event_seq?: number | null;
+}
+
+/** FW-C-186: the answer to a plain-word site change request. Nothing in it is live. */
+export interface SiteAskReport {
+  slug: string;
+  status: 'preview_ready' | 'no_change' | 'refused' | 'failed';
+  copy: { id: string; name: string; preview_url: string | null } | null;
+  content_hash: string | null;
+  changed: string[];
+  skipped: { path: string; why: string }[];
+  reply: string;
+  cost_usd: number;
+  spend_recorded: boolean;
+}
+
+export interface SiteDoctorReport {
+  project_id: string;
+  slug: string;
+  ok: boolean;
+  checks: { name: string; status: 'pass' | 'warn' | 'fail'; detail: string }[];
+}
+
+export interface SiteProposeInput {
+  copy_id: string;
+  title: string;
+  note?: string;
+  by: string;
+  name?: string;
+  role: string;
+  base?: string;
+  repo_dir?: string;
+}
+
+/** A saved proposal: the preview copy, the pull request and the approval ask for the same content. */
+export interface SiteProposalReport {
+  id: string;
+  title: string;
+  proposer: { id: string; name: string; role: string };
+  preview: { copy_id: string; preview_url: string | null; content_hash: string };
+  pr: { number: number; url: string };
+  files: { path: string; change: string }[];
+  skipped_owned: string[];
+  created_at: string;
+  approval: { id: string; status: string; expires_at: string };
+}
+
 /** What `fw supervisor run` prints. */
 export interface SupervisorRunReport {
   fire_id: string;
@@ -533,6 +601,14 @@ export interface CoreClient {
   projectAdd?(input: ProjectAddInput): Promise<ProjectAddReport>;
   /** With answers: save the brief (all five or nothing). Without: read it. */
   projectBrief?(ref: string, answers?: Record<string, string | undefined>): Promise<ProjectBriefReport>;
+  /** FW-C-176: with input, connect the project to a site; without, read its connection. */
+  siteConnect?(ref: string, input?: SiteConnectInput): Promise<SiteConnectReport>;
+  /** FW-C-185: check a project's site connection end to end (the daemon package serves it). */
+  siteDoctor?(ref: string): Promise<SiteDoctorReport>;
+  /** FW-C-186: ask for a site change in plain words; an agent makes it on a copy (the daemon package serves it). */
+  siteAsk?(ref: string, input: { text: string; copy?: string }): Promise<SiteAskReport>;
+  /** FW-C-187: with a request, propose a playground's changes; without, list the site's proposals. */
+  sitePropose?(ref: string, input?: SiteProposeInput): Promise<SiteProposalReport[]>;
   /** Run commands: optional, because only a provider with the runtime (the daemon) serves them. */
   runStart?(code: string, opts?: RunStartOptions): Promise<RunStartReport>;
   runList?(opts?: { status?: string; limit?: number }): Promise<RunSummary[]>;

@@ -1,0 +1,27 @@
+{
+  "id": "FW-C-206",
+  "title": "The client page shows the store's newest product and price changes",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P2",
+  "size": "S",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-198",
+    "FW-C-204"
+  ],
+  "description": "GET /v1/sites gains catalog_changes for each site: the newest daily product and price record (its day, the day it was compared with, how many changes, each change as a sentence, and the currency), or null before the first record. A record that cannot be read shows as an error on that site, never as no changes, and the rest of the list still answers. The relay already mirrors GET /v1/sites, so the page can show it.",
+  "acceptance": [
+    "A site with no record shows catalog_changes as null",
+    "After two days, catalog_changes names the newest day, the day before it, the count, and each change as a sentence",
+    "A damaged record shows as an error on that site, and the list still answers"
+  ],
+  "verify_probe": "pnpm probe sites/site-catalog-view",
+  "files_hint": [
+    "packages/daemon/src/sites/site-host.ts"
+  ],
+  "origin": "new Core row"
+}

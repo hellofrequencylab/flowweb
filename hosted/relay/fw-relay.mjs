@@ -132,6 +132,10 @@ async function snapshot() {
   // FW-C-169: Kevin's model and instructions and what the pages show. Older fwd builds answer 404.
   const site = await fwd('/site-settings').catch(ifFound);
   if (site) put('/site-settings', site);
+  // FW-C-182: client sites with their playgrounds, proposals and releases, for the Site page.
+  // A machine that hosts no sites answers 501; that is "none", not a failed sync.
+  const sites = await fwd('/sites').catch((e) => (e?.status === 501 ? null : ifFound(e)));
+  if (sites) put('/sites', sites);
   const supervisor = await fwd('/supervisor').catch(ifFound);
   if (supervisor) {
     put('/supervisor', supervisor);

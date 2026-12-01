@@ -47,7 +47,11 @@ import {
 import { type BackupResult, createBackup, type RestoreResult, restoreBackup } from './runtime/backup.ts';
 import { type DoctorReport, runDoctor } from './runtime/doctor.ts';
 import { type GcReport, gcRunDirs } from './runtime/gc.ts';
+import { type SiteDoctorReport, siteDoctor } from './runtime/site-doctor.ts';
 import { type SetupReport, setupReport } from './setup/index.ts';
+import { askSiteChange, type SiteAskInput, type SiteAskReport } from './site/ask.ts';
+import type { SiteProposal } from './sites/propose.ts';
+import { type ProposeRequest, projectProposals, proposeForProject } from './sites/propose-project.ts';
 import { SPEND_GROUP_NAMES, type SpendGroup, type SpendRow, spendRollup } from './spend.ts';
 
 export interface RunStartRequest {
@@ -110,6 +114,12 @@ export interface DaemonCoreClient extends LocalCoreClient {
   restore(file: string): Promise<RestoreResult>;
   /** FW-C-039: GET /v1/setup from fwd, or the same report read here when fwd is down. */
   setup(): Promise<SetupReport>;
+  /** FW-C-185: checks a project's site connection end to end; reads only. */
+  siteDoctor(ref: string): Promise<SiteDoctorReport>;
+  /** FW-C-186: ask in plain words for a change to a project's site; it lands on a copy. Owner only. */
+  siteAsk(ref: string, input: SiteAskInput): Promise<SiteAskReport>;
+  /** FW-C-187: with a request, proposes a playground's changes; without, lists the site's proposals. */
+  sitePropose(ref: string, input?: ProposeRequest & { repo_dir?: string }): Promise<SiteProposal[]>;
 }
 
 class OwnerOnlyError extends Error {
@@ -275,6 +285,52 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
             answers,
           )
         : viaLedger(ledger.projectBrief)(ref),
+    // FW-C-176: connecting a site is a project write, so it goes to fwd when fwd holds the writer.
+    siteConnect: (ref, input) =>
+      input
+        ? viaFwdWhenLocked(
+            () => viaLedger(ledger.siteConnect)(ref, input),
+            'POST',
+            `/v1/projects/${encodeURIComponent(ref)}/site`,
+            input,
+          )
+        : viaLedger(ledger.siteConnect)(ref),
+    async siteDoctor(ref) {
+      const shown = await viaLedger(ledger.siteConnect)(ref);
+      const bin = process.env.FW_SITE_CLI_BIN;
+      return siteDoctor(shown as Parameters<typeof siteDoctor>[0], { home, ...(bin ? { bin } : {}) });
+    },
+    async siteAsk(ref, input) {
+      if (process.env.FW_RUN_ID)
+        throw new OwnerOnlyError('fw site ask is Owner-only and refuses to run inside an agent run');
+      const shown = await viaLedger(ledger.siteConnect)(ref);
+      let writer: Writer | undefined;
+      try {
+        writer = open(true).writer ?? undefined;
+      } catch (e) {
+        // fwd holds the writer: the change still runs, and the report says the cost was not recorded here.
+        if (!(e instanceof WriterLockError)) throw e;
+      }
+      return askSiteChange(shown as Parameters<typeof askSiteChange>[0], input, {
+        home,
+        repoDir,
+        env: process.env,
+        ...(writer ? { writer } : {}),
+      });
+    },
+    async sitePropose(ref, input) {
+      const shown = (await viaLedger(ledger.siteConnect)(ref)) as Parameters<typeof proposeForProject>[0];
+      if (!input) return projectProposals(home, shown);
+      const { repo_dir, ...body } = input;
+      const bin = process.env.FW_SITE_CLI_BIN;
+      return [
+        await proposeForProject(shown, body, {
+          home,
+          ...(bin ? { bin } : {}),
+          ...(repo_dir ? { repoDir: repo_dir } : {}),
+        }),
+      ];
+    },
     async runStart(code, o = {}) {
       let writer: Writer;
       try {
@@ -336,11 +392,10 @@ export function createCoreClient(opts: LocalClientOptions): DaemonCoreClient {
       // The last backup is read from the event log; no database yet means no backup either.
       let lastBackupAt: string | null = null;
       if (existsSync(path)) {
-        const row = open(false)
-          .reader()
-          .get<{ ts: string }>(
-            "SELECT ts FROM events WHERE type = 'system.backup_completed' ORDER BY seq DESC LIMIT 1",
-          );
+        const row = open(false).reader().get<{ ts: string }>(
+          // FW-C-178: a site snapshot is not a backup of this home, so it does not count here.
+          "SELECT ts FROM events WHERE type = 'system.backup_completed' AND json_extract(payload, '$.kind') IS NULL ORDER BY seq DESC LIMIT 1",
+        );
         lastBackupAt = row?.ts ?? null;
       }
       return runDoctor(home, { repoDir, lastBackupAt });

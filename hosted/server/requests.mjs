@@ -10,6 +10,7 @@
 // sends. Pure functions, tested.
 
 import { KEVIN_MODELS, looksLikeSecret } from './assistant.mjs';
+import { siteFwdCallFor, siteRequestOf } from './sites.mjs';
 
 const FLOW = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DRAFT = /^[A-Za-z0-9_-]{1,100}$/;
@@ -355,6 +356,9 @@ export function requestOf(method, path, body) {
   const b = body && typeof body === 'object' ? body : {};
   const drafted = draftRequestOf(method, path, b);
   if (drafted) return drafted;
+  // FW-C-182: a person's playground, a proposal or a comment on a client site.
+  const site = siteRequestOf(method, path, b);
+  if (site) return site;
   const emailQueueDraft = /^\/flows\/([^/]+)\/drafts$/.exec(path);
   if (emailQueueDraft) {
     if (method !== 'POST') return null;
@@ -517,6 +521,7 @@ export function fwdCallFor(req) {
   const flow = String(req?.flow ?? '');
   const p = req?.payload && typeof req.payload === 'object' ? req.payload : {};
   const f = encodeURIComponent(flow);
+  if (kind.startsWith('site.')) return siteFwdCallFor(req);
   if (kind === 'supervisor.pause' || kind === 'supervisor.resume')
     return { method: 'POST', path: `/supervisor/${kind.slice(11)}`, body: {} };
   if (kind === 'links.funnels')

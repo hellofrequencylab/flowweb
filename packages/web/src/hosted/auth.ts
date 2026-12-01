@@ -34,6 +34,7 @@ const SAY = {
   expired: 'That link has expired or was already used. Ask for a new one.',
   cancelled: 'Google sign-in was cancelled. Try again, or use your email.',
   signedOut: 'Sign in first.',
+  code: 'That code did not work. Wait for a new one in your authenticator app and try again.',
   failed: 'Something went wrong on our side. Try again in a moment.',
 } as const;
 
@@ -224,6 +225,47 @@ export async function accessToken(): Promise<string | null> {
     refreshing = null;
   });
   return (await refreshing)?.access_token ?? null;
+}
+
+// FW-C-182: the second factor a site approval needs. An authenticator app is set up once (enrollTotp), and
+// every approval verifies a fresh code (stepUp), which swaps the session for one that carries that proof.
+export interface Factor {
+  id: string;
+  factor_type: string;
+  status: string;
+}
+async function bearer(): Promise<string> {
+  const token = await accessToken();
+  if (!token) throw new Error(SAY.signedOut);
+  return token;
+}
+/** The login's authenticator apps that are set up and working. */
+export async function totpFactors(): Promise<Factor[]> {
+  const res = await fetch(`${URL_}/auth/v1/user`, {
+    headers: { apikey: KEY, Authorization: `Bearer ${await bearer()}` },
+  });
+  if (!res.ok) throw await failure(res);
+  const j = (await res.json()) as { factors?: Factor[] };
+  return (j.factors ?? []).filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+}
+/** Starts setting up an authenticator app: a QR picture and the same secret as text. stepUp finishes it. */
+export async function enrollTotp(): Promise<{ id: string; qr: string; secret: string }> {
+  const body = { factor_type: 'totp', friendly_name: `FlowWeb ${new Date().toISOString()}` };
+  const res = await auth('/factors', body, { token: await bearer() });
+  if (!res.ok) throw await failure(res);
+  const j = (await res.json()) as { id: string; totp?: { qr_code?: string; secret?: string } };
+  return { id: j.id, qr: j.totp?.qr_code ?? '', secret: j.totp?.secret ?? '' };
+}
+/** Verifies one code from the authenticator app. Wrong or old codes throw SAY.code. */
+export async function stepUp(factorId: string, code: string): Promise<void> {
+  const token = await bearer();
+  const at = `/factors/${encodeURIComponent(factorId)}`;
+  const ch = await auth(`${at}/challenge`, {}, { token });
+  if (!ch.ok) throw await failure(ch);
+  const { id } = (await ch.json()) as { id: string };
+  const res = await auth(`${at}/verify`, { challenge_id: id, code: code.replace(/\s+/g, '') }, { token });
+  if (res.status === 429) throw new Error(SAY.slow);
+  if (!res.ok || !keep((await res.json()) as TokenAnswer)) throw new Error(SAY.code);
 }
 
 export function signedInEmail(): string | null {

@@ -125,8 +125,24 @@ export interface ApiDeps {
   supervisor?: SupervisorControls;
   /** FW-C-039: project writes on fwd's writer. Absent: those routes answer 501. */
   projects?: ProjectControls;
+  /** FW-C-187: propose a playground's changes and read a site's proposals. Absent: 501. */
+  sites?: SiteControls;
   /** WS-P0-021: fw ledger close on fwd's writer, for when fwd holds the lock. Absent: 501. */
   ledger?: LedgerControls;
+}
+
+export interface SiteControls {
+  propose(ref: string, body: Row): Promise<unknown>;
+  proposals(ref: string): unknown;
+  /** FW-C-198: the client page's read and writes. Optional so an older host still loads. */
+  list?(): Promise<unknown>;
+  playground?(ref: string, body: Row): Promise<unknown>;
+  reset?(ref: string, copyId: string, body: Row): Promise<unknown>;
+  comment?(ref: string, pid: string, body: Row): unknown;
+  publish?(ref: string, pid: string, body: Row): Promise<unknown>;
+  restore?(ref: string, rid: string, body: Row): Promise<unknown>;
+  /** FW-C-205: a member asks in plain words for a change; it lands on their own playground. */
+  ask?(ref: string, body: Row): Promise<unknown>;
 }
 
 export interface LedgerControls {
@@ -140,6 +156,8 @@ export interface ProjectControls {
   add(input: Row): unknown;
   label(ref: string, change: { brand?: string | null; category?: string | null }): unknown;
   brief(ref: string, answers: Row): unknown;
+  /** FW-C-176: connect a project to a site. Optional so an older host still loads. */
+  site?(ref: string, input: Row): unknown;
 }
 
 export interface SupervisorControls {
@@ -1290,6 +1308,94 @@ export function buildRouter(deps: ApiDeps): Router {
   r.post('/v1/projects/{id}/brief', ({ req, params }) =>
     projectWrite(req, (c, b) => c.brief(params.id ?? '', b), true),
   );
+  // FW-C-176: a site connection names a credential handle, so it comes from the CLI token only.
+  r.post('/v1/projects/{id}/site', ({ req, params }) =>
+    projectWrite(req, (c, b) => {
+      if (!c.site) throw new ApiError(501, 'not_implemented', 'this fwd does not host site connections');
+      return c.site(params.id ?? '', b);
+    }),
+  );
+
+  // FW-C-187: Propose reaches the platform and the site's repository, so it takes the CLI token only
+  // (the relay holds it). The body names the person and their role; nothing here publishes.
+  const sites = (req: IncomingMessage): SiteControls => {
+    if (!deps.sites) throw new ApiError(501, 'not_implemented', 'this fwd does not host site proposals');
+    const kind = principalOf.get(req)?.kind;
+    if (kind !== 'cli' && kind !== 'dev_no_auth')
+      throw new ApiError(
+        403,
+        'forbidden',
+        'site proposals are made with the CLI token, not a browser session',
+      );
+    return deps.sites;
+  };
+  r.post('/v1/projects/{id}/site/proposals', async ({ req, params }) => {
+    const c = sites(req);
+    const body = await readJsonBody(req);
+    let data: unknown;
+    try {
+      data = await c.propose(params.id ?? '', body);
+    } catch (e) {
+      throw kernelError(e);
+    }
+    return env(() => ({ data }));
+  });
+  // FW-C-198: the client page's calls. The relay stamps who is asking from the signed-in member, and
+  // a publish or undo carries the approval flowweb.app recorded; release.ts and the guard decide.
+  const siteCall = async (
+    req: IncomingMessage,
+    name: 'playground' | 'reset' | 'comment' | 'publish' | 'restore' | 'list' | 'ask',
+    run: (c: SiteControls, body: Row) => unknown,
+  ) => {
+    const c = sites(req);
+    if (typeof c[name] !== 'function')
+      throw new ApiError(501, 'not_implemented', `this fwd does not host site ${name}`);
+    const body = name === 'list' ? {} : await readJsonBody(req);
+    let data: unknown;
+    try {
+      data = await run(c, body);
+    } catch (e) {
+      const code = (e as { code?: unknown })?.code;
+      const msg = (e as Error).message;
+      if (code === 'RELEASE_BUSY' || code === 'RELEASE_LIVE_EDITS')
+        throw new ApiError(409, 'conflict', msg, { fw_code: code });
+      if (code === 'RELEASE_NOT_FOUND') throw new ApiError(404, 'not_found', msg, { fw_code: code });
+      if (code === 'FORBIDDEN' || (typeof code === 'string' && /^RELEASE_(APPROVAL|SELF)/.test(code)))
+        throw new ApiError(403, 'forbidden', msg, { fw_code: code ?? 'FORBIDDEN' });
+      throw kernelError(e);
+    }
+    return env(() => ({ data }));
+  };
+  r.get('/v1/sites', ({ req }) => siteCall(req, 'list', (c) => c.list!()));
+  r.post('/v1/projects/{id}/site/playgrounds', ({ req, params }) =>
+    siteCall(req, 'playground', (c, b) => c.playground!(params.id ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/playgrounds/{copy}/reset', ({ req, params }) =>
+    siteCall(req, 'reset', (c, b) => c.reset!(params.id ?? '', params.copy ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/proposals/{pid}/comments', ({ req, params }) =>
+    siteCall(req, 'comment', (c, b) => c.comment!(params.id ?? '', params.pid ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/proposals/{pid}/publish', ({ req, params }) =>
+    siteCall(req, 'publish', (c, b) => c.publish!(params.id ?? '', params.pid ?? '', b)),
+  );
+  r.post('/v1/projects/{id}/site/releases/{rid}/restore', ({ req, params }) =>
+    siteCall(req, 'restore', (c, b) => c.restore!(params.id ?? '', params.rid ?? '', b)),
+  );
+  // FW-C-205: ask in plain words for a site change. An agent makes it on the asker's own playground.
+  r.post('/v1/projects/{id}/site/ask', ({ req, params }) =>
+    siteCall(req, 'ask', (c, b) => c.ask!(params.id ?? '', b)),
+  );
+  r.get('/v1/projects/{id}/site/proposals', ({ req, params }) => {
+    const c = sites(req);
+    return env(() => {
+      try {
+        return { data: c.proposals(params.id ?? '') };
+      } catch (e) {
+        throw kernelError(e);
+      }
+    });
+  });
 
   r.get('/v1/projects/{id}', ({ params }) =>
     env(() => {

@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 183,
+    "row_count": 209,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -6439,6 +6439,856 @@
         "packages/adapters/src/site/index.ts",
         "packages/adapters/src/index.ts",
         "packages/adapters/test/site.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-174",
+      "title": "Shopify is a site platform: FlowWeb reads, copies, writes and publishes a store's themes through the Shopify CLI, and can never push to the live theme",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "The first real site platform for the safe workspace epic is Shopify, because the first client to try it runs a Shopify store. FlowWeb drives the Shopify CLI headless (theme list, pull, push, duplicate, publish), the same way it drives other vendor CLIs, with a store's themes as the site's copies and the published theme as the live copy. The adapter keeps its own hard limits even without the guard from FW-C-173: it never sends --live, --allow-live, --password or a delete command; every push names a theme id and carries --nodelete; a push to the published theme is refused before the CLI runs; and the Theme Access password travels only in SHOPIFY_CLI_THEME_TOKEN in a scrubbed environment, never in argv, and is removed from any error text. It must pass the FW-C-173 conformance suite. The probe drives a stand-in for the CLI holding a fake store, so no real store is touched; checking against a real store is part of plugging in the first client.",
+      "acceptance": [
+        "The adapter passes the site conformance suite against a stand-in store",
+        "A push to the live theme is refused by the adapter itself and never reaches the CLI",
+        "No call carries --live, --allow-live, --password or delete; every push carries --nodelete and a theme id",
+        "The password is only in the CLI's environment, never in argv or an error message",
+        "Preview links name the theme, and copy, write and publish work through the guard"
+      ],
+      "verify_probe": "pnpm probe adapters/shopify-site",
+      "files_hint": [
+        "packages/adapters/src/shopify/site.ts",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/shopify-site.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-175",
+      "title": "The core policy lets FlowWeb make a client site copy live, and nothing else outward, through a one-time approval for that copy that a client admin can give from flowweb.app",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "S",
+      "lane": "policy",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "Until now the core policy said FlowWeb never publishes and only takes approvals on the Owner's machine. The safe workspace epic needs exactly one exception, and this row writes it into contracts-core/core-policy.yaml (Tier 0, Owner reviewed line by line). Writing to a site playground or preview copy is an ordinary sandbox write, allowed for agents at L2 like code. Writing to the live site is denied for everyone (pol_0030), and so is deleting anything on a site (pol_0035). Making a site copy live (pol_0130) and putting the previous release back (pol_0135) are publish_external in production, asked at L3: an approval bound to that copy and its content hash, used once. Every other publish, deploy, mail and spend stays denied by pol_0900. Verifiers stay read-only on site copies. A new approvals.remote block declares approvals from flowweb.app for site publishing only: owner or admin role, a passkey or authenticator code every time, bound to site, copy and content hash, single use, 60 minutes then deny, no self-approval, never an agent. Merges, policy changes and everything else are still approved on the Owner's machine. The code that takes those remote approvals arrives with the client side on flowweb.app (FW-C-182).",
+      "acceptance": [
+        "An agent writing to a site copy in the sandbox is allowed at L2",
+        "Writing to the live site, or deleting anything on a site, is denied for every role and environment",
+        "Publishing a site copy and putting the last release back are asked at L3, only in production",
+        "Every other publish, deploy, mail and spend is still denied",
+        "A verifier cannot write to a site copy",
+        "approvals.remote limits flowweb.app approvals to site publishing by an owner or admin with a second factor, bound to the exact copy and content, single use, short-lived, no self-approval, never an agent"
+      ],
+      "verify_probe": "pnpm probe policy/site-actions",
+      "files_hint": [
+        "contracts-core/core-policy.yaml"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-176",
+      "title": "fw site connect ties a project to its live site, the credential handle that opens it, its repository and the files the client owns",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-175"
+      ],
+      "description": "Before FlowWeb can make playgrounds or publish for a client, a project has to know which live site it looks after. fw site connect <project> saves the site's platform (an adapter name the adapters package resolves, so the kernel stays vendor-blind), its address, a credential handle (never the secret: anything that is not a crd_ handle is refused), the repository its files are kept in, and the files the client owns (globs copied from live and never authored, refused when absolute or escaping). It is stored in settings('site_connections') keyed by project id, so no schema change, and every change writes one project.updated event; when fwd holds the writer the CLI hands the write to it (POST /v1/projects/{id}/site, CLI token only). fw site show prints it. Connecting calls no platform; checking the connection against the live site is the next row (fw site doctor).",
+      "acceptance": [
+        "A project starts with no site",
+        "A secret instead of a credential handle, or an owned path outside the site, is refused and nothing is saved",
+        "connect saves platform, site, handle, repository and client-owned files; show returns them; the same values again change nothing",
+        "A refused secret never reaches the database"
+      ],
+      "verify_probe": "pnpm probe cli/site-connect",
+      "files_hint": [
+        "packages/ledger/src/projects/sites.ts",
+        "packages/ledger/src/index.ts",
+        "packages/ledger/src/local-client.ts",
+        "packages/ledger/test/sites.test.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/src/main.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-185",
+      "title": "fw site doctor checks a project's site connection end to end, reading only, and the daemon gets one guarded way to open a connected site",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-176"
+      ],
+      "description": "Split from the site connection row to stay under the size cap. fw site doctor <project> checks a connected site end to end and only reads: the adapter named by the connection exists, the credential handle resolves, the platform answers, exactly one copy is live, the client-owned files exist on live, and a repository is named. Each check is pass, warn or fail with one line; the secret is scrubbed from any platform error; it exits 1 on a failure. FW_SITE_CLI_BIN points it at the platform CLI when that is not on PATH. The adapters package gains openSitePlatform, which opens an adapter by the opaque platform name a connection stores, so the kernel never names a vendor. The daemon gains openConnectedSite, the one way any later piece (playgrounds, snapshots, publish) opens a connected site: it resolves the handle, opens the adapter, and wraps it in guardSite with the client-owned paths, so every caller gets the same safety rules.",
+      "acceptance": [
+        "Before connecting, doctor fails and names fw site connect",
+        "Connecting calls no platform",
+        "With the handle not set, doctor fails on the credential without calling the platform",
+        "With the handle set, doctor passes every check using only list and read calls, and the secret is in no output and not in the database"
+      ],
+      "verify_probe": "pnpm probe cli/site-doctor",
+      "files_hint": [
+        "packages/adapters/src/site/open.ts",
+        "packages/adapters/src/index.ts",
+        "packages/daemon/src/runtime/site-open.ts",
+        "packages/daemon/src/runtime/site-doctor.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/test/site-doctor.test.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-177",
+      "title": "Playgrounds: each person gets one private copy of the live site to change, with a preview link and a reset that puts it back to live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "A client's people need somewhere to try changes to their website where a mistake costs nothing. This row gives each person a playground: one copy of the live site that is theirs, made through the site guard from FW-C-173, so the live site is never written and nothing is deleted. A playground is an ordinary copy on the platform whose name ends in a marker holding a short hash of the member id and a generation number; FlowWeb keeps no record of its own, so there is nothing to drift from the site, and the member id never reaches the platform. Opening a playground twice returns the same copy. A write through this module can only land in the caller's own playground. Reset puts every file back to the live site's version as it is now, client-owned files included; because the port cannot remove a file, a playground that holds files the live site does not have is reset by starting the next generation from live and leaving the old copy where it is. A playground that someone made live on the platform is no longer treated as one. An optional limit on how many copies the site may hold refuses a new playground before any copy is made. Every creation, reset and refusal is reported as an event. This is the library only: the commands and pages that call it arrive with fw site connect (FW-C-176) and the client side on flowweb.app (FW-C-182).",
+      "acceptance": [
+        "Opening a playground gives a copy identical to the live site with a preview link, and opening again makes no second copy",
+        "Two people get two copies, and a write for one changes neither the other's copy nor the live site",
+        "The member id does not appear in the copy's name on the platform",
+        "Reset makes the same copy match the live site as it is now, client-owned files included",
+        "A reset that would need a delete starts a new copy from live and keeps the old one",
+        "A playground that was made live is never written, and the person gets a new one",
+        "A missing person, a reset with no playground and a playground past the copy limit are refused and reported as events",
+        "The module has no delete"
+      ],
+      "verify_probe": "pnpm probe sites/playground",
+      "files_hint": [
+        "packages/daemon/src/sites/playground.ts",
+        "packages/daemon/test/sites-playground.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-180",
+      "title": "Propose turns a playground's changes into a pull request, a preview copy and an approval ask that all name the same content, and publishes nothing",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-175"
+      ],
+      "description": "A client's people change their site in a private playground copy. This row adds the step that hands a change over for sign-off without touching the live site: proposeSiteChange compares the playground with the live site, leaves out files the client owns, keeps any file the playground lacks (nothing is deleted), and runs automatic checks (no keys or tokens in the changed files, plus any checks the caller supplies) before anything is created. It then commits the changed files to a new branch of the site's repository without touching the checkout, makes a preview copy that is the live site plus those changes, opens a pull request that links the preview, and saves a proposal record under $FW_HOME/sites/<site>/proposals with an approval ask bound to the site, the preview copy and its content hash: second factor required, single use, 60 minutes, denied on timeout, no self-approval. A viewer, the live copy, an empty change, a failed check or a live site that moved since the playground was reset is refused with nothing left behind, and every refusal is reported as an event. Nothing here publishes or records a decision: publishing is FW-C-181 and the approval screen is FW-C-182. No command or daemon route yet; that needs the site connection from FW-C-176.",
+      "acceptance": [
+        "A proposal opens a pull request holding exactly the changed files, makes a preview copy that is live plus those changes, and saves an approval ask bound to that preview's content hash",
+        "The live site and the playground do not change",
+        "Client-owned files are never proposed and a file missing from the playground is kept",
+        "The approval ask becomes a grant that publishes the preview once; a write to the preview after the proposal makes it stale",
+        "A viewer, the live copy, an empty change, a secret in a changed file, a failing check and a moved live site are each refused, reported, and leave no copy, pull request or record"
+      ],
+      "verify_probe": "pnpm probe sites/propose",
+      "files_hint": [
+        "packages/daemon/src/sites/propose.ts",
+        "packages/daemon/src/index.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-187",
+      "title": "fw site propose and fwd's proposal routes hand a connected project's playground changes over for sign-off, and list what has been proposed",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-180",
+        "FW-C-185"
+      ],
+      "description": "FW-C-180 added the Propose step as a function nothing called. This row gives it two doors. fw site propose <project> --copy <id> --title <t> --by <person> reads the project's site connection, opens the site the one guarded way, and runs Propose against the site's repository: a checkout named with --repo-dir, or a bare mirror FlowWeb keeps under $FW_HOME/cache/site-repos/<project>.git (outside the folders a backup carries), cloned from the connection's repository on first use and brought up to date on every call; a repository address that carries a password or token is refused. fw site proposals <project> lists what has been proposed. fwd serves the same two things at POST and GET /v1/projects/{id}/site/proposals for the relay, with the CLI token only; the route never accepts a folder path from the caller. Every proposal and every refusal is appended to $FW_HOME/sites/<project>/propose-log.jsonl, and an error from the platform is scrubbed of the secret before it is shown. Nothing here publishes or records an approval decision.",
+      "acceptance": [
+        "A connected site starts with no proposals",
+        "fw site propose makes a preview copy holding live plus the playground's change, opens a pull request with exactly that change, and prints the approval ask bound to the preview's content",
+        "The live site is not written, nothing is published or deleted, client-owned files are left out, and the secret is in no output",
+        "fw site proposals lists the proposal and the propose log records it",
+        "A viewer is refused with nothing left behind, and the refusal is logged",
+        "The mirror of the site's repository is cloned once and brought up to date after"
+      ],
+      "verify_probe": "pnpm probe cli/site-propose",
+      "files_hint": [
+        "packages/daemon/src/sites/propose-project.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/test/site-proposals-api.test.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-181",
+      "title": "Publishing a client site copy and undoing it go one at a time through an approval that matches the core policy, and every release is kept",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "kernel",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-175"
+      ],
+      "description": "The Owner wants one gate between a client's people and their live site, and a way back that a non-developer can use. This row adds the two functions that are the only way a site copy becomes live: publishProposal (an approved preview goes live) and restoreRelease (a kept release is put back). Both refuse unless the core policy still asks for an approval at L3 for that kind of publish (pol_0130, pol_0135) and the approval is the one approvals.remote describes: from flowweb.app, by an owner or admin, with a passkey or authenticator code, for this site, this copy and this exact content, inside 60 minutes of being given, and for a publish never by the person who proposed the change. An approval works once, and that survives a restart because its id is kept in the release record. One publish runs at a time per site, through a slot file that plays the part the merge slot plays for merges; a slot left by a crash is taken over after its time limit. Every release is kept in an append-only, hash-chained record under the FlowWeb home ($FW_HOME/sites/<site>/releases.jsonl), and whatever is live is recorded before it is replaced, so a change made outside FlowWeb is kept too; a record that no longer verifies stops publishing. Nothing is removed from the platform. An undo does not apply the no-self-approval rule, because the release going back was already approved when it first went live, so a client with one admin can still go back in one approved step. The fwd routes that call these functions need Propose (FW-C-180) and are a follow-up row.",
+      "acceptance": [
+        "An approved preview goes live, the old live copy stays on the platform and both are in the release record",
+        "A helper, a missing second factor, the proposer, another site, other content, another surface, an expired approval and one claiming more than 60 minutes are each refused and reported; a copy edited after approval does not go live; the live site does not change",
+        "An approval works once, including after a restart, and a second publish on the same site is refused while one is running",
+        "Undo puts the previous release back with an undo approval, and refuses a publish approval, an unknown release, the current release and a release whose copy changed since it was live",
+        "Every release stays in the record and on the platform, an edited record stops publishing, and without the policy's publish rule or its flowweb.app approvals block nothing goes live"
+      ],
+      "verify_probe": "pnpm probe sites/publish-undo",
+      "files_hint": [
+        "packages/daemon/src/sites/release.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-198",
+      "title": "fwd serves the client page: one read of every connected site and the writes behind its buttons",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-177",
+        "FW-C-180",
+        "FW-C-181",
+        "FW-C-185"
+      ],
+      "description": "The client page on flowweb.app (piece 10) reads and writes through the relay, which calls fwd with the CLI token. fwd gains GET /v1/sites (every connected site under its project id, with its live release, playgrounds, proposals with their comments, and releases; a site that cannot be reached says why instead of failing the list) and five writes: open a person's playground, reset it (only the person's own), comment on a proposal (appended, never edited), publish a proposal and put a kept release back. Publish and undo carry the approval flowweb.app recorded and go through the release library, which checks it against the policy; the guard checks the copy again before it goes live. Every write opens the site the one guarded way, and platform errors leave with the secret scrubbed.",
+      "acceptance": [
+        "GET /v1/sites lists each connected site under its project id, and the secret is in no answer",
+        "A person's playground is made once, from live, and is listed under their key",
+        "Only the owner of a playground can reset it; anyone else gets 403",
+        "Comments, publish and restore answer 404 for a missing proposal or release, and publish or restore without an approval is refused",
+        "An unknown project or one with no site answers 404",
+        "The live site is unchanged and nothing is published or deleted by these checks"
+      ],
+      "verify_probe": "pnpm probe sites/site-routes",
+      "files_hint": [
+        "packages/daemon/src/sites/site-host.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/test/site-host.test.ts",
+        "packages/ledger/src/policy.ts",
+        "packages/ledger/src/index.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-178",
+      "title": "A snapshot of each client's live site is taken every day, kept where no agent action can remove it, and carried in fw backup",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-185"
+      ],
+      "description": "The safe workspace epic promises a daily safety net: whatever happens to a client's site, yesterday's version is on file. This row adds the snapshot itself. Once a day FlowWeb reads the live copy of each connected site through the site port (FW-C-173) and stores it in the home: each file body once under its hash, and one small record per day listing the files, the copy that was live and the same content hash approvals bind to. Taking a snapshot only reads; nothing is written to the platform. There is one snapshot per site per day and none is ever overwritten or deleted. A stored file that no longer matches its hash is refused when read. fwd checks hourly and soon after start, so a day missed while the machine was off is taken on return; each new snapshot is an event and a site that fails is reported without stopping the others. The sites folder joins the folders fw backup carries, and fw doctor's last-backup check ignores site snapshots. The sites are the ones connected with fw site connect, each opened the one guarded way fw site doctor uses. Putting a snapshot back onto a site is FW-C-181, and comparing snapshots to catch direct edits is FW-C-179.",
+      "acceptance": [
+        "A snapshot holds every file of the live copy and its content hash, and taking it sends no write, copy or publish to the platform",
+        "A second run on the same day changes nothing on disk",
+        "A later day gets its own snapshot, the earlier day still reads back unchanged, and an unchanged file is stored once",
+        "A stored file that was altered is refused when the snapshot is read",
+        "A site id that could escape the home is refused",
+        "The daily run records one event per new snapshot, and a failing site is reported and does not stop the others",
+        "fw backup carries the snapshots, fw restore puts them back readable, and a site snapshot alone does not satisfy fw doctor's last-backup check"
+      ],
+      "verify_probe": "pnpm probe runtime/site-snapshot",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-snapshot.ts",
+        "packages/daemon/src/runtime/backup.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-snapshot.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-184",
+      "title": "A read-only daily record of a client's products and prices: each day is kept and the changes since the day before are named in plain words, where the platform offers it",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "The safe workspace epic protects how a client's site looks. Products, prices and whether a product is on sale are edited in the platform's own admin and go live the moment they are saved, so FlowWeb cannot hold them behind an approval. This row adds the safety net the plan names for that gap: a read-only daily record, built vendor-blind beside the site port. A platform that lets products be read gives a CatalogReader, which has one method and it reads; there is no write. recordCatalogDay keeps one file per day holding the full catalog (products, options, SKUs, prices, compare-at prices, status), the changes since the most recent earlier day with the values before and after, and the hash of the record before it, and returns the changes as plain sentences. A day is written once and never replaced or removed; a second run the same day returns the first record. A reading that fails records nothing, so a half-read catalog is never taken for removed products. A platform with no reader is reported as not offered. Every outcome is reported as an event. No daemon, CLI, schema or policy change here: the reader for the first real platform is its own row, and the daily trigger and the place the records live in a FlowWeb home arrive with the daily snapshot of the live site.",
+      "acceptance": [
+        "The first day records the catalog with no changes; the next day names exactly the price, status, added and removed changes with the values before and after",
+        "A day's record is written once, earlier records never change or disappear, and each record carries the hash of the one before it",
+        "The record never calls anything on a reader except its one read",
+        "A reading that fails records nothing; a platform with no reader is reported as not offered and nothing is written",
+        "Recorded, already recorded, failed and not offered are each reported as an event"
+      ],
+      "verify_probe": "pnpm probe adapters/site-catalog",
+      "files_hint": [
+        "packages/adapters/src/site/catalog.ts",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/site-catalog.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-196",
+      "title": "FlowWeb reads a Shopify store's products and prices for the daily record, and cannot change them: fixed queries only, and a token that could write is refused",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-174",
+        "FW-C-184"
+      ],
+      "description": "The daily record of products and prices (FW-C-184) needs a reader for each platform. The first is Shopify, because the first client to try safe workspaces runs a Shopify store. The Shopify CLI that FW-C-174 drives for themes cannot read products, so this reader talks to the store's Admin API, and it is built so it can only read even when handed a token that could do more. It sends two fixed queries and nothing else, with no way to pass it other text. Before reading any product it asks the store what the token may do and refuses a token that carries any write scope, so the client makes a custom app with read_products only. Every request goes to the store's own myshopify.com address with redirects forbidden, so the token is never sent anywhere else; the token travels only in a header and is removed from any error text. It reads every page of variants, waits when the store's rate limit says to, and fails the whole reading if any page fails or the store stops giving a new place to continue, so a half catalog is never returned. Prices are kept as the exact text the store gives, with the store's currency. No daemon, CLI, schema or policy change here: where the token's credential handle is named on a site connection, and the daily trigger, arrive with the rows that wire the record into a FlowWeb home; checking against a real store is part of plugging in the first client.",
+      "acceptance": [
+        "Every request is a POST to the store's own Admin API address, carries a query and never a mutation, and forbids redirects; every page of variants is read",
+        "The token is only in the request header, never in the address, the body or an error message",
+        "A token with any write scope is refused before any product is read",
+        "A page that fails part way fails the whole reading and the daily record keeps nothing for that day",
+        "Through the daily record, a price changed in the store shows the next day with both values and the store's currency"
+      ],
+      "verify_probe": "pnpm probe adapters/shopify-catalog",
+      "files_hint": [
+        "packages/adapters/src/shopify/catalog.ts",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/shopify-catalog.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-197",
+      "title": "fwd keeps the daily product and price record for each connected site that names a read-only catalog credential, beside the daily site snapshot and inside FlowWeb's backups",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-178",
+        "FW-C-184",
+        "FW-C-196"
+      ],
+      "description": "FW-C-184 built the daily record of product and price changes and FW-C-196 the first reader, but nothing ran them. This row makes it happen every day without anyone asking. A site connection (FW-C-176) gains one optional field, catalog_credential: a second credential handle, for a secret that can only read products and prices. It is separate from the site's own credential because a platform's theme secret usually cannot read products and should not be widened to. fw site connect takes it as --catalog-credential and fw site show prints it; a secret in its place, or the site's own handle, is refused, and a connection without one is saved exactly as before. On the same check as the daily site snapshot (FW-C-178), fwd opens the platform's catalog reader by the connection's platform name for every connected site that names the handle, and keeps that day's record under $FW_HOME/sites/<project id>/catalog/, a folder fw backup already carries. Each new record is one system.backup_completed event with kind site_catalog that carries the number of changes and up to 20 of them as plain sentences; fw doctor's last-backup check ignores it. A site that fails, or whose secret is missing, is one system.health_degraded event with the secret removed, writes nothing, and does not stop the other sites or the snapshots. A site with no catalog credential, or on a platform with no reader, is skipped. Nothing here writes to a platform. Showing the changes in the daily digest and on flowweb.app is a later row.",
+      "acceptance": [
+        "fw site connect saves a catalog credential handle, refuses a secret or the site's own handle in its place, and saves a connection without one exactly as before",
+        "Only a site that names the handle is read; the daily run keeps one record under the site's catalog folder and one event, and a second run the same day adds neither",
+        "The next day's event says what changed in plain words and the record is chained to the day before",
+        "A failing site, or one whose secret is missing, is reported as one event without the secret, writes nothing, and does not stop the others",
+        "Only queries are sent, and only to the connected store's own address",
+        "fw backup carries the records, fw restore puts them back, and a record alone does not count as a backup for fw doctor"
+      ],
+      "verify_probe": "pnpm probe runtime/site-catalog-daily",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-catalog.test.ts",
+        "packages/adapters/src/site/open.ts",
+        "packages/adapters/src/index.ts",
+        "packages/ledger/src/projects/sites.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/client.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-204",
+      "title": "The daily digest lists the day's product and price changes for a connected store, says nothing on a day without any, and a page can read the newest day's changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-197"
+      ],
+      "description": "FW-C-197 keeps a daily record of what a connected store sells and for how much, and writes one event a day that says what changed. Nobody saw it unless they read the event log. This row puts the changes where people look. The query registry gains store_changes: for a project and period it returns each recorded change as one plain sentence, the total number of changes, and how many did not fit in the day's event. The daily digest (FW-C-023, FW-C-061) adds one line per change to its list of what happened, each starting with Store: and citing that query, and counts them in the headline. On a day with no changes, and on the first reading, it adds nothing and the headline does not mention the store. The digest's own check treats these lines as it treats every other: a line that repeats a recorded sentence word for word is accepted whole; any other line must still have every number reproduced, so an altered price or an invented change is refused and not published. A day with more changes than the event carries lists the first ones and says how many more are in the record. For pages, the daemon exports latestCatalogDay(home, site id): the newest record's day, the day it was compared with, the number of changes, every change as a sentence and the currency, or null when there is no record yet. It only reads the file fwd already wrote. Putting that on GET /v1/sites and on flowweb.app is done on the site host's own row. Nothing here reads or writes a platform, and no schema or contract changes.",
+      "acceptance": [
+        "On a day the store did not change, and on its first reading, the digest has no store line and its headline does not mention the store",
+        "On a day with price, compare-at, status, added and removed changes, the digest lists each as one plain sentence citing store_changes, counts them in the headline, passes its own check and is published",
+        "latestCatalogDay returns the newest day's date, the day compared with, the count, the currency and the same sentences, and null before any record exists",
+        "store_changes is a registered read-only query, and a store line with an altered price or one never recorded is refused and not published",
+        "Another project's digest never shows this store's changes",
+        "A day with more changes than one event carries lists the first ones and counts the rest"
+      ],
+      "verify_probe": "pnpm probe workstreams/digest-store-changes",
+      "files_hint": [
+        "packages/ledger/src/queries/registry.ts",
+        "packages/daemon/src/streams/digest/digest.ts",
+        "packages/daemon/src/runtime/site-catalog.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/digest-store-changes.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-206",
+      "title": "The client page shows the store's newest product and price changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "S",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-198",
+        "FW-C-204"
+      ],
+      "description": "GET /v1/sites gains catalog_changes for each site: the newest daily product and price record (its day, the day it was compared with, how many changes, each change as a sentence, and the currency), or null before the first record. A record that cannot be read shows as an error on that site, never as no changes, and the rest of the list still answers. The relay already mirrors GET /v1/sites, so the page can show it.",
+      "acceptance": [
+        "A site with no record shows catalog_changes as null",
+        "After two days, catalog_changes names the newest day, the day before it, the count, and each change as a sentence",
+        "A damaged record shows as an error on that site, and the list still answers"
+      ],
+      "verify_probe": "pnpm probe sites/site-catalog-view",
+      "files_hint": [
+        "packages/daemon/src/sites/site-host.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-210",
+      "title": "A publish waits while a client's edit on the live site was raised as a pull request and closed without merging",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "kernel",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-181"
+      ],
+      "description": "The daily live-edit catch raises an edit a client made straight on the live site as a pull request on the site's repository. If someone closes that pull request without merging, the edit is on the live site and nowhere in the record, the catch does not raise it again, and a later publish could overwrite it for good. This row closes that gap in publishProposal. Before it takes the publish slot it reads the newest daily record under the FlowWeb home ($FW_HOME/sites/<site>/live-edits/<day>.json). No record, or a newest record that found no live edits, is clear. A record that raised a pull request is checked on the git host: open or merged lets the publish through, closed refuses it with RELEASE_LIVE_EDITS and names the pull request. If the pull request cannot be looked up (no git host given, the host fails, no pull request with that branch, an unreadable record) the publish is refused. Undo is not blocked, because going back must always work. The check reads the record file only and imports nothing from the catch. Limits the Owner should know: the record is at most a day old, so an edit made after today's snapshot is not seen until tomorrow; and there is no way yet to say a closed pull request was closed on purpose, so the block holds until it is merged or the live site changes.",
+      "acceptance": [
+        "With no live-edit record, or a newest record that found none, a publish works",
+        "With a raised pull request that is open or merged, a publish works",
+        "With a raised pull request closed without merging, a publish is refused and reported with the pull request named, and the live site does not change",
+        "When the pull request cannot be checked, a publish is refused",
+        "An older closed pull request does not block once a newer daily record is clear",
+        "Undo is not blocked"
+      ],
+      "verify_probe": "pnpm probe sites/publish-live-edits",
+      "files_hint": [
+        "packages/daemon/src/sites/release.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-208",
+      "title": "Publishing from the client page checks for live-site edits that are still waiting",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "S",
+      "lane": "daemon",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-198",
+        "FW-C-210"
+      ],
+      "description": "fwd's publish route hands the release check the site repository's pull requests (the same host Propose resolves from the site's repository mirror), so a publish waits when edits made on the live site were raised and closed without merging, and goes ahead once they are merged. When the pull requests cannot be read, the publish is refused rather than risking an overwrite. The route answers that refusal with 409.",
+      "acceptance": [
+        "With live-site edits raised and closed without merging, publish is refused with RELEASE_LIVE_EDITS and live does not change",
+        "When the pull requests cannot be read, publish is refused the same way",
+        "Once the live edits are merged, the approved proposal publishes"
+      ],
+      "verify_probe": "pnpm probe sites/site-publish-guard",
+      "files_hint": [
+        "packages/daemon/src/sites/site-host.ts",
+        "packages/daemon/src/api/routes.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-182",
+      "title": "A client's people ask for site changes from flowweb.app, and only an owner or admin with a second factor can approve making an exact preview live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "hosted",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-175"
+      ],
+      "description": "The server half of the client side of safe workspaces. From flowweb.app a person may ask for four things about their business's site, as ordinary queued requests the relay applies: make my playground, reset it, propose its changes, comment on a proposal. Helpers do all four, viewers only comment. Making a proposal live, or putting an earlier release back, needs an approval, and the rule is enforced in the hosted database by fw_site_approve (migration 0016), which is the code approvals.remote in the core policy asked for: owner or admin only, a second factor verified in the last five minutes and spent by one approval, bound to the site, copy and content hash the machine last reported (read from the mirror, never from the caller), checks passed, not the proposer, one approval per exact content, 60 minutes. A plain request can never queue a publish or an undo. The relay stamps every request with the signed-in email and passes on only an approval the database wrote for that site and action; fwd checks it again before anything goes live. The fwd routes this talks to (GET /v1/sites and the six POSTs under /v1/sites/{site}) are other rows. The page is the next row.",
+      "acceptance": [
+        "Helpers can make a playground and propose, viewers can only comment, and a one-flow member can do neither",
+        "Nobody can queue a publish or an undo except through an approval",
+        "An approval is refused for a helper or viewer, without a fresh second factor, when checks have not passed, and for the proposer",
+        "A good approval is bound to the copy and content hash the machine reported, lasts 60 minutes, and cannot be given twice for the same content or paid for twice by one second factor",
+        "The relay hands fwd the signed-in email and the database's approval, and nothing for a made-up one",
+        "The hosted /v1 sends only the target of an approval to the database and says each refusal in plain words"
+      ],
+      "verify_probe": "pnpm probe hosted/site-client",
+      "files_hint": [
+        "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+        "hosted/server/sites.mjs",
+        "hosted/server/requests.mjs",
+        "hosted/test/sites.test.mjs",
+        "hosted/relay/fw-relay.mjs",
+        "api/v1.mjs"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-190",
+      "title": "flowweb.app has a Your site page: your playground, the previews waiting for a yes and every release, with an authenticator code before an owner or admin makes one live",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-182"
+      ],
+      "description": "The page half of the client side of safe workspaces, at /site and under More. Each person sees their own playground (a private copy of the live site) with Open my playground, Propose this change and Reset to live, every open proposal with its preview link, checks and comments, and every release. Helpers propose and comment, viewers comment, and neither is shown a way to publish. An owner or admin presses Make this live or Put this back, reads what will happen to the live site, and enters a code from their authenticator app; the page verifies the code with the auth server first and only then sends the approval, which carries nothing but the target. Someone with no authenticator app is walked through setting one up there. A proposer sees why they cannot approve their own change. The page only queues requests; the database decides (FW-C-182). The passkey prompt is not built: the database accepts a passkey second factor when the auth server reports one, and the page offers the authenticator code. Until fwd serves GET /v1/sites the page says no site is connected.",
+      "acceptance": [
+        "A helper sees their own playground, proposes its changes and resets it after confirming",
+        "A helper or viewer is never shown a way to make anything live; a viewer can comment",
+        "An admin's approval is sent only after the auth server accepts a code, and carries only the target",
+        "A wrong code approves nothing, and a proposer cannot approve their own proposal",
+        "An admin puts an earlier release back the same way, and someone with no playground can make one",
+        "The page's role table agrees with the server's"
+      ],
+      "verify_probe": "pnpm probe ui/site-page",
+      "files_hint": [
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/site/can.ts",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/console/console-model.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-200",
+      "title": "On flowweb.app, a person asks for a site change in plain words and gets a preview on their own playground",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-190"
+      ],
+      "description": "The Your site page gets an Ask for a change box. An owner, admin or helper writes what they want in plain words; the request is queued like the other site requests, the relay passes it to fwd's site ask route (another row) with the person's sign-in email, and an agent on the Owner's machine makes the change on that person's own playground (made from the live site if they have none). The page waits, then shows the reply, a link to the preview, what changed and what was left alone. The browser cannot name another person's playground, a role or who is asking: the server drops everything but the words. A viewer cannot ask. Nothing here proposes or publishes; after a preview the person uses Propose. The request kind is added to hosted migration 0016, which is not applied yet.",
+      "acceptance": [
+        "A helper's ask is queued with only their words, and the relay's call carries their sign-in email and no playground id",
+        "A viewer's ask is refused by the database",
+        "The page shows a waiting state, then the reply and the preview link",
+        "A refused or failed ask is shown as such, with the reason"
+      ],
+      "verify_probe": "pnpm probe hosted/site-ask",
+      "files_hint": [
+        "packages/web/src/site/AskChange.tsx",
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/api/client.ts",
+        "hosted/server/sites.mjs",
+        "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+        "hosted/test/sites.test.mjs"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-207",
+      "title": "The Your site page shows the store's newest product and price changes",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P2",
+      "size": "S",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-190"
+      ],
+      "description": "Each site the machine reports can carry catalog_changes, the newest daily record of product and price changes. The Your site page shows it under Releases as Store changes on that day, one sentence per change, to everyone who can see the page. A day with no changes says so, a record that could not be read says so without alarming anyone about the site, and a machine that reports nothing shows nothing. Read-only: no button, no request.",
+      "acceptance": [
+        "A record with changes is shown as Store changes on its day, one line per sentence",
+        "A day with no changes says there were none",
+        "A record that could not be read is said plainly, and no record shows nothing"
+      ],
+      "verify_probe": "pnpm probe ui/site-store-changes",
+      "files_hint": [
+        "packages/web/src/site/StoreChanges.tsx",
+        "packages/web/src/site/SitePage.tsx",
+        "packages/web/src/api/client.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-179",
+      "title": "An edit made straight on a client's live site is caught and raised as one pull request where the client's version wins",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173"
+      ],
+      "description": "A client's people can still change their live site in the platform's own editor, outside FlowWeb. If nothing notices, the next release from the record quietly undoes their work. This row adds catchLiveEdits in the daemon: it takes the live site's files (read just now, or from a daily snapshot), compares them with the record branch of the site's repository, and when they differ it pushes one branch and opens one pull request that holds the live version of every differing file, so the client's version wins and a person reviews it. A file gone from the live site is removed in the pull request only inside a top-level folder the live site has, so a README or workflow folder that was never part of the site is left alone. The branch is named by the live content and the record commit, so the same edits are raised once, including after the pull request is closed; a further live edit opens a new pull request and says so on the old one. It only reads: it never writes, copies or publishes on the site, and it leaves the repository checkout as it found it. A live file with an unsafe path is left out and reported. Every outcome (nothing to raise, raised, already raised, left out) is reported as an event. Scheduling it daily for each connected site arrives with the rows that connect a site and take the daily snapshot.",
+      "acceptance": [
+        "A live site that matches the record raises nothing, and reports that",
+        "Changed, added and removed live files become one pull request against the record whose branch holds the live version of each",
+        "Files that were never part of the site, and the repository checkout, are untouched",
+        "The live site is only read: no write, copy or publish reaches the platform",
+        "The same edits are raised once; after the pull request merges the site matches the record",
+        "A further live edit opens a new pull request and comments on the earlier one",
+        "A live file with an unsafe path is left out and reported"
+      ],
+      "verify_probe": "pnpm probe runtime/site-live-edits",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-live-edits.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-live-edits.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-199",
+      "title": "fwd checks every connected site for live edits once a day, from the daily snapshot, and raises them as a pull request without anyone asking",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-178",
+        "FW-C-179"
+      ],
+      "description": "Catching a live edit only helps if it happens without anyone remembering to run it. This row puts the catch on the daily schedule. A few minutes behind each snapshot check, fwd looks at every connected site that has today's snapshot and has not been checked today, reads the snapshot's files (so the platform is read once a day and never written), brings the site's repository mirror under $FW_HOME/cache/site-repos/<project>.git up to date (the same mirror the Propose step uses, kept out of backups; a repository address carrying a user name or token is refused), and runs the catch against the repository's default branch. What it found is recorded once per site and day under $FW_HOME/sites/<project>/live-edits/, and a day with a record is not checked again. A raised pull request is one reconciler.drift_detected event; a live file left out for an unsafe path, or a site whose check failed, is one system.health_degraded event. A failed check writes no record, so the next pass retries it, and one failing site does not stop the others. A site with no repository is reported and skipped. A caller may name a checkout and a branch instead of the mirror.",
+      "acceptance": [
+        "Before today's snapshot exists nothing is checked and nothing is written",
+        "After the snapshot a live edit is raised as one pull request from the repository mirror, recorded on disk and as one event, without reading the platform again",
+        "A second pass the same day does nothing more",
+        "A site with no repository is skipped; a site whose repository cannot be reached, or whose address carries a user name or token, is one health event and no record; a failed site is tried again on the next pass; other sites still run",
+        "The next day starts from the up-to-date record: nothing new raises nothing, a further edit raises a new pull request",
+        "fwd runs the catch on its own after the snapshot"
+      ],
+      "verify_probe": "pnpm probe runtime/site-live-edits-daily",
+      "files_hint": [
+        "packages/daemon/src/runtime/site-live-edits-daily.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/index.ts",
+        "packages/daemon/test/site-live-edits-daily.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-183",
+      "title": "A person asks for a site change in plain words and an agent makes it on a copy, answers with a preview link, and has no way to touch the live site or publish",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-173",
+        "FW-C-175"
+      ],
+      "description": "A client's people should be able to say what they want changed on their site without opening an editor. This row adds requestSiteChange: the request text goes to whichever agent the project routes to (through the vendor-blind adapter interface, so no vendor is named here) together with the files of a site copy in a scratch folder, and the request is framed as data describing a change, not a command. The agent never holds the site. When it finishes, FlowWeb compares the scratch folder with the copy and decides file by file what is written, only through guardSite (FW-C-173): the target is the copy the person named (their playground or a preview) or, with none named, a new copy of the live site made only once there is a change to put on it; the core policy (FW-C-175) is asked first and anything but allow refuses the request before the agent runs, as does naming the live copy; files the client owns, anything outside site/, links and hard links, oversized files and files holding a secret-shaped string are left out and named in the reply; a deleted file is left as it was, because nothing is ever deleted; a failed agent, or more changed files than the cap, writes nothing. The reply carries the preview link, the list of changed and left-out files, the agent's note marked as untrusted, the cost, and the content hash an approval must name. There is no publish here: going live is Propose and Publish (FW-C-180, FW-C-181). Every refusal and every file left out is reported as an event. The fake vendor gains a site_change scenario that turns hostile when the request tries to instruct it, so the probe needs no real model. Wiring to fw and flowweb.app (who may ask, which site, spend recording) follows once site connections (FW-C-176) and the client side (FW-C-182) land.",
+      "acceptance": [
+        "A request with no copy named lands on a new copy of the live site with a preview link and content hash; the live files do not change",
+        "A request naming a copy changes that copy and makes no other",
+        "A request that tries to instruct the agent gets only its honest change through; a client-owned file, a file outside site/, a link, a hard link, a secret-shaped string and a deletion are left out, named in the reply and reported",
+        "A request naming the live copy, or made when the policy does not allow the write, is refused before the agent starts",
+        "A request that changes nothing, and an agent that fails, write nothing and make no copy",
+        "An empty or oversized request is refused",
+        "The platform never receives a publish and the module calls none"
+      ],
+      "verify_probe": "pnpm probe site/change-request",
+      "files_hint": [
+        "packages/daemon/src/site/change-request.ts",
+        "packages/adapters/src/fake/vendor.mjs",
+        "packages/adapters/src/fake/index.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-186",
+      "title": "fw site ask lets the Owner ask for a change to a connected site in plain words; an agent makes it on a copy, the answer is a preview link, and the cost is recorded",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "M",
+      "lane": "cli",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-183",
+        "FW-C-185"
+      ],
+      "description": "The change-request engine (FW-C-183) had no way to be asked. This row wires it to the CLI. fw site ask <project> --say <text> [--copy <id>] finds the project's site connection, opens the site the one guarded way (openConnectedSite, FW-C-185) with publish removed, picks the agent the routing table picks for any other run, loads the core policy, and hands them to requestSiteChange, which holds every safety rule; this row adds none of its own. It refuses with the next step when no site is connected, refuses inside an agent run (FW_RUN_ID) so an agent cannot ask for itself, scrubs the site's secret and the agent's credential from the answer, and records the agent's tokens and cost in spend_entries against the project when this process holds the database (the report says when it could not). The command prints the reply, the changed files and the files left out, and exits 1 unless a preview is ready. The engine's reply gains the token counts, vendor and model so the cost can be recorded. Asking from flowweb.app, with member roles, arrives with the client side (FW-C-182).",
+      "acceptance": [
+        "Before a site is connected, fw site ask fails and names fw site connect",
+        "Asking puts the change on a new copy and answers a preview link; the live files do not change, nothing is published, and the cost is recorded",
+        "A request that tries to instruct the agent cannot change a client-owned file",
+        "Naming the live copy is refused with exit 1 and no push",
+        "Inside an agent run the command refuses",
+        "The site's password is in no output"
+      ],
+      "verify_probe": "pnpm probe cli/site-ask",
+      "files_hint": [
+        "packages/daemon/src/site/ask.ts",
+        "packages/daemon/src/site/change-request.ts",
+        "packages/daemon/src/local-client.ts",
+        "packages/cli/src/commands/site.ts",
+        "packages/cli/src/commands/system.ts",
+        "packages/cli/src/client.ts",
+        "packages/cli/test/main.test.ts"
+      ],
+      "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-205",
+      "title": "A member can ask for a site change from flowweb.app: fwd takes the request, an agent makes it on that person's own playground, and viewers and other people's copies are refused",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "S",
+      "lane": "runtime",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-186",
+        "FW-C-198",
+        "FW-C-177"
+      ],
+      "description": "fw site ask (FW-C-186) only served the Owner at the command line. This row adds the route the client page calls: POST /v1/projects/{id}/site/ask with { text, by, role, name?, copy_id? }, taken with the CLI token only (the relay holds it and stamps who is asking and their role, as for the other site routes in FW-C-198). Who may ask: owner, admin and helper; a viewer, or no role, is refused with 403. Where the change lands: the asker's own playground (FW-C-177), made from live if they have none; naming any other copy is refused with 403, so nobody can have an agent write into someone else's playground or the live site. Everything else is the same path as fw site ask: the site is opened the one guarded way, the engine (FW-C-183) decides file by file what is written, the secret is scrubbed, and the cost is recorded against the project on fwd's writer. The answer is the engine's reply: status, the copy with its preview link, the content hash, changed and left-out files, and the plain-word reply. Nothing here proposes or publishes.",
+      "acceptance": [
+        "A helper's request changes that helper's own playground and answers a preview link; the live files do not change",
+        "A second request from the same person reuses the same playground",
+        "A viewer, a missing role and a missing asker are refused, and the agent does not run",
+        "Naming another person's playground or the live copy is refused with 403",
+        "A project with no site answers 404",
+        "Nothing is published, and the site's password is in no answer"
+      ],
+      "verify_probe": "pnpm probe sites/site-ask-route",
+      "files_hint": [
+        "packages/daemon/src/site/ask.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts"
       ],
       "origin": "new Core row"
     }

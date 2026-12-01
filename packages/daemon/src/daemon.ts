@@ -11,10 +11,13 @@ import {
   addProject,
   briefProject,
   closeRow,
+  connectSite,
   expireDecisionItems,
   labelProject,
   type ProjectAdd,
   parkRow,
+  type SiteConnectInput,
+  siteOf,
 } from '@fw/ledger';
 import { ApiError, sendError } from './api/http.ts';
 import { buildRouter, principalOf, type RunStartBody } from './api/routes.ts';
@@ -59,7 +62,17 @@ import { rewriteDraft } from './overseer/rewrite.ts';
 import { runStart } from './pipeline/run-start.ts';
 import { type ReconcileReport, reconcileOnStart } from './reconciler.ts';
 import { RunHost } from './run-host.ts';
+import { type CatalogSite, connectedCatalogSites, runDailyCatalogRecords } from './runtime/site-catalog.ts';
+import { type DailyLiveEditOptions, runDailyLiveEditCatch } from './runtime/site-live-edits-daily.ts';
+import {
+  connectedSnapshotSites,
+  runDailySiteSnapshots,
+  type SnapshotSource,
+} from './runtime/site-snapshot.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
+import { askForMember } from './site/ask.ts';
+import { projectProposals, proposeForProject } from './sites/propose-project.ts';
+import { createSiteHost } from './sites/site-host.ts';
 import {
   DIGEST_STREAM_KEY,
   digestDue,
@@ -113,6 +126,17 @@ export interface DaemonOptions {
   beforeListen?: (writer: Writer) => void;
   /** Admits or holds each stream fire. Default: every fire is admitted. */
   onFire?: OnFire;
+  /** FW-C-178: the sites that get one live-site snapshot a day. Default: every connected site. */
+  snapshotSites?: () => Promise<readonly { site_id: string; site: SnapshotSource }[]>;
+  /** How often to check whether a site snapshot is due. Default one hour. */
+  siteSnapshotCheckMs?: number;
+  /** FW-C-197: the sites that get one product and price record a day. Default: every connected site
+   * whose connection names a catalog credential. Runs on the same check as the snapshots. */
+  catalogSites?: () => Promise<readonly CatalogSite[]>;
+  /** FW-C-199: how long after start the first daily live-edit catch runs. Default five minutes. */
+  liveEditCatchDelayMs?: number;
+  /** FW-C-199: overrides for the daily live-edit catch. Default: every connected site, its mirror. */
+  liveEditCatch?: DailyLiveEditOptions;
 }
 
 export interface Daemon {
@@ -369,6 +393,70 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_HOST_MOMENTS_EVERY_MS) || 300_000,
   );
   hostMomentsTimer.unref();
+  // ---- daily live-site snapshots (FW-C-178) ---------------------------------------------------
+  // Checked soon after start and then hourly, so a day missed while fwd was off is taken on return.
+  // A site that already has today's snapshot is skipped; a failing site is recorded and logged.
+  let snapshotting = false;
+  const snapshotSitesNow = (): void => {
+    if (snapshotting) return;
+    snapshotting = true;
+    const fail = (e: unknown) => log(`site-snapshot: run failed: ${(e as Error)?.message ?? e}`);
+    const connected = async () => connectedSnapshotSites(writer, fwHome, process.env.FW_SITE_CLI_BIN);
+    (opts.snapshotSites ?? connected)()
+      .then((sites) => runDailySiteSnapshots(fwHome, writer, sites))
+      .then((rs) => {
+        for (const r of rs)
+          if (r.error) log(`site-snapshot: ${r.site_id} failed: ${r.error}`);
+          else if (r.taken) log(`site-snapshot: ${r.site_id} saved for ${r.day}`);
+      }, fail)
+      // FW-C-197: then the day's product and price record, whether or not a snapshot failed.
+      .then(() => (opts.catalogSites ?? (async () => connectedCatalogSites(writer, fwHome)))())
+      .then((sites) => runDailyCatalogRecords(fwHome, writer, sites))
+      .then(
+        (rs) => {
+          for (const r of rs)
+            if (r.error) log(`site-catalog: ${r.site_id} failed: ${r.error}`);
+            else if (r.status === 'recorded')
+              log(`site-catalog: ${r.site_id} recorded for ${r.day}, ${r.changes} change(s)`);
+        },
+        (e) => log(`site-catalog: run failed: ${(e as Error)?.message ?? e}`),
+      )
+      .finally(() => {
+        snapshotting = false;
+      });
+  };
+  const firstSiteSnapshot = setTimeout(snapshotSitesNow, 10_000);
+  firstSiteSnapshot.unref();
+  const siteSnapshotTimer = setInterval(snapshotSitesNow, opts.siteSnapshotCheckMs ?? 3_600_000);
+  siteSnapshotTimer.unref();
+  // ---- daily live-edit catch (FW-C-199) -------------------------------------------------------
+  // Runs a few minutes behind the snapshot check and then hourly, so it follows each snapshot pass.
+  // It reads today's snapshot, never the platform. A site already checked today is skipped; a
+  // failing site is recorded as an event, logged, and tried again on the next pass.
+  let catchingLiveEdits = false;
+  const catchLiveEditsNow = (): void => {
+    if (catchingLiveEdits) return;
+    catchingLiveEdits = true;
+    runDailyLiveEditCatch(fwHome, writer, opts.liveEditCatch)
+      .then(
+        (rs) => {
+          for (const r of rs)
+            if (r.error) log(`site-live-edits: ${r.site_id} failed: ${r.error}`);
+            else if (r.outcome === 'raised') log(`site-live-edits: ${r.site_id} raised ${r.pr_url}`);
+        },
+        (e) => log(`site-live-edits: run failed: ${(e as Error)?.message ?? e}`),
+      )
+      .finally(() => {
+        catchingLiveEdits = false;
+      });
+  };
+  let liveEditTimer: ReturnType<typeof setInterval> | undefined;
+  const firstLiveEditCatch = setTimeout(() => {
+    catchLiveEditsNow();
+    liveEditTimer = setInterval(catchLiveEditsNow, opts.siteSnapshotCheckMs ?? 3_600_000);
+    liveEditTimer.unref();
+  }, opts.liveEditCatchDelayMs ?? 300_000);
+  firstLiveEditCatch.unref();
 
   // ---- auth --------------------------------------------------------------------------------
   const pairing = new PairingStore(join(fwHome, 'pairing'));
@@ -458,6 +546,28 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       add: (input) => addProject(writer, input as unknown as ProjectAdd),
       label: (ref, change) => labelProject(writer, ref, change),
       brief: (ref, answers) => briefProject(writer, ref, answers),
+      site: (ref, input) => connectSite(writer, ref, input as unknown as SiteConnectInput),
+    },
+    sites: {
+      propose: (ref, body) =>
+        proposeForProject(siteOf(writer, ref), body, {
+          home: fwHome,
+          ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
+        }),
+      proposals: (ref) => projectProposals(fwHome, siteOf(writer, ref)),
+      ask: (ref, body) =>
+        askForMember(siteOf(writer, ref), body, {
+          home: fwHome,
+          repoDir: REPO_ROOT,
+          env: process.env,
+          writer,
+        }),
+      ...createSiteHost({
+        home: fwHome,
+        repoRoot: REPO_ROOT,
+        reader: writer,
+        ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
+      }),
     },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),
@@ -539,6 +649,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearTimeout(firstReview);
     clearInterval(reviewTimer);
     clearInterval(hostMomentsTimer);
+    clearTimeout(firstSiteSnapshot);
+    clearInterval(siteSnapshotTimer);
+    clearTimeout(firstLiveEditCatch);
+    clearInterval(liveEditTimer);
     try {
       writer.appendEvent({
         type: 'system.stopped',
@@ -660,6 +774,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearTimeout(firstReview);
     clearInterval(reviewTimer);
     clearInterval(hostMomentsTimer);
+    clearTimeout(firstSiteSnapshot);
+    clearInterval(siteSnapshotTimer);
+    clearTimeout(firstLiveEditCatch);
+    clearInterval(liveEditTimer);
     for (const end of [...streams]) end();
     await new Promise<void>((ok) => {
       server.close(() => ok());

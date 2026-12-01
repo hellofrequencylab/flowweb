@@ -2,12 +2,15 @@
 // queries it came from as `[q:<id>]`, and every number in it must be reproduced by re-running those queries
 // over the report's project and period. A report that fails that check is never stored: publishing records
 // digest.rejected instead. A narrative headline is used only when it passes the same check.
+// FW-C-204: on a day the store's products or prices changed, the digest lists each change. Those lines
+// repeat the recorded sentences word for word and are checked whole against the query they cite.
 import { validate } from '@fw/contracts';
 import { newId, nowIso, type Reader, type Writer } from '@fw/eventlog';
 import { DEFAULT_AGENTS, findQuery, runQuery } from '@fw/ledger';
 
 const ACTOR = { actor_kind: 'system', actor_id: 'fwd.digest' } as const;
 const CITE = /\[q:([a-z0-9_]+)\]/g;
+const STORE = 'store_changes';
 const ISO = /\d{4}-\d{2}-\d{2}T[0-9:.]+Z/g;
 
 export interface DigestLine {
@@ -86,12 +89,27 @@ export function buildDigest(r: Reader, opts: DigestOptions): DigestReport {
   const spend = one('spend');
   const wip = one('wip');
 
+  const store = runQuery(r, STORE, p).rows as { line: string | null; changes: number; more: number }[];
+  const storeTotal = store[0]?.changes ?? 0;
+
   const quiet = (a.events ?? 0) === 0;
-  const headline = quiet
+  let headline = quiet
     ? 'Nothing changed in this period: 0 events recorded [q:activity]'
     : `${plural(a.events!, 'event', 'events')}: ${a.rows_created} rows added, ${a.rows_done} done, ${a.runs_failed} runs failed [q:activity]`;
+  if (storeTotal) {
+    const n = `${plural(storeTotal, 'store change', 'store changes')}`;
+    headline = quiet
+      ? `${n}; nothing else changed: 0 events recorded [q:activity] [q:${STORE}]`
+      : `${headline.replace(' [q:activity]', '')}; ${n} [q:activity] [q:${STORE}]`;
+  }
 
   const done: DigestLine[] = [];
+  // The store's product and price changes, left out entirely on a day with none.
+  for (const row of store) if (row.line) done.push({ text: `${row.line} [q:${STORE}]` });
+  if (store[0]?.more)
+    done.push({
+      text: `Store: ${plural(store[0].more, 'more change is', 'more changes are')} in the day's record [q:${STORE}]`,
+    });
   if (a.rows_created)
     done.push({ text: `${plural(a.rows_created, 'row', 'rows')} added to the ledger [q:activity]` });
   if (a.rows_done) done.push({ text: `${plural(a.rows_done, 'row', 'rows')} closed as done [q:activity]` });
@@ -159,13 +177,19 @@ export function checkDigest(r: Reader, report: DigestReport): DigestCheck {
     problems.push({ where: 'report', reason: 'invalid', detail: JSON.stringify(e).slice(0, 200) });
   const params = { project: report.project_id, from: report.period?.from, to: report.period?.to };
   const cache = new Map<string, Set<number>>();
+  const sentences = new Map<string, Set<string>>();
   const valuesOf = (id: string) => {
     let set = cache.get(id);
     if (!set) {
       set = new Set();
+      const text = new Set<string>();
       for (const row of runQuery(r, id, params).rows)
-        for (const x of Object.values(row)) if (typeof x === 'number') set.add(x);
+        for (const x of Object.values(row)) {
+          if (typeof x === 'number') set.add(x);
+          else if (typeof x === 'string') text.add(x);
+        }
       cache.set(id, set);
+      sentences.set(id, text);
     }
     return set;
   };
@@ -182,6 +206,9 @@ export function checkDigest(r: Reader, report: DigestReport): DigestCheck {
       continue;
     }
     const values = new Set(ids.flatMap((id) => [...valuesOf(id)]));
+    // A line that repeats, word for word, a sentence its query returns is reproduced whole.
+    const body = l.text.replace(CITE, '').trim();
+    if (ids.some((id) => sentences.get(id)?.has(body))) continue;
     for (const n of numbersIn(l.text)) {
       figures++;
       if (!values.has(n))

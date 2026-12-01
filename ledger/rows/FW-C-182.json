@@ -1,0 +1,34 @@
+{
+  "id": "FW-C-182",
+  "title": "A client's people ask for site changes from flowweb.app, and only an owner or admin with a second factor can approve making an exact preview live",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.1 Safe workspaces",
+  "priority": "P1",
+  "size": "M",
+  "lane": "hosted",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-175"
+  ],
+  "description": "The server half of the client side of safe workspaces. From flowweb.app a person may ask for four things about their business's site, as ordinary queued requests the relay applies: make my playground, reset it, propose its changes, comment on a proposal. Helpers do all four, viewers only comment. Making a proposal live, or putting an earlier release back, needs an approval, and the rule is enforced in the hosted database by fw_site_approve (migration 0016), which is the code approvals.remote in the core policy asked for: owner or admin only, a second factor verified in the last five minutes and spent by one approval, bound to the site, copy and content hash the machine last reported (read from the mirror, never from the caller), checks passed, not the proposer, one approval per exact content, 60 minutes. A plain request can never queue a publish or an undo. The relay stamps every request with the signed-in email and passes on only an approval the database wrote for that site and action; fwd checks it again before anything goes live. The fwd routes this talks to (GET /v1/sites and the six POSTs under /v1/sites/{site}) are other rows. The page is the next row.",
+  "acceptance": [
+    "Helpers can make a playground and propose, viewers can only comment, and a one-flow member can do neither",
+    "Nobody can queue a publish or an undo except through an approval",
+    "An approval is refused for a helper or viewer, without a fresh second factor, when checks have not passed, and for the proposer",
+    "A good approval is bound to the copy and content hash the machine reported, lasts 60 minutes, and cannot be given twice for the same content or paid for twice by one second factor",
+    "The relay hands fwd the signed-in email and the database's approval, and nothing for a made-up one",
+    "The hosted /v1 sends only the target of an approval to the database and says each refusal in plain words"
+  ],
+  "verify_probe": "pnpm probe hosted/site-client",
+  "files_hint": [
+    "hosted/supabase/migrations/0016_flowweb_site_approvals.sql",
+    "hosted/server/sites.mjs",
+    "hosted/server/requests.mjs",
+    "hosted/test/sites.test.mjs",
+    "hosted/relay/fw-relay.mjs",
+    "api/v1.mjs"
+  ],
+  "origin": "new Core row"
+}
