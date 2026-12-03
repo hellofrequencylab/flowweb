@@ -1,0 +1,34 @@
+{
+  "id": "FW-C-211",
+  "title": "A marketing contact is sorted into eligible, held or suppressed, with reason codes, before any send can use them",
+  "core_milestone": "C3",
+  "phase": 3,
+  "epic": "C3.2 Marketing guardrails",
+  "priority": "P1",
+  "size": "S",
+  "lane": "marketing",
+  "agent_suitability": "agent",
+  "gate": "owner-approval",
+  "depends_on": [],
+  "description": "The marketing agency work needs one place that decides whether a person may be contacted, before any draft, approval or schedule exists. This row adds a pure module, @fw/marketing-eligibility, exporting checkEligibility(person, { now }). person carries consent ('granted' or anything else), consent evidence ({ source, captured_at }), signals (opt_out, reply, complaint, hard_bounce, each with a time) and past outbound marketing touches (each with a time). The answer is { status, reasons }: status is eligible, held or suppressed, and reasons lists every code that applies, sorted. Suppressed: OPTED_OUT, REPLIED, COMPLAINED, HARD_BOUNCED, and LIFETIME_CAP at two lifetime touches. Held: RECENT_TOUCH for a touch less than seven days before now (rolling; a touch whose time cannot be read counts as recent), CONSENT_UNKNOWN when consent is not granted, EVIDENCE_MISSING when evidence or either of its fields is absent. The strictest status wins. The module takes now from the caller and never reads the clock; it has no dependencies and does no database, provider, approval, scheduling or outbound work. Nothing here sends, queues or records anything.",
+  "acceptance": [
+    "Granted consent with evidence, no blocking signal and no touches is eligible with no reasons",
+    "Unknown or missing consent is held with CONSENT_UNKNOWN; missing or incomplete evidence is held with EVIDENCE_MISSING",
+    "An opt-out, a reply, a complaint and a hard bounce each suppress, with OPTED_OUT, REPLIED, COMPLAINED and HARD_BOUNCED",
+    "Two lifetime touches suppress with LIFETIME_CAP; one touch older than seven days does not block",
+    "A touch less than seven days before now holds with RECENT_TOUCH; a touch exactly seven days old does not; a touch with an unreadable time counts as recent",
+    "When several reasons apply all are listed, sorted, and suppressed wins over held",
+    "The input is not changed and the same input gives the same answer",
+    "The package has no dependencies and its source reaches no database, provider, network, file system, process, environment or clock"
+  ],
+  "verify_probe": "pnpm probe marketing/eligibility",
+  "files_hint": [
+    "packages/marketing-eligibility/package.json",
+    "packages/marketing-eligibility/src/index.ts",
+    "packages/marketing-eligibility/test/index.test.ts",
+    "scripts/boundary-lint.mjs",
+    "pnpm-lock.yaml",
+    "PACKAGE-LAYOUT.txt"
+  ],
+  "origin": "new Core row"
+}
