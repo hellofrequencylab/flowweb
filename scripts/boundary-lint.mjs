@@ -13,6 +13,7 @@ export const ALLOWED = {
   daemon: ['contracts', 'eventlog', 'ledger', 'policy', 'adapters'],
   cli: ['contracts'],
   web: ['contracts'],
+  'marketing-eligibility': [],
 };
 // Vendor names may appear only in packages/adapters (AGENTS.md architecture guardrails).
 const VENDOR_RE = /\b(anthropic|openai|claude|codex)\b/i;
@@ -36,7 +37,7 @@ function walk(dir) {
 const present = readdirSync(pkgsDir).filter((n) => statSync(join(pkgsDir, n)).isDirectory());
 for (const pkg of present) {
   if (!(pkg in ALLOWED)) {
-    errors.push(`packages/${pkg}: not one of the eight Core packages`);
+    errors.push(`packages/${pkg}: not one of the Core packages`);
     continue;
   }
   const allowed = new Set(ALLOWED[pkg]);
