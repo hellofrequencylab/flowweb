@@ -94,6 +94,8 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  packages/marketing-eligibility: {}
+
   packages/policy:
     dependencies:
       '@fw/contracts':

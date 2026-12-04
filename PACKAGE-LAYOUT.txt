@@ -1,4 +1,4 @@
-FlowWeb Core package layout (pnpm monorepo, eight packages). [T0] = Tier 0, Owner only (CODEOWNERS).
+FlowWeb Core package layout (pnpm monorepo, nine packages). [T0] = Tier 0, Owner only (CODEOWNERS).
 Names follow 02-architecture/ARCHITECTURE.md section 26 (@fw/*, `fw`, `fwd`, FW_HOME). Vendor names appear only in packages/adapters.
 Mapping to the full-plan layout is in CORE-SPEC.md section 13; Core merges what the full plan splits, along seams that can be split again.
 
@@ -26,7 +26,8 @@ Mapping to the full-plan layout is in CORE-SPEC.md section 13; Core merges what 
     |-- daemon/              @fw/daemon      bin `fwd`: composition root, API (Fastify, SSE), scheduler, reconciler, supervisor, runtime
     |                                        (worktrees, sandbox, container flag), edge-git (gh), creds, streams (dev, digest, scan), relay, notify, killswitch
     |-- cli/                 @fw/cli         bin `fw`: ledger, run, inbox, approve, kill, audit, spend, doctor, backup
-    `-- web/                 @fw/web         Vite + React static bundle served by fwd: shell, table, evidence, dawn, projects, ledger, runs, spend, rewards
+    |-- web/                 @fw/web         Vite + React static bundle served by fwd: shell, table, evidence, dawn, projects, ledger, runs, spend, rewards
+    `-- marketing-eligibility/ @fw/marketing-eligibility  pure check: eligible, held or suppressed, with reason codes (no I/O)
 
 Dependency rule (lint-enforced):
   contracts depends on nothing.
