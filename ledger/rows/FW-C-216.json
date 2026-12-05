@@ -1,0 +1,44 @@
+{
+  "id": "FW-C-216",
+  "title": "Team stays visible and the complete site uses the selected Deep water appearance",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P1",
+  "size": "L",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-215"
+  ],
+  "description": "Restore direct Team navigation on desktop and phones. Apply the shared appearance to legal direct entry, correct Team and public typography, align screen names, preserve unchecked-result honesty, and theme Writers Block quotes, overflow, disabled fields and discard confirmation. Preserve business functionality, private writing and export access.",
+  "acceptance": [
+    "Team is a primary navigation link and phone tab without hiding existing destinations",
+    "Terms and Privacy respect the same navy or explicit light preference as the app",
+    "Public and Team typography, spacing and Stop shape follow the selected reference",
+    "Unchecked results are separately named and never grouped as checked",
+    "Writers Block prose, long titles, disabled fields and discard confirmation share the theme; Cancel preserves writing"
+  ],
+  "verify_probe": "pnpm probe ui/site-theme",
+  "files_hint": [
+    "packages/web/src/shell/Nav.tsx",
+    "packages/web/src/shell/command-menu.css",
+    "packages/web/src/shell/App.tsx",
+    "packages/web/src/team/team.css",
+    "packages/web/src/home/home.css",
+    "packages/web/src/runs/RunsPage.tsx",
+    "packages/web/src/settings/SettingsPage.tsx",
+    "packages/web/src/table/TablePage.tsx",
+    "packages/web/src/ui-kit/base.css",
+    "packages/web/src/apps/writers-block.css",
+    "packages/web/src/apps/WritingEditor.tsx",
+    "packages/web/test/deep-water-command.test.tsx",
+    "packages/web/test/site-theme.test.tsx",
+    "packages/web/test/writers-block-discard.test.tsx"
+  ],
+  "origin": "new Core row",
+  "derived_from": [
+    "FW-C-215"
+  ]
+}
