@@ -1,0 +1,31 @@
+{
+  "id": "FW-C-212",
+  "title": "FlowWeb uses the selected Deep water design across its shared surfaces",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P1",
+  "size": "L",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [],
+  "description": "Daniel selected the Deep water prototype on December 5, 2026. Restore its shared fonts, colors, rounded surfaces and workflow styling using real application data. This visual requirement supersedes the Signal font requirement and smaller radius requirement. Preserve their historical probes unchanged. Authentication, approval, budget and privacy rules continue to apply.",
+  "acceptance": [
+    "Shared tokens use the selected reference fonts, navy dark surfaces and warm-paper light surfaces",
+    "Rings, navigation, approval surfaces and controls use the reference visual system",
+    "Reduced motion and calm mode still stop animation; saved theme preferences keep working"
+  ],
+  "verify_probe": "pnpm probe ui/deep-water",
+  "files_hint": [
+    "packages/web/src/ui-kit/tokens.css",
+    "packages/web/src/ui-kit/base.css",
+    "packages/web/src/ui-kit/fonts/",
+    "packages/web/src/flows/flows-home.css"
+  ],
+  "origin": "new Core row",
+  "derived_from": [
+    "FW-C-150",
+    "FW-C-079"
+  ]
+}
