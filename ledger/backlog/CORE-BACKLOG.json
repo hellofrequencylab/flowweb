@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 210,
+    "row_count": 211,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 115
+    "new_core_rows": 116
   },
   "rows": [
     {
@@ -7325,6 +7325,37 @@
         "PACKAGE-LAYOUT.txt"
       ],
       "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-212",
+      "title": "FlowWeb uses the selected Deep water design across its shared surfaces",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [],
+      "description": "Daniel selected the Deep water prototype on December 5, 2026. Restore its shared fonts, colors, rounded surfaces and workflow styling using real application data. This visual requirement supersedes the Signal font requirement and smaller radius requirement. Preserve their historical probes unchanged. Authentication, approval, budget and privacy rules continue to apply.",
+      "acceptance": [
+        "Shared tokens use the selected reference fonts, navy dark surfaces and warm-paper light surfaces",
+        "Rings, navigation, approval surfaces and controls use the reference visual system",
+        "Reduced motion and calm mode still stop animation; saved theme preferences keep working"
+      ],
+      "verify_probe": "pnpm probe ui/deep-water",
+      "files_hint": [
+        "packages/web/src/ui-kit/tokens.css",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/src/ui-kit/fonts/",
+        "packages/web/src/flows/flows-home.css"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-150",
+        "FW-C-079"
+      ]
     }
   ]
 }
