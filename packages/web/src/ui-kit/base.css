@@ -374,7 +374,7 @@ code,
   gap: var(--space-4);
   height: 38px;
   padding: 0 14px 0 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   white-space: nowrap;
   font: var(--weight-medium) var(--text-base) / 1 var(--font-sans);
   color: var(--text-secondary);
@@ -592,7 +592,7 @@ code,
   min-width: var(--hit-min);
   padding: 0 var(--space-6);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: var(--surface-sheen), var(--action-secondary-bg);
   color: var(--action-secondary-fg);
   box-shadow: var(--shadow-button);
@@ -643,7 +643,7 @@ code,
   min-height: 36px;
   min-width: 0;
   padding: 0 var(--space-5);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: transparent;
   box-shadow: none;
   color: var(--text-link);
@@ -657,7 +657,7 @@ code,
 .btn-small {
   min-height: 36px;
   padding: 0 var(--space-5);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   font-size: var(--text-sm);
 }
 .kbd {
@@ -2501,62 +2501,4 @@ dialog .kill-card {
 .accent-swatch input:focus-visible + .accent-dot {
   outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
-}
-
-/* ---------- theme "Signal" (FlowWeb Hub design system v2) ---------- */
-/* Tighter display type, mono labels, flat solid buttons, hairline cards. Values live in tokens.css. */
-
-html {
-  background: var(--page-glow), var(--surface-page);
-}
-h1 {
-  font: 700 56px / 0.98 var(--font-display);
-  letter-spacing: -0.045em;
-}
-h2 {
-  font: 650 28px / 1.05 var(--font-display);
-  letter-spacing: -0.035em;
-}
-h3 {
-  font: 600 var(--text-lg) / 1.2 var(--font-display);
-  letter-spacing: -0.02em;
-}
-.script,
-.logo-flow {
-  font-family: var(--font-script);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-.script {
-  font-size: 24px;
-  color: var(--text-secondary);
-}
-.overline {
-  font: 500 11px / 1.3 var(--font-mono);
-  letter-spacing: 0.05em;
-}
-.btn {
-  border-radius: var(--radius-md);
-  font-weight: 550;
-  letter-spacing: -0.005em;
-}
-.btn-primary,
-.btn-primary:hover:not(:disabled) {
-  background-image: none;
-}
-.chip {
-  border-radius: var(--radius-sm);
-}
-.switch[aria-checked="true"] {
-  background: var(--accent);
-  box-shadow: none;
-}
-.segmented {
-  border-radius: var(--radius-md);
-}
-@media (max-width: 640px) {
-  h1 {
-    font-size: 40px;
-  }
 }
