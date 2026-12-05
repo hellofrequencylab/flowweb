@@ -8,14 +8,14 @@ type NavItem = { to: string; label: string; short: string; icon: IconName; count
 const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Flows', short: 'Flows', icon: 'flows' },
+  { to: '/', label: 'Flow', short: 'Flow', icon: 'flows' },
   { to: '/inbox', label: 'Needs you', short: 'Needs you', icon: 'inbox', count: true },
-  { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' },
-  { to: '/hood', label: 'Under the hood', short: 'Hood', icon: 'logs' },
+  { to: '/runs', label: 'Results', short: 'Results', icon: 'runs' },
   ...(HOSTED ? [APPS] : []),
 ];
 
-const active = (path: string, to: string) => tabOf(path) === to;
+const active = (path: string, to: string) =>
+  to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === to;
 
 /** Saffron count of what waits on the Owner: open decisions plus ready messages. Hidden when not known. */
 function Count() {
@@ -36,8 +36,13 @@ export function TopNav() {
     <nav className="topnav" aria-label="Main">
       <ul>
         {ITEMS.map((i) => (
-          <li key={i.to} data-secondary={i.to === '/team' || i.to === '/hood'}>
-            <Link to={i.to} className="nav-pill" aria-current={active(loc.path, i.to) ? 'page' : undefined}>
+          <li key={i.to}>
+            <Link
+              to={i.to}
+              title={i.label}
+              className="nav-pill"
+              aria-current={active(loc.path, i.to) ? 'page' : undefined}
+            >
               <Icon name={i.icon} size={16} />
               <span className="nav-full">{i.label}</span>
               <span className="nav-short">{i.short}</span>
