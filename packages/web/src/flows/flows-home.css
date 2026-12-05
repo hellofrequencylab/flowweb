@@ -1,10 +1,20 @@
-/* Home: the Supervisor at the centre, its flows around it. Tokens only (check:tokens). */
+/* Home follows the Deep water reference using the selected business's real workflows. */
 .flows-home {
   display: grid;
   gap: var(--space-10);
 }
 .flows-home .page-head {
-  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-11);
+  margin: var(--space-5) 0 0;
+}
+.flows-home .page-head h1 {
+  font-size: 52px;
+  line-height: 1.02;
+}
+.flows-home .figure dd {
+  font-size: 44px;
 }
 .flows-home-section {
   display: grid;
@@ -24,246 +34,196 @@
   min-height: 40px;
   padding: 0 var(--space-5);
   border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-button);
+  background: var(--surface-sunken);
   color: var(--text-primary);
   font: var(--type-small);
   text-decoration: none;
+}
+.workflow-supervisor {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  color: var(--text-tertiary);
+  font: var(--type-small);
+}
+.workflow-supervisor strong {
+  color: var(--text-secondary);
+}
+.workflow-orbits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-5);
+}
+.workflow-orbits > li {
+  min-width: 0;
+}
+.workflow-orbit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 242px;
+  padding: var(--space-6) var(--space-5);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  text-decoration: none;
+  text-align: center;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.workflow-orbit:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.workflow-orbit .flow-ring {
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--orbit-hue) 7%, transparent);
+}
+.workflow-orbit .flow-ring-center {
+  inset: 35%;
+  border-radius: var(--radius-full);
+  background: var(--orbit-hue);
+  color: var(--flow-on-hue);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--orbit-hue) 18%, transparent);
+}
+.workflow-orbit .flow-ring-label {
+  font: var(--weight-semibold) var(--text-base) / 1 var(--font-sans);
+  color: inherit;
+}
+.workflow-orbit-name {
+  max-width: 100%;
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+  font: var(--weight-medium) var(--text-base) / 1.3 var(--font-sans);
+}
+.workflow-orbit-state,
+.workflow-orbit-dial {
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+.workflow-orbit-dial {
+  color: var(--text-tertiary);
+}
+.workflow-orbits > li:last-child {
+  grid-column: 1 / -1;
+}
+.workflow-orbit-add {
+  flex-direction: row;
+  justify-content: center;
+  min-height: var(--hit-min);
+  padding: var(--space-4);
+}
+.workflow-orbit-add .workflow-orbit-name {
+  margin-top: 0;
+}
+.workflow-add-ring {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-full);
+  font: var(--weight-light) 24px / 1 var(--font-display);
+  color: var(--text-tertiary);
+}
+.workflow-filters {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: var(--space-6);
+  border-radius: var(--radius-full);
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-inset);
+}
+.workflow-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--hit-min);
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-small);
+  cursor: pointer;
+}
+.workflow-filters button[aria-pressed="true"] {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+}
+.workflow-filters button span {
+  color: var(--text-tertiary);
 }
 .flows-home-lines {
   list-style: none;
   margin: 0;
-  padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-flow);
-  background: var(--texture-waves), var(--flow-ground);
-  box-shadow: var(--shadow-card);
-}
-
-/* ---------- Supervisor map ---------- */
-.sup-map {
-  position: relative;
-  min-height: 520px;
-  border-radius: var(--radius-flow);
-  background: var(--texture-waves);
-  overflow: hidden;
-}
-.sup-map-lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.sup-map-line {
-  stroke: var(--border-strong);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 5;
-}
-.is-live > .sup-map-line {
-  stroke: var(--active-fg);
-  stroke-dasharray: none;
-  stroke-width: 2;
-}
-.is-ghost > .sup-map-line {
-  opacity: 0.5;
-}
-.sup-map-spark {
-  stroke: var(--flow-spark);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 1 30;
-  filter: drop-shadow(0 0 3px var(--active-fg));
-  animation: sup-spark 1.6s linear infinite;
-}
-@keyframes sup-spark {
-  to {
-    stroke-dashoffset: -31;
-  }
-}
-.sup-map.is-stale .sup-map-line {
-  stroke-dasharray: 2 5;
-}
-
-.sup-hub {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 196px;
-  height: 196px;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-}
-.sup-hub-slots {
-  position: absolute;
-  inset: 0;
-}
-.sup-hub-slots circle {
-  fill: none;
-  stroke: var(--border-strong);
-  stroke-width: 1.4;
-}
-.sup-hub-slots circle.is-on {
-  fill: var(--active-fg);
-  stroke: var(--active-fg);
-}
-.sup-hub-core {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--space-1);
-  width: 150px;
-  height: 150px;
-  border-radius: var(--radius-full);
-  background: var(--surface-sheen), var(--surface-raised);
-  box-shadow:
-    var(--shadow-raised),
-    0 0 0 10px color-mix(in srgb, var(--harbor-500) 8%, transparent);
-  text-align: center;
-}
-.sup-hub-core .icon {
-  color: var(--text-link);
-}
-.sup-hub-core strong {
-  font: var(--weight-regular) var(--text-lg) / 1.1 var(--font-display);
-}
-.sup-hub-word {
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--font-sans);
-  color: var(--text-secondary);
-}
-.sup-hub.is-running .sup-hub-word {
-  color: var(--active-fg);
-}
-.sup-hub.is-stop .sup-hub-word {
-  color: var(--stop-fg);
-}
-.sup-hub-sub {
-  font: var(--type-small);
-  color: var(--text-tertiary);
-}
-
-.sup-map-nodes {
-  list-style: none;
-  margin: 0;
   padding: 0;
 }
-.sup-node {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: 230px;
-  /* The ring's centre sits on the line's end. */
-  transform: translate(-50%, calc(-1 * (var(--space-4) + 38px)));
+.flows-home-map .flow-line-name,
+.flows-home-map .flow-line-meta,
+.flows-home-map .flow-line-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.sup-node-link {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  color: var(--text-primary);
-  text-align: center;
-  text-decoration: none;
-  transition: background var(--dur-fast) var(--ease-standard);
-}
-.sup-node-link:hover {
-  background: color-mix(in srgb, var(--surface-raised) 70%, transparent);
-}
-.sup-node-name {
-  font: var(--weight-medium) var(--text-base) / 1.25 var(--font-sans);
-}
-.sup-node-meta {
-  font: var(--type-small);
-  color: var(--text-tertiary);
-}
-.sup-node.is-waiting .sup-node-meta {
-  color: var(--waiting-fg);
-}
-.sup-node.is-running .sup-node-meta {
-  color: var(--active-fg);
-}
-.sup-node-add {
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  border-radius: var(--radius-full);
-  border: 1.5px dashed var(--border-strong);
-  color: var(--text-tertiary);
-  font: var(--weight-regular) 30px / 1 var(--font-display);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sup-map-spark {
-    display: none;
+@media (max-width: 1100px) {
+  .flows-home .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) 0;
   }
 }
-:root[data-calm="on"] .sup-map-spark {
-  display: none;
-}
-
-/* Phone and narrow tablet: the map becomes a column under the hub, joined by one line. */
 @media (max-width: 767px) {
   .flows-home {
     gap: var(--space-8);
   }
-  .flows-home-lines {
-    padding: var(--space-4);
+  .flows-home .page-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
   }
-  .sup-map {
-    min-height: 0;
-    padding: var(--space-6) var(--space-4);
+  .flows-home .page-head h1 {
+    font-size: 34px;
   }
-  .sup-map-lines {
-    display: none;
+  .flows-home .figure dd {
+    font-size: 34px;
   }
-  .sup-hub {
-    position: relative;
-    left: auto;
-    top: auto;
-    transform: none;
-    margin: 0 auto var(--space-4);
-    width: 170px;
-    height: 170px;
+  .workflow-orbits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-2);
   }
-  .sup-hub-core {
-    width: 130px;
-    height: 130px;
+  .workflow-orbit {
+    min-height: 210px;
+    padding: var(--space-5) var(--space-2);
   }
-  .sup-map-nodes {
-    display: grid;
-    gap: var(--space-3);
-    border-left: 2px dashed var(--border-strong);
-    margin-left: var(--space-6);
-    padding-left: var(--space-4);
+  /* FlowRing has inline desktop dimensions; the overview keeps phone rings at the reference size. */
+  .workflow-orbit .flow-ring {
+    width: 112px !important;
+    height: 112px !important;
   }
-  .sup-node {
-    position: static;
-    width: auto;
-    transform: none;
+  .workflow-orbit .flow-ring svg {
+    width: 112px;
+    height: 112px;
   }
-  .sup-node-link {
-    grid-template-columns: auto 1fr;
-    justify-items: start;
-    text-align: left;
-    column-gap: var(--space-4);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-button);
+  .workflow-orbit-add {
+    min-height: var(--hit-min);
   }
-  .sup-node-link > :first-child {
-    grid-row: span 2;
+  .workflow-filters {
+    border-radius: var(--radius-lg);
   }
-  .sup-node-link .flow-ring,
-  .sup-node-link .flow-ring svg,
-  .sup-node-add {
-    width: 52px !important;
-    height: 52px !important;
-  }
-  .sup-node-link {
-    align-items: center;
+  .workflow-filters button {
+    padding: 0 var(--space-5);
   }
 }
 
