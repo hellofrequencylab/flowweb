@@ -36,6 +36,7 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
   const [revision, setRevision] = useState(initial.revision);
   const [saveState, setSaveState] = useState(recovery ? 'Recovered unsaved changes' : 'Saved');
   const [problem, setProblem] = useState('');
+  const [accessLost, setAccessLost] = useState(false);
   const [conflicted, setConflicted] = useState(Boolean(recovery && recovery.revision !== initial.revision));
   const [copying, setCopying] = useState(false);
   const [pane, setPane] = useState<Pane>('draft');
@@ -58,7 +59,10 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
   const path = projectPath(initial.id);
   const latest = draft.content;
   const activeSection = latest.sections.find((item) => item.id === selectedId);
-  const canEdit = editable && !conflicted;
+  const writeAccess = editable && !accessLost;
+  const canEdit = writeAccess && !conflicted;
+  const recovering =
+    conflicted || saveState === 'Save failed' || (!writeAccess && draft !== persisted.current);
   const isStale = Boolean(
     feedback && (feedback.inputRevision !== revision || feedbackDraft.current !== draft),
   );
@@ -89,7 +93,7 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
 
   const save = useCallback((): Promise<boolean> => {
     if (pending.current) return pending.current;
-    if (!editable) return Promise.resolve(current.current === persisted.current);
+    if (!writeAccess) return Promise.resolve(current.current === persisted.current);
     const snapshot = current.current;
     if (snapshot === persisted.current) return Promise.resolve(true);
     if (!snapshot.title.trim()) {
@@ -119,6 +123,7 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
         return true;
       } catch (error) {
         setConflicted(error instanceof RequestFailure && error.status === 409);
+        if (error instanceof RequestFailure && error.status === 403) setAccessLost(true);
         setSaveState('Save failed');
         setProblem(errorMessage(error, 'Could not save. Your changes are still in this editor.'));
         return false;
@@ -128,7 +133,7 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
     })();
     pending.current = operation;
     return operation;
-  }, [path, editable, cacheKey]);
+  }, [path, writeAccess, cacheKey]);
 
   async function flush() {
     while (current.current !== persisted.current) {
@@ -201,6 +206,7 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
       setFeedback(result.coaching);
       setReply('');
     } catch (error) {
+      if (error instanceof RequestFailure && error.status === 403) setAccessLost(true);
       setProblem(errorMessage(error, 'Could not get coaching. Try again when you’re ready.'));
     } finally {
       setCoachBusy(false);
@@ -272,17 +278,18 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
       unsaved.delete(cacheKey);
       onCopy(project);
     } catch (error) {
+      if (error instanceof RequestFailure && error.status === 403) setAccessLost(true);
       setProblem(errorMessage(error, 'Could not save a copy. Your changes are still in this editor.'));
     } finally {
       setCopying(false);
     }
   }
 
-  async function exportPiece() {
+  async function exportPiece(savedOnly = false) {
     setExportBusy(true);
     setProblem('');
     try {
-      if (editable && !(await flush())) return;
+      if (!savedOnly && writeAccess && !(await flush())) return;
       const result = await request<{ text: string }>(
         `${path}/export?revision=${revisionRef.current}&format=${exportFormat}`,
       );
@@ -330,6 +337,9 @@ export function useWritingEditor({ initial, editable, modelAvailable, onCopy }: 
     selection,
     latest,
     activeSection,
+    writeAccess,
+    accessLost,
+    recovering,
     canEdit,
     isStale,
     change,

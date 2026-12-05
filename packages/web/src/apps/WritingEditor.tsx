@@ -3,7 +3,7 @@ import { WritingCoach } from './WritingCoach';
 import { briefFields } from './writing-model';
 
 export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { onBack: () => void }) {
-  const { editable, modelAvailable } = options;
+  const { modelAvailable } = options;
   const editor = useWritingEditor(options);
   const {
     draft,
@@ -12,6 +12,9 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
     saveState,
     save,
     canEdit,
+    writeAccess,
+    accessLost,
+    recovering,
     changeContent,
     problem,
     conflicted,
@@ -42,7 +45,7 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
         type="button"
         className="btn btn-quiet"
         onClick={async () => {
-          if (!editable || (await flush())) onBack();
+          if (!writeAccess || (await flush())) onBack();
         }}
       >
         ← Your pieces
@@ -56,7 +59,7 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
           <span className="small muted" role="status" aria-live="polite">
             {saveState}
           </span>
-          {editable && (
+          {writeAccess && (
             <button
               type="button"
               className="btn"
@@ -66,7 +69,7 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
               Save now
             </button>
           )}
-          {editable && (
+          {writeAccess && (
             <button
               type="button"
               className="btn"
@@ -81,17 +84,25 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
         </div>
       </header>
       {problem && <p role="alert">{problem}</p>}
-      {!editable && (
-        <p className="muted">You can read and export saved pieces while Writers Block is inactive.</p>
+      {!writeAccess && (
+        <p className="muted">
+          {accessLost
+            ? 'Writing access changed. Your unsaved edits remain here. Reopen Writers Block to refresh access.'
+            : 'You can read and export saved pieces while Writers Block is inactive.'}
+        </p>
       )}
-      {conflicted && (
+      {recovering && (
         <div className="panel stack">
-          <p>Save your edits as a new piece or download a copy before leaving.</p>
+          <p>
+            {conflicted
+              ? 'Save your edits as a new piece or download a copy before leaving.'
+              : 'Download your unsaved edits before leaving. You can also export the last saved version.'}
+          </p>
           <div className="wb-actions">
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!editable || copying}
+              disabled={!writeAccess || copying}
               onClick={() => void saveCopy()}
             >
               {copying ? 'Saving copy…' : 'Save as new piece'}
@@ -210,7 +221,7 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
               </li>
             ))}
           </ol>
-          {editable && (
+          {writeAccess && (
             <button type="button" className="btn" disabled={!canEdit} onClick={addSection}>
               Add section
             </button>
@@ -289,14 +300,14 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
             <button
               type="button"
               className="btn"
-              disabled={exportBusy || conflicted}
-              onClick={() => void exportPiece()}
+              disabled={exportBusy}
+              onClick={() => void exportPiece(recovering || !writeAccess)}
             >
-              {exportBusy ? 'Exporting…' : 'Export piece'}
+              {exportBusy ? 'Exporting…' : recovering ? 'Export saved version' : 'Export piece'}
             </button>
           </div>
         </section>
-        <WritingCoach editor={editor} editable={editable} modelAvailable={modelAvailable} />
+        <WritingCoach editor={editor} editable={writeAccess} modelAvailable={modelAvailable} />
       </div>
     </div>
   );
