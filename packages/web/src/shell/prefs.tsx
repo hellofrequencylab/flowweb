@@ -25,19 +25,31 @@ const DEFAULTS: Prefs = {
   rewardTableCleared: true,
   rewardCargoLanded: true,
   motion: 'system',
-  theme: 'system',
+  theme: 'dark',
   density: 'comfortable',
   shortcuts: true,
   killMode: 'hold',
   accent: 'teal',
 };
 
-const KEY = 'fw.prefs.v1';
+const KEY = 'fw.prefs.v2';
+const LEGACY_KEY = 'fw.prefs.v1';
 
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Prefs>) };
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy) {
+      const saved = JSON.parse(legacy) as Partial<Prefs>;
+      return {
+        ...DEFAULTS,
+        ...saved,
+        // The previous default followed the OS. Adopt the selected navy appearance once.
+        // A deliberate light choice survives, and v2 keeps all subsequent theme choices.
+        theme: saved.theme === 'light' ? 'light' : 'dark',
+      };
+    }
   } catch {
     /* storage blocked: defaults */
   }
