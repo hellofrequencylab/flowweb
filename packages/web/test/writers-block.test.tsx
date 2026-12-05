@@ -29,7 +29,10 @@ function project(id: string) {
   };
 }
 
-function api(id: string, options: { modelAvailable?: boolean; conflict?: boolean } = {}) {
+function api(
+  id: string,
+  options: { modelAvailable?: boolean; conflict?: boolean; saveStatus?: number } = {},
+) {
   let saved = project(id);
   const fetchMock = vi.fn(async (path: string, options_?: RequestInit) => {
     const body = options_?.body ? JSON.parse(String(options_.body)) : undefined;
@@ -62,6 +65,7 @@ function api(id: string, options: { modelAvailable?: boolean; conflict?: boolean
       });
     if (options_?.method === 'PATCH') {
       if (options.conflict) return Response.json({ error: {} }, { status: 409 });
+      if (options.saveStatus) return Response.json({ error: {} }, { status: options.saveStatus });
       saved = { ...saved, ...body, revision: saved.revision + 1 };
     }
     return Response.json({ data: { project: saved } });
@@ -146,6 +150,50 @@ describe('Writers Block editor', () => {
         .sections[0].text,
     ).toBe('My newer local text');
   });
+
+  it.each([403, 500])(
+    'preserves local edits and saved exports after a save fails with %s',
+    async (status) => {
+      const server = api(`save-failed-${status}`, { saveStatus: status });
+      class DownloadURL extends URL {
+        static createObjectURL = vi.fn((_blob: Blob) => 'blob:piece');
+        static revokeObjectURL = vi.fn();
+      }
+      vi.stubGlobal('URL', DownloadURL);
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      render(<WritersBlock />);
+      const text = await open();
+      fireEvent.change(text, { target: { value: 'Unsaved writing after activation' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(text.value).toBe('Unsaved writing after activation');
+      expect(text.readOnly).toBe(status === 403);
+      if (status === 403) {
+        expect(screen.queryByRole('button', { name: 'Save now' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Review whole piece' })).toBeNull();
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Download unsaved edits' }));
+      const localCopy = DownloadURL.createObjectURL.mock.calls[0]![0];
+      expect(localCopy.type).toBe('application/json');
+      const recovered = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(localCopy);
+      });
+      expect(JSON.parse(recovered).content.sections[0].text).toBe('Unsaved writing after activation');
+      fireEvent.click(screen.getByRole('button', { name: 'Export saved version' }));
+      await waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2));
+      expect(server.calls().filter((call) => call.method === 'PATCH')).toHaveLength(1);
+      expect(server.calls().some((call) => call.path.endsWith('/export?revision=1&format=markdown'))).toBe(
+        true,
+      );
+      if (status === 403) {
+        fireEvent.click(screen.getByRole('button', { name: '← Your pieces' }));
+        expect(await screen.findByText(/Unsaved edits/)).toBeTruthy();
+      }
+    },
+  );
 
   it('keeps exports available in the inactive app', async () => {
     const server = api('inactive');
