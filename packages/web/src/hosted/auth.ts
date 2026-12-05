@@ -322,7 +322,7 @@ export interface AccountSummary {
   flows: string[] | null;
 }
 
-async function v1<T>(method: string, path: string, body?: unknown, account = chosen): Promise<T> {
+export async function v1<T>(method: string, path: string, body?: unknown, account = chosen): Promise<T> {
   const token = await accessToken();
   if (!token) throw new Error(SAY.signedOut);
   const res = await fetch(`/v1${path}`, {
