@@ -1,14 +1,18 @@
+import { HOSTED } from '../hosted/auth';
 import { useWaiting } from '../table/waiting';
 import { Icon, type IconName } from '../ui-kit/Icon';
 import { Link, useRouter } from './router';
 import { tabOf } from './routes';
 
-/** Four pages: your flows and the Supervisor running them, what waits on you, and the agent work behind it. */
-const ITEMS: { to: string; label: string; short: string; icon: IconName; count?: boolean }[] = [
+type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean };
+const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
+
+const ITEMS: NavItem[] = [
   { to: '/', label: 'Flows', short: 'Flows', icon: 'flows' },
   { to: '/inbox', label: 'Needs you', short: 'Needs you', icon: 'inbox', count: true },
   { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' },
   { to: '/hood', label: 'Under the hood', short: 'Hood', icon: 'logs' },
+  ...(HOSTED ? [APPS] : []),
 ];
 
 const active = (path: string, to: string) => tabOf(path) === to;
@@ -46,10 +50,14 @@ export function TopNav() {
   );
 }
 
-/** Bottom tab bar on phones: Flows, Needs you, More. */
+/** Bottom tab bar on phones, with a dedicated Apps tab on the hosted site. */
 export function BottomNav() {
   const { loc } = useRouter();
-  const tabs = [...ITEMS.slice(0, 2), { to: '/more', label: 'More', short: 'More', icon: 'more' as const }];
+  const tabs: NavItem[] = [
+    ...ITEMS.slice(0, 2),
+    ...(HOSTED ? [APPS] : []),
+    { to: '/more', label: 'More', short: 'More', icon: 'more' },
+  ];
   const moreActive =
     tabOf(loc.path) === '/hood' ||
     ['/settings', '/setup', '/more', '/team', '/site'].some((p) => loc.path.startsWith(p));
@@ -65,7 +73,7 @@ export function BottomNav() {
             >
               <span className="tab-icon">
                 <Icon name={i.icon} size={20} />
-                {'count' in i && i.count && <Count />}
+                {i.count && <Count />}
               </span>
               {i.short}
             </Link>

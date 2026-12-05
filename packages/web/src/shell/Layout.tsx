@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
+import { AppsPage, WritersBlockAccess } from '../apps/AppsPage';
+import { WritersBlock } from '../apps/WritersBlock';
 import { BuildOverview } from '../dawn/BuildOverview';
 import { EvidencePage } from '../evidence/EvidencePage';
 import { AdminPage } from '../flows';
@@ -6,6 +8,7 @@ import { ActivationPage } from '../flows/ActivationPage';
 import { FlowCopyPage, isCopyKey } from '../flows/FlowCopyPage';
 import { FlowsHome } from '../flows/FlowsHome';
 import { HoodTabs } from '../hood';
+import { chosenAccount } from '../hosted/auth';
 import { LedgerPage } from '../ledger/LedgerPage';
 import { RowPage } from '../ledger/RowPage';
 import { ProjectsPage } from '../projects/ProjectsPage';
@@ -142,6 +145,14 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
         return <TeamPage />;
       case 'site':
         return <SitePage />;
+      case 'apps':
+        return <AppsPage />;
+      case 'writers-block':
+        return (
+          <WritersBlockAccess>
+            {(active) => <WritersBlock key={chosenAccount()} active={active} />}
+          </WritersBlockAccess>
+        );
       default:
         return (
           <header className="page-head">

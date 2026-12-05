@@ -1,3 +1,4 @@
+import { HOSTED } from '../hosted/auth';
 import { match } from './router';
 
 /** The pages FlowWeb shows, one per address. Old addresses stay so links and bookmarks keep working. */
@@ -19,7 +20,9 @@ export type Route =
   | 'more'
   | 'start'
   | 'team'
-  | 'site';
+  | 'site'
+  | 'apps'
+  | 'writers-block';
 
 const EXACT: Record<string, Route> = {
   '/': 'today',
@@ -53,6 +56,8 @@ const PARAM: [string, Route][] = [
 /** Which page an address shows, or null when there is none. */
 export function routeOf(path: string): Route | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  if (HOSTED && p === '/apps') return 'apps';
+  if (HOSTED && p === '/apps/writers-block') return 'writers-block';
   if (p in EXACT) return EXACT[p];
   for (const [pattern, r] of PARAM) if (match(pattern, p)) return r;
   return null;
@@ -67,8 +72,8 @@ export function paramOf(path: string): string {
   return '';
 }
 
-/** Which of the four nav tabs an address belongs to. Settings and Get started belong to none. */
-export type Tab = '/' | '/inbox' | '/team' | '/hood';
+/** Which nav tab an address belongs to. Settings and Get started belong to none. */
+export type Tab = '/' | '/inbox' | '/team' | '/hood' | '/apps';
 export function tabOf(path: string): Tab | null {
   switch (routeOf(path)) {
     case 'today':
@@ -81,6 +86,9 @@ export function tabOf(path: string): Tab | null {
       return '/inbox';
     case 'team':
       return '/team';
+    case 'apps':
+    case 'writers-block':
+      return '/apps';
     case 'logs':
     case 'row':
     case 'runs':
