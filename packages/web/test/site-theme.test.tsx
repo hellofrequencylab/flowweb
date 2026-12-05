@@ -23,7 +23,17 @@ const data = vi.hoisted(() => ({
       sandbox: 'none',
     },
   ],
-  flow_runs: [],
+  flow_runs: [
+    {
+      id: 'draft-report',
+      kind: 'cycle',
+      flow: 'weekly-newsletter',
+      outcome: 'drafted',
+      drafts: 1,
+      found: 1,
+      started_at: '2026-12-05T00:00:00Z',
+    },
+  ],
   data_as_of: '2026-12-05T00:00:00Z',
 }));
 vi.mock('../src/api/resource', () => ({
@@ -66,6 +76,7 @@ describe('Shared site appearance', () => {
     expect(screen.getByRole('heading', { name: 'Results', level: 1 })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'checked-run' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'unchecked-run' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Weekly newsletter' })).toBeNull();
     expect(
       within(screen.getByLabelText('Status')).getByRole('option', { name: 'Not checked yet' }),
     ).toBeTruthy();
@@ -78,6 +89,7 @@ describe('Shared site appearance', () => {
       </RouterProvider>,
     );
     expect(screen.getByRole('link', { name: 'unchecked-run' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Weekly newsletter' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'checked-run' })).toBeNull();
   });
 });

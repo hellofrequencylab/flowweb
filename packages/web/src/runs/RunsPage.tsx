@@ -72,6 +72,11 @@ export function RunsTable({ runs, compact = false }: { runs: RunSummary[]; compa
   );
 }
 
+// Flow reports record completion, but have no artifact-verification field.
+// Keep them outside the Checked category until verification is actually available.
+const flowResultFilter = (run: FlowRun) =>
+  flowFilterKey(run) === 'succeeded' ? 'unchecked' : flowFilterKey(run);
+
 /** Agent runs and flow runs (FW-C-075), read together; the older of the two reads is the page's age. */
 async function loadRuns(): Promise<RunList & { flow_runs: FlowRun[] }> {
   const [a, f] = await Promise.all([api.runs(), api.flowRuns()]);
@@ -98,7 +103,8 @@ export function RunsPage() {
   const slices: Slice[] = Object.entries(FILTERS).map(([k, f]) => ({
     key: k,
     label: f.label,
-    value: all.filter((r) => f.match(r.status)).length + flows.filter((r) => flowFilterKey(r) === k).length,
+    value:
+      all.filter((r) => f.match(r.status)).length + flows.filter((r) => flowResultFilter(r) === k).length,
     tone: TONES[k],
   }));
   const set = (k: string, v: string) => {
@@ -139,7 +145,7 @@ export function RunsPage() {
           const runs = d.runs.filter(
             (r) => (!status || FILTERS[status]?.match(r.status)) && (!vendor || r.vendor === vendor),
           );
-          const flowRuns = d.flow_runs.filter((r) => !status || flowFilterKey(r) === status);
+          const flowRuns = d.flow_runs.filter((r) => !status || flowResultFilter(r) === status);
           return (
             <>
               <RunsTimeline runs={d.runs} flows={d.flow_runs} now={now} />
