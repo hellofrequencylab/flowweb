@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Layout } from '../src/shell/Layout';
+import { BottomNav, TopNav } from '../src/shell/Nav';
 import { PrefsProvider } from '../src/shell/prefs';
 import { RouterProvider } from '../src/shell/router';
 import { StatusStrip } from '../src/shell/StatusStrip';
@@ -70,7 +71,7 @@ describe('Deep water command search', () => {
       within(primary)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/', '/inbox', '/runs', '/apps']);
+    ).toEqual(['/', '/inbox', '/runs', '/team', '/apps']);
     expect(within(primary).getByRole('link', { name: /^Flow\b/ })).toBeTruthy();
     expect(within(primary).getByRole('link', { name: /^Results\b/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Search FlowWeb' }));
@@ -84,6 +85,23 @@ describe('Deep water command search', () => {
     await waitFor(() => expect(location.pathname).toBe('/apps'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Apps' })).toBeTruthy();
+  });
+
+  it('keeps Team directly reachable and active in desktop and phone navigation', () => {
+    history.replaceState(null, '', '/team');
+    render(
+      <RouterProvider>
+        <TopNav />
+        <BottomNav />
+      </RouterProvider>,
+    );
+    const bars = screen.getAllByRole('navigation', { name: 'Main' });
+    for (const bar of bars) {
+      const team = within(bar).getByRole('link', { name: 'Team' });
+      expect(team.getAttribute('href')).toBe('/team');
+      expect(team.getAttribute('aria-current')).toBe('page');
+    }
+    expect(within(bars[1]!).getByRole('link', { name: 'More' }).getAttribute('aria-current')).toBeNull();
   });
 
   it.each(['metaKey', 'ctrlKey'])('opens with %s K and restores focus after Escape', (modifier) => {

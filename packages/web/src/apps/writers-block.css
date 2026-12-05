@@ -2,6 +2,10 @@
   min-width: 0;
 }
 
+.wb-editor-head h1 {
+  overflow-wrap: anywhere;
+}
+
 .wb-layout {
   display: grid;
   grid-template-columns: minmax(11rem, 1fr) minmax(19rem, 2.35fr) minmax(13rem, 1.2fr);
@@ -58,6 +62,23 @@
   resize: vertical;
 }
 
+.wb input[type="text"]:disabled,
+.wb select:disabled,
+.wb textarea:disabled {
+  background: var(--action-disabled-bg);
+  color: var(--action-disabled-fg);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.wb input[readonly],
+.wb textarea[readonly] {
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  cursor: text;
+}
+
 .wb .wb-writing {
   min-height: 21rem;
   font-size: var(--text-base);
@@ -65,6 +86,7 @@
 }
 
 .wb-quote {
+  font: var(--type-body);
   margin-inline: 0;
   padding: var(--space-3);
   border-radius: var(--radius-sm);

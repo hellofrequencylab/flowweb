@@ -16,7 +16,8 @@ const FILTERS: Record<string, { label: string; match: (s: RunStatus) => boolean 
     label: 'Active',
     match: (s) => ['queued', 'starting', 'running', 'paused', 'checking'].includes(s),
   },
-  succeeded: { label: 'Succeeded', match: (s) => s === 'artifact_verified' || s === 'finished_unchecked' },
+  succeeded: { label: 'Checked', match: (s) => s === 'artifact_verified' },
+  unchecked: { label: 'Not checked yet', match: (s) => s === 'finished_unchecked' },
   failed: { label: 'Failed', match: (s) => ['failed', 'timed_out', 'claimed_unverified'].includes(s) },
   halted: { label: 'Halted by you', match: (s) => s === 'halted' },
   cancelled: { label: 'Cancelled', match: (s) => s === 'cancelled' },
@@ -71,6 +72,11 @@ export function RunsTable({ runs, compact = false }: { runs: RunSummary[]; compa
   );
 }
 
+// Flow reports record completion, but have no artifact-verification field.
+// Keep them outside the Checked category until verification is actually available.
+const flowResultFilter = (run: FlowRun) =>
+  flowFilterKey(run) === 'succeeded' ? 'unchecked' : flowFilterKey(run);
+
 /** Agent runs and flow runs (FW-C-075), read together; the older of the two reads is the page's age. */
 async function loadRuns(): Promise<RunList & { flow_runs: FlowRun[] }> {
   const [a, f] = await Promise.all([api.runs(), api.flowRuns()]);
@@ -89,6 +95,7 @@ export function RunsPage() {
   const TONES: Record<string, Slice['tone']> = {
     active: 'active',
     succeeded: 'ok',
+    unchecked: 'neutral',
     failed: 'fail',
     halted: 'stop',
     cancelled: 'neutral',
@@ -96,7 +103,8 @@ export function RunsPage() {
   const slices: Slice[] = Object.entries(FILTERS).map(([k, f]) => ({
     key: k,
     label: f.label,
-    value: all.filter((r) => f.match(r.status)).length + flows.filter((r) => flowFilterKey(r) === k).length,
+    value:
+      all.filter((r) => f.match(r.status)).length + flows.filter((r) => flowResultFilter(r) === k).length,
     tone: TONES[k],
   }));
   const set = (k: string, v: string) => {
@@ -108,7 +116,7 @@ export function RunsPage() {
   return (
     <>
       <PageHead
-        title={<>Runs</>}
+        title={<>Results</>}
         lede={
           <>
             Every agent run and flow run, live and finished.
@@ -137,7 +145,7 @@ export function RunsPage() {
           const runs = d.runs.filter(
             (r) => (!status || FILTERS[status]?.match(r.status)) && (!vendor || r.vendor === vendor),
           );
-          const flowRuns = d.flow_runs.filter((r) => !status || flowFilterKey(r) === status);
+          const flowRuns = d.flow_runs.filter((r) => !status || flowResultFilter(r) === status);
           return (
             <>
               <RunsTimeline runs={d.runs} flows={d.flow_runs} now={now} />

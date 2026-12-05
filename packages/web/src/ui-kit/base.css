@@ -1830,7 +1830,7 @@ pre.output {
   min-width: 48px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--stop-bg);
   color: var(--stop-fg);
   font: var(--weight-medium) var(--text-sm) / 1 var(--font-sans);

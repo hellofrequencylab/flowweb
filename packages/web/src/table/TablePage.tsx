@@ -129,7 +129,7 @@ export function TablePage({ cardId }: { cardId?: string }) {
     <>
       <PageHead
         overline="Waiting on you"
-        title="Inbox"
+        title="Needs you"
         lede={
           <>
             {waitingLine(messages, list.honesty === 'current' ? cards.length : null)}
