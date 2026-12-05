@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 213,
+    "row_count": 214,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7444,6 +7444,50 @@
       "origin": "new Core row",
       "derived_from": [
         "FW-C-212"
+      ]
+    },
+    {
+      "id": "FW-C-216",
+      "title": "Team stays visible and the complete site uses the selected Deep water appearance",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-215"
+      ],
+      "description": "Restore direct Team navigation on desktop and phones. Apply the shared appearance to legal direct entry, correct Team and public typography, align screen names, preserve unchecked-result honesty, and theme Writers Block quotes, overflow, disabled fields and discard confirmation. Preserve business functionality, private writing and export access.",
+      "acceptance": [
+        "Team is a primary navigation link and phone tab without hiding existing destinations",
+        "Terms and Privacy respect the same navy or explicit light preference as the app",
+        "Public and Team typography, spacing and Stop shape follow the selected reference",
+        "Unchecked results are separately named and never grouped as checked",
+        "Writers Block prose, long titles, disabled fields and discard confirmation share the theme; Cancel preserves writing"
+      ],
+      "verify_probe": "pnpm probe ui/site-theme",
+      "files_hint": [
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/command-menu.css",
+        "packages/web/src/shell/App.tsx",
+        "packages/web/src/team/team.css",
+        "packages/web/src/home/home.css",
+        "packages/web/src/runs/RunsPage.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "packages/web/src/table/TablePage.tsx",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/src/apps/writers-block.css",
+        "packages/web/src/apps/WritingEditor.tsx",
+        "packages/web/test/deep-water-command.test.tsx",
+        "packages/web/test/site-theme.test.tsx",
+        "packages/web/test/writers-block-discard.test.tsx"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-215"
       ]
     }
   ]
