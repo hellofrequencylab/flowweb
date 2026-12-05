@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { api } from '../api/client';
 import { useLive, useStatusResource } from '../api/live';
 import { type Resource, useResource } from '../api/resource';
@@ -6,7 +6,7 @@ import type { Envelope, Supervisor, SupervisorFlow } from '../api/types';
 import { Problems } from '../dawn/DawnLog';
 import { RegionProgress } from '../dawn/Today';
 import { Link } from '../shell/router';
-import { FlowLine, FlowRing, type FlowState, type Hue, hueAt, StageHeader } from '../ui-kit/flow';
+import { FlowLine, FlowRing, type FlowState, type Hue, hueAt, initials, StageHeader } from '../ui-kit/flow';
 import { Icon } from '../ui-kit/Icon';
 import { Figures, PageHead, SectionHead } from '../ui-kit/page';
 import { clock, useNow } from '../ui-kit/time';
@@ -69,6 +69,8 @@ export function positionOf(f: SupervisorFlow, c: Counts | null | undefined): Pos
   if (c && c.ready > 0) return { at: 2, state: 'waiting', word: `${c.ready} to check` };
   if (f.gate === 'open_asks') return { at: 2, state: 'waiting', word: 'Needs your answers' };
   if (!f.enabled) return { at: 0, state: 'quiet', word: 'Off' };
+  if (f.gate && ['no_engine', 'cap_required', 'budget', 'stalled', 'dial_unapproved'].includes(f.gate))
+    return { at: 0, state: 'problem', word: flowSpec(f).word };
   const at = !c ? 0 : c.replied > 0 ? 4 : c.sent > 0 ? 3 : c.total > 0 ? 2 : 0;
   return { at, state: at === 0 ? 'quiet' : 'held', word: flowSpec(f).word };
 }
@@ -94,8 +96,8 @@ function supervisorWord(s: Supervisor | null): { word: string; tone: string } {
 }
 
 /**
- * Home. One Supervisor runs every flow for you: this page shows it at the centre, each flow around it,
- * what waits on you, and where every flow stands. Anything fwd did not answer reads Unknown, never zero.
+ * Home. Readable workflow rings and a filterable five-stage map show the real work and what needs you.
+ * Anything fwd did not answer reads Unknown, never zero.
  */
 export function FlowsHome() {
   const sup = useResource(
@@ -115,13 +117,14 @@ export function FlowsHome() {
     ? Object.values(c.byFlow).reduce((n, x) => (x && n != null ? n + x.ready : null), 0 as number | null)
     : null;
   const sw = supervisorWord(s);
+  const timeOfDay = new Date(now).getHours();
+  const dayPart = timeOfDay < 12 ? 'morning' : timeOfDay < 18 ? 'afternoon' : 'evening';
 
   return (
     <div className="flows-home">
       <PageHead
         script={greeting(now)}
-        title={s && s.running > 0 ? 'Your flows are working.' : 'Your flows'}
-        lede="One Supervisor runs every flow for you. It finds people, drafts the notes, and brings you only what needs your eye."
+        title={`Here is your ${dayPart}.`}
         aside={
           <Figures
             label="Right now"
@@ -150,19 +153,15 @@ export function FlowsHome() {
       <section className="flows-home-section" aria-labelledby="sup-title">
         <SectionHead
           id="sup-title"
-          overline={
-            s
-              ? `${s.flows.length} flow${s.flows.length === 1 ? '' : 's'} · up to ${s.max_concurrent} at once`
-              : 'Supervisor'
-          }
-          title="Your Supervisor"
+          overline={s ? `${s.flows.length} workflow${s.flows.length === 1 ? '' : 's'}` : 'Workflows'}
+          title="Your workflows"
           meta={sup.asOf ? `updated ${clock(sup.asOf)}` : undefined}
         />
-        <SupervisorMap res={sup} counts={c} word={sw} />
+        <WorkflowOrbits res={sup} counts={c} word={sw} />
       </section>
 
       <section className="flows-home-section" aria-labelledby="every-flow">
-        <SectionHead id="every-flow" title="Every flow" meta="Open a flow to tune it" />
+        <SectionHead id="every-flow" title="Every workflow" meta="Open a workflow to tune it" />
         <EveryFlow sup={s} counts={c} loading={sup.honesty === 'loading'} />
       </section>
 
@@ -227,21 +226,8 @@ function NeedsYou({
   );
 }
 
-/** Where each node sits beside the hub, as a share of the map's width and height: left column, then right. */
-function spot(i: number, n: number): [number, number] {
-  const left = Math.ceil(n / 2);
-  const col = i < left ? 0 : 1;
-  const k = col === 0 ? i : i - left;
-  const m = col === 0 ? left : n - left;
-  const y = m === 1 ? 50 : 22 + (56 * k) / (m - 1);
-  return [col === 0 ? 17 : 83, y];
-}
-
-/**
- * The Supervisor at the centre with each flow around it. A line lights and carries a spark only while
- * that flow is actually running; idle stays still. On a phone the map becomes a column.
- */
-function SupervisorMap({
+/** One real workflow per orbit. A CSS grid keeps names and rings readable at every width. */
+function WorkflowOrbits({
   res,
   counts,
   word,
@@ -256,107 +242,68 @@ function SupervisorMap({
     return (
       <p className="small muted">
         {res.honesty === 'loading'
-          ? 'Checking the Supervisor.'
-          : 'The Supervisor is Unknown until fwd answers.'}
+          ? 'Checking your workflows.'
+          : 'Workflow states are Unknown until fwd answers.'}
       </p>
     );
-  const nodes = [...s.flows.map((f) => f.key), '+'];
-  const slots = Math.max(1, s.max_concurrent);
   return (
-    <div className={`sup-map${stale ? ' is-stale' : ''}`}>
-      <svg className="sup-map-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {nodes.map((k, i) => {
-          const [x, y] = spot(i, nodes.length);
-          const f = s.flows.find((x) => x.key === k);
-          const live = !stale && f?.state === 'running';
-          return (
-            <g key={k} className={live ? 'is-live' : k === '+' ? 'is-ghost' : undefined}>
-              <line
-                x1="50"
-                y1="50"
-                x2={x}
-                y2={y}
-                className="sup-map-line"
-                vectorEffect="non-scaling-stroke"
-              />
-              {live && (
-                <line
-                  x1="50"
-                  y1="50"
-                  x2={x}
-                  y2={y}
-                  className="fw-motion sup-map-spark"
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <fieldset
-        className={`sup-hub is-${word.tone}`}
-        aria-label={`Supervisor: ${word.word}, ${s.running} of ${slots} running`}
-      >
-        <svg className="sup-hub-slots" viewBox="0 0 100 100" aria-hidden="true">
-          {Array.from({ length: slots }, (_, i) => {
-            const a = ((-90 + (360 * i) / slots) * Math.PI) / 180;
-            return (
-              <circle
-                key={String(i)}
-                cx={50 + 46 * Math.cos(a)}
-                cy={50 + 46 * Math.sin(a)}
-                r="3.4"
-                className={i < s.running && !stale ? 'is-on' : undefined}
-              />
-            );
-          })}
-        </svg>
-        <span className="sup-hub-core">
-          <Icon name="sparkles" size={22} />
-          <strong>Supervisor</strong>
-          <span className="sup-hub-word">{stale ? 'Unknown' : word.word}</span>
-          <span className="sup-hub-sub">
-            {stale ? 'Last known' : ''} {s.running} of {slots} running
-          </span>
+    <>
+      <fieldset className="workflow-supervisor" aria-label={`Supervisor: ${word.word}`}>
+        <span>Supervisor</span>
+        <strong>{stale ? 'Unknown' : word.word}</strong>
+        <span>
+          {stale ? 'Last known ' : ''}
+          {s.running} of {s.max_concurrent} running
         </span>
       </fieldset>
-      <ul className="sup-map-nodes" aria-label="Flows the Supervisor runs">
-        {nodes.map((k, i) => {
-          const [x, y] = spot(i, nodes.length);
-          const style = { '--x': `${x}%`, '--y': `${y}%` } as CSSProperties;
-          if (k === '+')
-            return (
-              <li key="+" className="sup-node is-add" style={style}>
-                <Link to="/start" className="sup-node-link">
-                  <span className="sup-node-add" aria-hidden="true">
-                    +
-                  </span>
-                  <span className="sup-node-name">Add a flow</span>
-                  <span className="sup-node-meta">The Supervisor runs it with the rest</span>
-                </Link>
-              </li>
-            );
-          const fi = s.flows.findIndex((x) => x.key === k);
-          const f = s.flows[fi];
-          const p = stale
+      <ul className="workflow-orbits" aria-label="Flows the Supervisor runs">
+        {s.flows.map((flow, index) => {
+          const position = stale
             ? { at: 0, state: 'unknown' as const, word: 'Unknown' }
-            : positionOf(f, counts?.byFlow[k]);
+            : positionOf(flow, counts?.byFlow[flow.key]);
           return (
-            <li key={k} className={`sup-node is-${p.state}`} style={style}>
-              <Link to={flowHref(k)} className="sup-node-link">
-                <FlowRing hue={hueOf(fi)} at={p.at} state={p.state} size={76} stages={FLOW_STAGES} title="" />
-                <span className="sup-node-name">{f.name}</span>
-                <span className="sup-node-meta">
-                  {p.word} · {DIAL[f.dial]}
-                </span>
+            <li key={flow.key}>
+              <Link
+                to={flowHref(flow.key)}
+                className={`workflow-orbit is-${position.state}`}
+                style={{ '--orbit-hue': `var(--flow-${hueOf(index)})` } as CSSProperties}
+              >
+                <FlowRing
+                  hue={hueOf(index)}
+                  at={position.at}
+                  state={position.state}
+                  size={150}
+                  stages={FLOW_STAGES}
+                  label={initials(flow.name)}
+                  title=""
+                />
+                <span className="workflow-orbit-name">{flow.name}</span>
+                <span className={`workflow-orbit-state fs-${position.state}`}>{position.word}</span>
+                <span className="workflow-orbit-dial">{DIAL[flow.dial]}</span>
               </Link>
             </li>
           );
         })}
+        <li>
+          <Link to="/start" className="workflow-orbit workflow-orbit-add">
+            <span className="workflow-add-ring" aria-hidden="true">
+              +
+            </span>
+            <span className="workflow-orbit-name">Add a flow</span>
+          </Link>
+        </li>
       </ul>
-    </div>
+    </>
   );
 }
+
+const FILTERS = [
+  ['all', 'All'],
+  ['waiting', 'Needs you'],
+  ['running', 'Running'],
+  ['problem', 'Problems'],
+] as const;
+type WorkflowFilter = (typeof FILTERS)[number][0];
 
 /** Each flow as a line through its five stages, with the reason it is where it is. */
 function EveryFlow({
@@ -368,6 +315,14 @@ function EveryFlow({
   counts: DraftCounts | null;
   loading: boolean;
 }) {
+  const [filter, setFilter] = useState<WorkflowFilter>('all');
+  const matches = (flow: SupervisorFlow, category: WorkflowFilter) => {
+    if (category === 'all') return true;
+    const position = positionOf(flow, counts?.byFlow[flow.key]);
+    return category === 'waiting'
+      ? position.state === 'waiting' || (counts?.byFlow[flow.key]?.ready ?? 0) > 0
+      : position.state === category;
+  };
   if (!sup)
     return (
       <p className="small muted">
@@ -380,30 +335,42 @@ function EveryFlow({
         No flows yet. <Link to="/setup">Add your first flow</Link>.
       </p>
     );
+  const shown = sup.flows.filter((flow) => matches(flow, filter));
   return (
-    <div className="flow-map flows-home-map">
-      <StageHeader stages={FLOW_STAGES} />
-      <ul className="flows-home-lines" aria-label="Flows">
-        {sup.flows.map((f, i) => {
-          const c = counts?.byFlow[f.key];
-          const p = positionOf(f, c);
-          return (
-            <li key={f.key}>
-              <FlowLine
-                name={f.name}
-                meta={f.reason || undefined}
-                hue={hueOf(i)}
-                at={p.at}
-                state={p.state}
-                word={p.word}
-                stages={FLOW_STAGES}
-                when={c ? `${c.sent} sent · ${c.replied} replied` : undefined}
-                to={flowHref(f.key)}
-              />
-            </li>
-          );
-        })}
-      </ul>
+    <div className="workflow-map-section">
+      <fieldset className="workflow-filters" aria-label="Show workflows">
+        {FILTERS.map(([key, label]) => (
+          <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {label} <span>{sup.flows.filter((flow) => matches(flow, key)).length}</span>
+          </button>
+        ))}
+      </fieldset>
+      <div className="flow-map flows-home-map">
+        <StageHeader stages={FLOW_STAGES} />
+        <ul className="flows-home-lines" aria-label="Flows">
+          {shown.map((f) => {
+            const i = sup.flows.findIndex((flow) => flow.key === f.key);
+            const c = counts?.byFlow[f.key];
+            const p = positionOf(f, c);
+            return (
+              <li key={f.key}>
+                <FlowLine
+                  name={f.name}
+                  meta={f.reason || undefined}
+                  hue={hueOf(i)}
+                  at={p.at}
+                  state={p.state}
+                  word={p.word}
+                  stages={FLOW_STAGES}
+                  when={c ? `${c.sent} sent · ${c.replied} replied` : undefined}
+                  to={flowHref(f.key)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        {shown.length === 0 && <p className="flow-map-empty">No workflows match this filter.</p>}
+      </div>
     </div>
   );
 }
