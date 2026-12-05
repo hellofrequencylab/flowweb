@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 211,
+    "row_count": 212,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 116
+    "new_core_rows": 117
   },
   "rows": [
     {
@@ -7356,6 +7356,49 @@
         "FW-C-150",
         "FW-C-079"
       ]
+    },
+    {
+      "id": "FW-C-213",
+      "title": "Writers can enable Writers Block, keep private pieces and export after disabling it",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [],
+      "description": "Integrate the owner-supplied Writers Block handoff into hosted FlowWeb. Owner/admin activation is per business. Only each author can read their private drafts and revisions. Built-in coaching needs no provider credentials; external coaching requires explicit opt-in. Preserve draft export after the business disables the app. Release web and API together after isolated staging verification.",
+      "acceptance": [
+        "Apps catalog enables and disables Writers Block only for authorized managers",
+        "Private pieces persist and reopen within the selected business and author",
+        "Coaching modes and anchored proposals preserve newer edits and reject stale revisions",
+        "Disabled apps retain author read/export access and deny writes/coaching",
+        "Hosted auth/account dispatch and existing console privacy behavior remain covered"
+      ],
+      "verify_probe": "pnpm probe ui/writers-block",
+      "files_hint": [
+        "api/v1.mjs",
+        "hosted/server/writers-block.mjs",
+        "hosted/server/writers-block.test.mjs",
+        "hosted/server/writing-coach.mjs",
+        "hosted/server/writing-coach.test.mjs",
+        "hosted/server/writing-coach-model.mjs",
+        "hosted/server/writing-coach-model.test.mjs",
+        "hosted/supabase/migrations/0017_flowweb_apps_writers_block.sql",
+        "hosted/test/writers-block-db.test.mjs",
+        "packages/web/src/apps/",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/console/console-model.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/test/apps-catalog.test.tsx",
+        "packages/web/test/writers-block.test.tsx",
+        "packages/web/test/writers-block-console.test.ts"
+      ],
+      "origin": "new Core row"
     }
   ]
 }
