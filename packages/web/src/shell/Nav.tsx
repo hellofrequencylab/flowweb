@@ -40,6 +40,7 @@ export function TopNav() {
             <Link
               to={i.to}
               title={i.label}
+              aria-label={i.label}
               className="nav-pill"
               aria-current={active(loc.path, i.to) ? 'page' : undefined}
             >
