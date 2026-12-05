@@ -174,3 +174,14 @@ button.org-card[aria-pressed="true"] {
     order: -1;
   }
 }
+
+.team-field, .team-fields, .team-fields label { display: grid; gap: 0.4rem; }
+.team-field { max-width: 20rem; margin-block-end: 1rem; }
+.team-roster, .team-branch { display: grid; gap: 0.65rem; }
+.team-branch { list-style: none; margin: 0; padding: 0; }
+.team-branch .team-branch { margin-block-start: 0.55rem; padding-inline-start: min(1rem, 2vw); }
+.team-row, .team-roster .panel { padding: 0.75rem; }
+.team-row { display: grid; gap: 0.5rem; }
+.team-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.team-fields { max-width: 30rem; }
+.team-fields :is(input, textarea, select) { max-width: 100%; }

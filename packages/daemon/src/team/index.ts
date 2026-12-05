@@ -148,7 +148,7 @@ export function teamView(
 }
 
 /** The Owner renames an agent or changes its voice: a string sets it, null restores the default. */
-export function setTeamMember(w: Writer, team: string, role: string, body: Record<string, unknown>) {
+function setLegacyMember(w: Writer, team: string, role: string, body: Record<string, unknown>) {
   const keys = new Set(['main', ...brandsOf(w).map(teamKeyOf)]);
   if (!keys.has(team)) throw new TeamError('NOT_FOUND', `no team named ${team}`);
   if (!ROLES.some((r) => r.id === role)) throw new TeamError('NOT_FOUND', `no agent named ${role}`);
@@ -203,6 +203,187 @@ export function setTeamMember(w: Writer, team: string, role: string, body: Recor
       idempotency_key: `${TEAM_SETTINGS_KEY}:${version}`,
       payload: { setting: TEAM_SETTINGS_KEY, version, team, role, ...change },
     });
+    return { changed: true };
+  });
+}
+
+const MEMBERSHIP_KEY = 'team_membership';
+const MEMBER_KEY = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const CORE = new Map([
+  ['ceo', 'CEO'],
+  ['coo', 'COO'],
+  ['cfo', 'CFO'],
+  ['cmo', 'CMO'],
+  ['cro', 'CRO'],
+  ['cco', 'CCO'],
+  ['cto', 'CTO'],
+]);
+const DEFAULT_ENABLED = new Set(['ceo', 'coo', 'cfo']);
+
+type Membership = {
+  title?: string;
+  enabled?: boolean;
+  reports_to?: string | null;
+  theme?: string | null;
+};
+type MembershipSettings = Record<string, Record<string, Membership>>;
+const object = (value: unknown): Record<string, unknown> | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+const own = <T>(record: Record<string, T>, key: string) =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
+function membershipOf(r: Reader): MembershipSettings {
+  return (object(setting(r, MEMBERSHIP_KEY)?.teams) ?? {}) as MembershipSettings;
+}
+
+function roster(store: MembershipSettings, key: string, overrides: TeamSettings['teams'][string]) {
+  const members = own(store, key) ?? {};
+  const ids = new Set([...CORE.keys(), ...Object.keys(members)]);
+  return [...ids].map((id) => {
+    const saved = own(members, id);
+    const title = CORE.get(id) ?? saved?.title ?? id;
+    const legacy = own(overrides, id);
+    return {
+      id,
+      title,
+      name: legacy?.name ?? title,
+      voice: legacy?.voice ?? null,
+      enabled: saved?.enabled ?? DEFAULT_ENABLED.has(id),
+      reports_to: saved?.reports_to ?? null,
+      theme: saved?.theme ?? null,
+    };
+  });
+}
+
+export function membershipView(r: Reader) {
+  const store = membershipOf(r);
+  const overrides = readTeamSettings(r).teams;
+  const make = (key: string, brand: string | null) => ({
+    key,
+    brand,
+    label: brand ?? 'Your team',
+    members: roster(store, key, own(overrides, key) ?? {}),
+  });
+  return { teams: [make('main', null), ...brandsOf(r).map((brand) => make(teamKeyOf(brand), brand))] };
+}
+
+export function setTeamMember(w: Writer, team: string, role: string, body: Record<string, unknown>) {
+  const keys = new Set(['main', ...brandsOf(w).map(teamKeyOf)]);
+  if (!keys.has(team) || !MEMBER_KEY.test(role)) throw new TeamError('NOT_FOUND', 'Unknown team or role');
+  const fields = ['title', 'enabled', 'reports_to', 'settings', 'name', 'voice'];
+  if (!Object.keys(body).length || Object.keys(body).some((key) => !fields.includes(key)))
+    throw new TeamError('INVALID', 'Send a supported member update');
+  if (!['title', 'enabled', 'reports_to', 'settings'].some((key) => key in body)) {
+    const members = own(membershipOf(w), team) ?? {};
+    return CORE.has(role) || !Object.hasOwn(members, role)
+      ? setLegacyMember(w, team, role, body)
+      : updateMembership(w, team, role, { settings: body });
+  }
+  if ('name' in body || 'voice' in body)
+    throw new TeamError('INVALID', 'Use the settings object for profile changes');
+  return updateMembership(w, team, role, body);
+}
+
+function updateMembership(w: Writer, team: string, role: string, body: Record<string, unknown>) {
+  return w.transaction((tx) => {
+    const store = membershipOf(tx);
+    const existing = own(store, team) ?? {};
+    const previous = own(existing, role);
+    const custom = !CORE.has(role);
+    if (custom && !previous && !('title' in body)) throw new TeamError('NOT_FOUND', 'Unknown role');
+    if (
+      'title' in body &&
+      (!custom || typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 80)
+    )
+      throw new TeamError('INVALID', 'Use a custom role title of 1 to 80 characters');
+    if ('enabled' in body && typeof body.enabled !== 'boolean')
+      throw new TeamError('INVALID', 'Enabled must be a boolean');
+    if (
+      'reports_to' in body &&
+      body.reports_to !== null &&
+      (typeof body.reports_to !== 'string' || !MEMBER_KEY.test(body.reports_to))
+    )
+      throw new TeamError('INVALID', 'Choose a role on this team or no manager');
+
+    const next: Membership = { ...previous };
+    if (typeof body.title === 'string') next.title = body.title.trim();
+    if (typeof body.enabled === 'boolean') next.enabled = body.enabled;
+    if ('reports_to' in body) next.reports_to = body.reports_to as string | null;
+    const profiles = readTeamSettings(tx);
+    const teamProfiles = own(profiles.teams, team) ?? {};
+    const priorProfile = own(teamProfiles, role);
+    const profile = { ...priorProfile };
+    if ('settings' in body) {
+      const settings = object(body.settings);
+      if (
+        !(next.enabled ?? DEFAULT_ENABLED.has(role)) ||
+        !settings ||
+        !Object.keys(settings).length ||
+        Object.keys(settings).some((key) => !['name', 'voice', 'theme'].includes(key))
+      )
+        throw new TeamError('INVALID', 'Choose settings for an enabled role');
+      for (const [field, limit] of [
+        ['name', MAX_NAME],
+        ['voice', MAX_VOICE],
+        ['theme', 80],
+      ] as const) {
+        if (!(field in settings)) continue;
+        const value = settings[field];
+        if (value !== null && (typeof value !== 'string' || !value.trim() || value.trim().length > limit))
+          throw new TeamError('INVALID', `${field} must be text of 1 to ${limit} characters, or null`);
+        if (field === 'theme') next.theme = typeof value === 'string' ? value.trim() : null;
+        else if (typeof value === 'string') profile[field] = value.trim();
+        else delete profile[field];
+      }
+    }
+
+    const updated = { ...store, [team]: { ...existing, [role]: next } };
+    const byId = new Map(roster(updated, team, teamProfiles).map((entry) => [entry.id, entry]));
+    const visited = new Set([role]);
+    let manager = next.reports_to;
+    while (manager) {
+      const entry = byId.get(manager);
+      if (!entry || visited.has(manager))
+        throw new TeamError('INVALID', 'Reporting lines must stay within the team without cycles');
+      visited.add(manager);
+      manager = entry.reports_to;
+    }
+    const membershipChanged = JSON.stringify(next) !== JSON.stringify(previous ?? {});
+    const profileChanged = JSON.stringify(profile) !== JSON.stringify(priorProfile ?? {});
+    if (!membershipChanged && !profileChanged) return { changed: false };
+
+    let actor: { kind: ActorKind; id: string };
+    try {
+      actor = ownerActor(tx);
+    } catch {
+      actor = { kind: 'system', id: 'fwd' };
+    }
+    const write = (key: string, value: object) => {
+      tx.run(
+        `INSERT INTO settings(key, value, trust_tier, description, updated_by) VALUES (?, ?, 1, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, version = version + 1,
+           updated_by = excluded.updated_by, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+        [key, JSON.stringify(value), 'Agent team configuration', actor.id],
+      );
+      const version = tx.get<{ version: number }>('SELECT version FROM settings WHERE key = ?', [
+        key,
+      ])!.version;
+      tx.appendEvent({
+        type: 'system.config_changed',
+        actor_kind: actor.kind,
+        actor_id: actor.id,
+        idempotency_key: `${key}:${version}`,
+        payload: { setting: key, version, team, role },
+      });
+    };
+    if (membershipChanged) write(MEMBERSHIP_KEY, { teams: updated });
+    if (profileChanged) {
+      profiles.teams = { ...profiles.teams, [team]: { ...teamProfiles, [role]: profile } };
+      write(TEAM_SETTINGS_KEY, profiles);
+    }
     return { changed: true };
   });
 }
