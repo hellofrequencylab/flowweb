@@ -100,7 +100,7 @@
 
 @media (min-width: 640px) and (max-width: 999px) {
   .topbar-row {
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
   .topnav {
     flex: none;

@@ -5,12 +5,14 @@ import { Link, useRouter } from './router';
 import { tabOf } from './routes';
 
 type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean };
+const TEAM: NavItem = { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' };
 const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
 
 const ITEMS: NavItem[] = [
   { to: '/', label: 'Flow', short: 'Flow', icon: 'flows' },
   { to: '/inbox', label: 'Needs you', short: 'Needs you', icon: 'inbox', count: true },
   { to: '/runs', label: 'Results', short: 'Results', icon: 'runs' },
+  TEAM,
   ...(HOSTED ? [APPS] : []),
 ];
 
@@ -56,17 +58,18 @@ export function TopNav() {
   );
 }
 
-/** Bottom tab bar on phones, with a dedicated Apps tab on the hosted site. */
+/** Phone navigation keeps Team visible, alongside Apps on the hosted site. */
 export function BottomNav() {
   const { loc } = useRouter();
   const tabs: NavItem[] = [
     ...ITEMS.slice(0, 2),
+    TEAM,
     ...(HOSTED ? [APPS] : []),
     { to: '/more', label: 'More', short: 'More', icon: 'more' },
   ];
   const moreActive =
     tabOf(loc.path) === '/hood' ||
-    ['/settings', '/setup', '/more', '/team', '/site'].some((p) => loc.path.startsWith(p));
+    ['/settings', '/setup', '/more', '/site'].some((p) => loc.path.startsWith(p));
   return (
     <nav
       className="bottomnav"

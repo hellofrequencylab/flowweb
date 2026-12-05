@@ -1,8 +1,12 @@
+import { useRef, useState } from 'react';
+import { Dialog } from '../shell/KillSwitch';
 import { useWritingEditor, type WritingEditorOptions } from './useWritingEditor';
 import { WritingCoach } from './WritingCoach';
 import { briefFields } from './writing-model';
 
 export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { onBack: () => void }) {
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const discardCancel = useRef<HTMLButtonElement>(null);
   const { modelAvailable } = options;
   const editor = useWritingEditor(options);
   const {
@@ -39,6 +43,12 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
     exportBusy,
     exportPiece,
   } = editor;
+
+  function closeDiscard() {
+    discardCancel.current?.closest('dialog')?.close();
+    setDiscardOpen(false);
+  }
+
   return (
     <div className="wb stack-lg">
       <button
@@ -110,17 +120,7 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
             <button type="button" className="btn" onClick={downloadUnsaved}>
               Download unsaved edits
             </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={copying}
-              onClick={() => {
-                if (window.confirm('Discard your unsaved edits and open the saved version?')) {
-                  discardUnsaved();
-                  onBack();
-                }
-              }}
-            >
+            <button type="button" className="btn" disabled={copying} onClick={() => setDiscardOpen(true)}>
               Discard edits and return to pieces
             </button>
           </div>
@@ -309,6 +309,28 @@ export function WritingEditor({ onBack, ...options }: WritingEditorOptions & { o
         </section>
         <WritingCoach editor={editor} editable={writeAccess} modelAvailable={modelAvailable} />
       </div>
+      {discardOpen && (
+        <Dialog label="Discard unsaved edits" onClose={closeDiscard}>
+          <h2>Discard unsaved edits?</h2>
+          <p>This removes the unsaved changes from this browser.</p>
+          <div className="dialog-actions">
+            <button type="button" className="btn" ref={discardCancel} onClick={closeDiscard}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                closeDiscard();
+                discardUnsaved();
+                onBack();
+              }}
+            >
+              Discard unsaved edits
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

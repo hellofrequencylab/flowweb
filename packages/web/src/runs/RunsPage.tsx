@@ -16,7 +16,8 @@ const FILTERS: Record<string, { label: string; match: (s: RunStatus) => boolean 
     label: 'Active',
     match: (s) => ['queued', 'starting', 'running', 'paused', 'checking'].includes(s),
   },
-  succeeded: { label: 'Succeeded', match: (s) => s === 'artifact_verified' || s === 'finished_unchecked' },
+  succeeded: { label: 'Checked', match: (s) => s === 'artifact_verified' },
+  unchecked: { label: 'Not checked yet', match: (s) => s === 'finished_unchecked' },
   failed: { label: 'Failed', match: (s) => ['failed', 'timed_out', 'claimed_unverified'].includes(s) },
   halted: { label: 'Halted by you', match: (s) => s === 'halted' },
   cancelled: { label: 'Cancelled', match: (s) => s === 'cancelled' },
@@ -89,6 +90,7 @@ export function RunsPage() {
   const TONES: Record<string, Slice['tone']> = {
     active: 'active',
     succeeded: 'ok',
+    unchecked: 'neutral',
     failed: 'fail',
     halted: 'stop',
     cancelled: 'neutral',
@@ -108,7 +110,7 @@ export function RunsPage() {
   return (
     <>
       <PageHead
-        title={<>Runs</>}
+        title={<>Results</>}
         lede={
           <>
             Every agent run and flow run, live and finished.
