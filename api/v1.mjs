@@ -1,6 +1,6 @@
 // Hosted /v1 for the FlowWeb web UI (Vercel Function). See hosted/README.md.
 //
-// This is not fwd. It serves a read-only mirror of the Owner's local fwd, pushed by the relay.
+// It serves a read-only mirror of the Owner's local fwd, pushed by the relay, and hosted app routes.
 // It holds no secrets: it forwards the signed-in Owner's own Supabase token to PostgREST, and
 // row-level security decides what that token may read. Writes that only fwd can make (approve,
 // kill switch, answer a card) are refused with 501 and a reason, never faked. The exceptions are the
@@ -12,6 +12,7 @@ import { answerConsole } from '../hosted/server/console.mjs';
 import { requestOf } from '../hosted/server/requests.mjs';
 import { approvalRefusal, siteApprovalOf } from '../hosted/server/sites.mjs';
 import { nodeFromPrompt } from '../hosted/server/start.mjs';
+import { hostedAppRoutes } from '../hosted/server/writers-block.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ROLE_SET = new Set(['owner', 'admin', 'helper', 'viewer']);
@@ -223,6 +224,10 @@ async function handle(request) {
   if (path === '/accounts' && method === 'GET') return ok(200, accounts);
   const handled = await accountRoutes(request, method, path, token, account);
   if (handled) return handled;
+  const app = await hostedAppRoutes({ request, method, path, params, token, account, supa, ok, err }).catch(() =>
+    err(502, 'internal', 'Could not reach the hosted app service.'),
+  );
+  if (app) return app;
 
   if (path === '/session') {
     if (method === 'DELETE') return new Response(null, { status: 204 });
