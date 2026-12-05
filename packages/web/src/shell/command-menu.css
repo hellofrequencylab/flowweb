@@ -1,0 +1,105 @@
+.command-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  min-width: 240px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-soft);
+  color: var(--text-tertiary);
+  font: var(--type-small);
+  cursor: pointer;
+}
+.command-trigger-label {
+  flex: 1;
+  text-align: left;
+}
+.command-trigger kbd {
+  padding: 5px 7px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font: var(--weight-medium) 11px / 1 var(--font-sans);
+}
+.command-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(640px, calc(100dvh - 48px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-flow);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-overlay);
+  overflow: auto;
+}
+.command-search {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background: var(--surface-raised);
+  box-shadow: 0 1px 0 var(--border-subtle);
+}
+.command-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+.command-results {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-5);
+  list-style: none;
+}
+.command-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: var(--hit-min);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.command-result:hover,
+.command-result:focus-visible {
+  background: var(--surface-selected);
+}
+.command-result > :last-child {
+  margin-left: auto;
+  color: var(--text-tertiary);
+}
+.command-empty,
+.command-hint {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+}
+@media (max-width: 1439px) {
+  .command-trigger {
+    min-width: 0;
+  }
+  .command-trigger-label {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .command-trigger {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 999px) {
+  .topnav [data-secondary="true"] {
+    display: none;
+  }
+}

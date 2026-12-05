@@ -36,7 +36,7 @@ export function TopNav() {
     <nav className="topnav" aria-label="Main">
       <ul>
         {ITEMS.map((i) => (
-          <li key={i.to}>
+          <li key={i.to} data-secondary={i.to === '/team' || i.to === '/hood'}>
             <Link to={i.to} className="nav-pill" aria-current={active(loc.path, i.to) ? 'page' : undefined}>
               <Icon name={i.icon} size={16} />
               <span className="nav-full">{i.label}</span>
@@ -62,7 +62,11 @@ export function BottomNav() {
     tabOf(loc.path) === '/hood' ||
     ['/settings', '/setup', '/more', '/team', '/site'].some((p) => loc.path.startsWith(p));
   return (
-    <nav className="bottomnav" aria-label="Main">
+    <nav
+      className="bottomnav"
+      aria-label="Main"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
+    >
       <ul>
         {tabs.map((i) => (
           <li key={i.to} style={{ display: 'contents' }}>
@@ -86,6 +90,10 @@ export function BottomNav() {
 
 export function MorePage() {
   const items: { to: string; label: string; desc: string; icon: IconName }[] = [
+    { to: '/runs', label: 'Runs and results', desc: 'Completed and current work', icon: 'runs' },
+    { to: '/ledger', label: 'Logs', desc: 'The record of work', icon: 'logs' },
+    { to: '/projects', label: 'Projects', desc: 'Projects your agents work on', icon: 'file' },
+    { to: '/spend', label: 'Spend', desc: 'Usage and budgets', icon: 'spend' },
     {
       to: '/team',
       label: 'Your team',
