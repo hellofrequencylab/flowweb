@@ -24,6 +24,7 @@ import { TablePage } from '../table/TablePage';
 import { useWaiting } from '../table/waiting';
 import { TeamPage } from '../team/TeamPage';
 import { PageHead } from '../ui-kit/page';
+import { CommandMenu } from './CommandMenu';
 import { Footer } from './Footer';
 import { GlobalBanner } from './GlobalBanner';
 import { KillDialog } from './KillSwitch';
@@ -49,7 +50,19 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
   const { loc, go } = useRouter();
   const { prefs, set } = usePrefs();
   const [sheet, setSheet] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [killOpen, setKillOpen] = useState(false);
+
+  useEffect(() => {
+    function search(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      if (document.querySelector('dialog[open]') && !commandOpen) return;
+      event.preventDefault();
+      setCommandOpen((open) => !open);
+    }
+    window.addEventListener('keydown', search);
+    return () => window.removeEventListener('keydown', search);
+  }, [commandOpen]);
 
   // Title tells the Owner when something needs them, without nagging.
   const waiting = useWaiting().total ?? 0;
@@ -168,7 +181,7 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <StatusStrip onStop={() => setKillOpen(true)} />
+      <StatusStrip onStop={() => setKillOpen(true)} onCommand={() => setCommandOpen(true)} />
       <div className="banner-area">
         <GlobalBanner />
       </div>
@@ -177,6 +190,7 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       </main>
       <Footer />
       <BottomNav />
+      {commandOpen && <CommandMenu onClose={() => setCommandOpen(false)} />}
       {sheet && <ShortcutSheet onClose={() => setSheet(false)} />}
       {killOpen && <KillDialog onClose={() => setKillOpen(false)} />}
     </div>
