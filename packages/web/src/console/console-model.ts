@@ -4,6 +4,8 @@ import { looksLikeSecret } from '../setup/assistant';
 import { type Route, routeOf } from '../shell/routes';
 
 const NAMES: Record<Route, string> = {
+  apps: 'Apps',
+  'writers-block': 'Writers Block',
   today: 'Home',
   inbox: 'Needs you',
   card: 'A decision',
@@ -44,6 +46,9 @@ const MAX_TEXT = 4000;
 
 /** What the page shows, read from the screen: its heading and visible text, with key-shaped words hidden. */
 export function readPage(): { heading: string; text: string } {
+  if (window.location.pathname.replace(/\/+$/, '') === '/apps/writers-block') {
+    return { heading: 'Writers Block', text: '' };
+  }
   const main = document.querySelector<HTMLElement>('#main') ?? document.querySelector<HTMLElement>('main');
   if (!main) return { heading: '', text: '' };
   const heading = main.querySelector('h1')?.textContent?.trim() ?? '';
