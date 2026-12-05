@@ -65,6 +65,14 @@ function workspace() {
 describe('Deep water command search', () => {
   it('opens from the header, filters Apps, and navigates on Enter', async () => {
     workspace();
+    const primary = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
+    expect(
+      within(primary)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/', '/inbox', '/runs', '/apps']);
+    expect(within(primary).getByRole('link', { name: /^Flow\b/ })).toBeTruthy();
+    expect(within(primary).getByRole('link', { name: /^Results\b/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Search FlowWeb' }));
     const dialog = screen.getByRole('dialog', { name: 'Search FlowWeb' });
     const search = within(dialog).getByRole('searchbox', { name: 'Find a page or flow' });

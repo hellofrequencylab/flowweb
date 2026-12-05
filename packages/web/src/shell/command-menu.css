@@ -99,7 +99,43 @@
 }
 
 @media (min-width: 640px) and (max-width: 999px) {
-  .topnav [data-secondary="true"] {
+  .topbar-row {
+    gap: var(--space-4);
+  }
+  .topnav {
+    flex: none;
+    margin-left: 0;
+    overflow: visible;
+  }
+  .topnav .nav-pill {
+    position: relative;
+    justify-content: center;
+    width: var(--hit-min);
+    padding: 0;
+  }
+  .topnav .nav-full {
+    display: none;
+  }
+  .topnav .nav-short {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topnav .count {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+  }
+  .command-trigger {
+    justify-content: center;
+    width: 38px;
+    padding: 0;
+  }
+  .command-trigger kbd {
     display: none;
   }
 }
