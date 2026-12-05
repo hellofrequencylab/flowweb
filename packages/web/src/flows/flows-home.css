@@ -1,7 +1,7 @@
 /* Home: the Supervisor at the centre, its flows around it. Tokens only (check:tokens). */
 .flows-home {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-10);
 }
 .flows-home .page-head {
   margin-bottom: 0;
@@ -33,7 +33,10 @@
 .flows-home-lines {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-flow);
+  background: var(--texture-waves), var(--flow-ground);
+  box-shadow: var(--shadow-card);
 }
 
 /* ---------- Supervisor map ---------- */
@@ -41,8 +44,7 @@
   position: relative;
   min-height: 520px;
   border-radius: var(--radius-flow);
-  background: var(--texture-waves), var(--surface-sheen), var(--flow-ground);
-  box-shadow: var(--shadow-card);
+  background: var(--texture-waves);
   overflow: hidden;
 }
 .sup-map-lines {
@@ -205,6 +207,12 @@
 
 /* Phone and narrow tablet: the map becomes a column under the hub, joined by one line. */
 @media (max-width: 767px) {
+  .flows-home {
+    gap: var(--space-8);
+  }
+  .flows-home-lines {
+    padding: var(--space-4);
+  }
   .sup-map {
     min-height: 0;
     padding: var(--space-6) var(--space-4);
