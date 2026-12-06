@@ -18,6 +18,9 @@
 .needs-queue {
   position: sticky;
   top: 88px;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  padding: var(--space-2);
   display: grid;
   gap: var(--space-8);
   min-width: 0;
@@ -80,12 +83,39 @@
   max-height: 300px;
   border-radius: var(--radius-sm);
 }
+
+.needs-review .viewer-head h3 {
+  font: var(--weight-light) 32px / 1.1 var(--font-display);
+  letter-spacing: -0.025em;
+}
+.needs-review .email-queue-composer input:not([type]) {
+  font: var(--type-body);
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-inset);
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
+}
+.needs-review .email-queue-composer input:not([type]):focus {
+  outline: none;
+  background: var(--surface-raised);
+  box-shadow:
+    inset 0 0 0 1.5px var(--harbor-500),
+    0 0 0 4px var(--active-bg);
+}
+
 @media (max-width: 1099px) {
   .needs-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .needs-queue {
-    position: static;
+    position: relative;
+    top: auto;
+    max-height: none;
+    overflow-y: visible;
     display: flex;
     gap: var(--space-6);
     overflow-x: auto;
@@ -99,6 +129,7 @@
   }
   .needs-queue .overline {
     position: absolute;
+    inset: 0 auto auto 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
@@ -117,6 +148,9 @@
   }
 }
 @media (max-width: 639px) {
+  .needs-review .viewer-head h3 {
+    font-size: 26px;
+  }
   .needs-shortcuts {
     display: none;
   }

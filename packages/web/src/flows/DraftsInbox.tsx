@@ -251,6 +251,15 @@ export function DraftsInbox({
   const all = res.data?.drafts ?? [];
   const ready = all.filter((d) => stateOf(d) === 'Ready').length;
   const cliOnly = res.error instanceof ApiError && res.error.status === 403;
+  const composer =
+    flow === 'email-queue' ? (
+      <EmailQueueComposer
+        onStaged={(draftId) => {
+          setStagedDraftId(draftId);
+          res.reload();
+        }}
+      />
+    ) : null;
   return (
     <section className="panel inbox-panel" aria-labelledby={head}>
       <div className="inbox-head">
@@ -289,13 +298,13 @@ export function DraftsInbox({
         </p>
       ) : (
         <>
-          {flow === 'email-queue' && (
-            <EmailQueueComposer
-              onStaged={(draftId) => {
-                setStagedDraftId(draftId);
-                res.reload();
-              }}
-            />
+          {compact && composer ? (
+            <details className="needs-message-picker">
+              <summary>Write a new email template</summary>
+              {composer}
+            </details>
+          ) : (
+            composer
           )}
           <ResourceView res={res} what="the drafts">
             {(d) =>

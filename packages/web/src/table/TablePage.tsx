@@ -83,7 +83,9 @@ export function TablePage({ cardId }: { cardId?: string }) {
   const selectedFlow = cardId
     ? undefined
     : (inboxFlows.find((flow) => flow.key === flowKey)?.key ??
-      (list.honesty === 'current' && cards.length === 0 ? inboxFlows[0]?.key : undefined));
+      (list.honesty === 'current' && cards.length === 0 && messages !== null && messages > 0
+        ? inboxFlows[0]?.key
+        : undefined));
   const selected = selectedFlow ? undefined : (cardId ?? cards[0]?.id);
   const idx = cards.findIndex((card) => card.id === selected);
   const queue: QueueItem[] = [
