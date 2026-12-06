@@ -1,0 +1,126 @@
+.needs-page {
+  display: grid;
+  gap: var(--space-8);
+}
+.needs-page .page-head {
+  margin-bottom: 0;
+}
+.needs-shortcuts {
+  margin: 0;
+  white-space: nowrap;
+}
+.needs-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-8);
+}
+.needs-queue {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.needs-queue .queue-item {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+}
+.needs-queue .queue-item[aria-current="true"] {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+}
+.needs-queue .queue-item::before {
+  content: none;
+}
+.needs-queue .queue-item:hover {
+  background: var(--surface-hover);
+  transform: none;
+}
+.needs-queue .queue li + li {
+  margin-top: var(--space-3);
+}
+.needs-review {
+  min-width: 0;
+}
+.needs-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+.needs-review .request {
+  border-radius: 28px;
+}
+.request-consequence {
+  color: var(--waiting-fg);
+  font: var(--weight-medium) var(--text-base) / var(--leading-snug) var(--font-sans);
+}
+.needs-review .evidence-col {
+  margin-top: var(--space-8);
+  min-width: 0;
+}
+.needs-review .inbox-focused {
+  display: block;
+}
+.needs-message-picker {
+  margin-block: var(--space-6);
+}
+.needs-message-picker summary {
+  min-height: var(--hit-min);
+  padding: var(--space-5) 0;
+  cursor: pointer;
+  color: var(--text-link);
+  overflow-wrap: anywhere;
+}
+.needs-message-picker .inbox-list {
+  max-height: 300px;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 1099px) {
+  .needs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .needs-queue {
+    position: static;
+    display: flex;
+    gap: var(--space-6);
+    overflow-x: auto;
+    padding-bottom: var(--space-4);
+  }
+  .needs-queue > section {
+    display: flex;
+    flex: none;
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .needs-queue .overline {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .needs-queue .queue {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .needs-queue .queue li + li {
+    margin-top: 0;
+  }
+  .needs-queue .queue-item {
+    width: 240px;
+    height: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .needs-shortcuts {
+    display: none;
+  }
+  .needs-review .request {
+    padding: var(--space-6);
+  }
+}
