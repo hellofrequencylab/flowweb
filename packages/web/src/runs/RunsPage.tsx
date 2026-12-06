@@ -250,7 +250,13 @@ function ResultFeed({
     <section className="results-feed" aria-label="Recorded results">
       <fieldset className="results-groups" aria-label="Filter results">
         {['', ...groups].map((name) => (
-          <button type="button" key={name} aria-pressed={group === name} onClick={() => setGroup(name)}>
+          <button
+            type="button"
+            key={name}
+            title={name || 'All'}
+            aria-pressed={group === name}
+            onClick={() => setGroup(name)}
+          >
             {name || 'All'}
           </button>
         ))}

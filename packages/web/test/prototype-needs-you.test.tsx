@@ -4,7 +4,12 @@ import { PrefsProvider } from '../src/shell/prefs';
 import { RouterProvider, useRouter } from '../src/shell/router';
 import { TablePage } from '../src/table/TablePage';
 
-const data = vi.hoisted(() => ({ honesty: 'current', messages: 2 as number | null, emptyCards: false }));
+const data = vi.hoisted(() => ({
+  honesty: 'current',
+  messages: 2 as number | null,
+  emptyCards: false,
+  emailQueue: false,
+}));
 const cards = [
   { id: 'first', title: 'First decision', variant: 'approve', created_at: '2026-12-05T08:00:00Z' },
   { id: 'second', title: 'Second decision', variant: 'answer', created_at: '2026-12-05T09:00:00Z' },
@@ -50,10 +55,13 @@ vi.mock('../src/api/resource', () => ({
 }));
 vi.mock('../src/table/waiting', () => ({
   useReadyMessages: () => data.messages,
-  useInboxFlows: () => [
-    { key: 'alpha', title: 'Alpha messages' },
-    { key: 'beta', title: 'Beta messages' },
-  ],
+  useInboxFlows: () =>
+    data.emailQueue
+      ? [{ key: 'email-queue', title: 'Email templates' }]
+      : [
+          { key: 'alpha', title: 'Alpha messages' },
+          { key: 'beta', title: 'Beta messages' },
+        ],
 }));
 vi.mock('../src/flows', async () => ({
   DraftsInbox: (await import('../src/flows/DraftsInbox')).DraftsInbox,
@@ -83,6 +91,7 @@ beforeEach(() => {
   data.honesty = 'current';
   data.messages = 2;
   data.emptyCards = false;
+  data.emailQueue = false;
   history.replaceState(null, '', '/inbox/first');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
@@ -142,6 +151,22 @@ describe('the prototype review queue', () => {
       'Another private message',
     );
     expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+  });
+
+  it('keeps an existing email preview visible while new-template composition starts collapsed', () => {
+    data.emailQueue = true;
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /Email templates/ }));
+    expect(screen.getByRole('heading', { name: 'A private message' })).toBeTruthy();
+    const summary = screen.getByText('Write a new email template');
+    expect(summary.closest('details')?.open).toBe(false);
+    expect(screen.getByRole('textbox', { name: 'Draft name' }).closest('details')).toBe(
+      summary.closest('details'),
+    );
+    fireEvent.click(summary);
+    expect(screen.getByRole('textbox', { name: 'Draft name' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stage draft for Email Studio' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'A private message' })).toBeTruthy();
   });
 
   it('shows a confirmed empty queue while keeping message history selectable', () => {

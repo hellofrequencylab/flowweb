@@ -15,10 +15,12 @@
 }
 .results-groups {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-2);
   width: fit-content;
+  min-width: 0;
   max-width: 100%;
+  overflow-x: auto;
   margin: 0;
   padding: var(--space-2);
   border: 0;
@@ -27,6 +29,11 @@
   box-shadow: var(--shadow-inset);
 }
 .results-groups button {
+  flex: none;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-height: 36px;
   padding: 0 var(--space-6);
   border: 0;
