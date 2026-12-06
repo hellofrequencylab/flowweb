@@ -211,6 +211,9 @@ function CardBody({
 
   return (
     <div className="request-body">
+      <p className="request-consequence">
+        {card.variant === 'approve' ? card.risk.blast_radius || card.ask : card.ask}
+      </p>
       {/* 1. Type and autonomy */}
       <p className="row small">
         <span className="request-reason">
@@ -251,7 +254,6 @@ function CardBody({
       <h2 id="card-heading" className="request-title" tabIndex={-1}>
         {card.variant === 'approve' ? card.headline : card.title}
       </h2>
-      {card.variant !== 'approve' && <p>{card.ask}</p>}
 
       <Resolution card={card} />
       {card.state === 'stale' && card.variant === 'approve' && <StaleChange card={card} />}
