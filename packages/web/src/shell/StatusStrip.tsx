@@ -22,7 +22,7 @@ const CONN: Record<Connection, { word: string; icon: IconName }> = {
  * marked otherwise. Standing conditions (calm mode, budget pause, sandbox)
  * sit on the same line as icons; the words are in a tooltip and the accessible name.
  */
-export function StatusStrip({ onStop }: { onStop: () => void }) {
+export function StatusStrip({ onStop, onCommand }: { onStop: () => void; onCommand: () => void }) {
   const { connection, status, statusAt } = useLive();
   const { prefs } = usePrefs();
   const { loc } = useRouter();
@@ -62,6 +62,11 @@ export function StatusStrip({ onStop }: { onStop: () => void }) {
         </Link>
         <TopNav />
         <span className="spacer" />
+        <button type="button" className="command-trigger" onClick={onCommand} aria-label="Search FlowWeb">
+          <Icon name="search" size={16} />
+          <span className="command-trigger-label">Search or do anything</span>
+          <kbd>⌘K</kbd>
+        </button>
 
         {conditions.length > 0 && (
           <ul className="topbar-conditions" aria-label="Standing conditions">
@@ -88,7 +93,7 @@ export function StatusStrip({ onStop }: { onStop: () => void }) {
           aria-label={`${CONN[connection].word}. ${asof}`}
         >
           <Icon name={CONN[connection].icon} />
-          <span className="hide-narrow">{CONN[connection].word}</span>
+          <span className="visually-hidden">{CONN[connection].word}</span>
         </span>
 
         {s && current && waiting.total !== null && waiting.total > 0 && (
@@ -101,8 +106,11 @@ export function StatusStrip({ onStop }: { onStop: () => void }) {
         <span className="topbar-meta hide-tablet">
           {s?.spend_today && current ? (
             <>
-              <strong>{usd(s.spend_today.usd, s.spend_today.estimated)}</strong> of{' '}
-              {usd(s.spend_today.cap_usd)} today
+              <strong>{usd(s.spend_today.usd, s.spend_today.estimated)}</strong>
+              {typeof s.spend_today.cap_usd === 'number' && Number.isFinite(s.spend_today.cap_usd) && (
+                <> of {usd(s.spend_today.cap_usd)}</>
+              )}{' '}
+              today
             </>
           ) : (
             <>

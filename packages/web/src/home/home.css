@@ -1,4 +1,4 @@
-/* The public homepage and login portal (FW-C-081), Signal look. Cards 12px, inner panes 8px, controls 6px.
+/* The public homepage and login portal share Deep water's light display type and rounded surfaces.
    Motion stops under reduced motion and calm mode (base.css); every section reads the same when still. */
 
 .home {
@@ -132,7 +132,7 @@
 }
 .home-pitch h1 {
   margin: 0;
-  font: 700 clamp(48px, 8.5vw, 104px) / 0.92 var(--font-display);
+  font: var(--weight-light) clamp(34px, 5vw, 52px) / 1.02 var(--font-display);
   letter-spacing: -0.05em;
 }
 .home-pitch h1 .script {
@@ -288,7 +288,7 @@
 .home-end h2 {
   margin: 0 0 var(--space-9);
   max-width: 18ch;
-  font: 700 clamp(32px, 4.6vw, 52px) / 1 var(--font-display);
+  font: var(--weight-regular) clamp(24px, 3vw, 34px) / 1.1 var(--font-display);
   letter-spacing: -0.045em;
 }
 .home-states,
@@ -403,7 +403,7 @@
 .home-step-n {
   display: block;
   margin-bottom: var(--space-6);
-  font: 700 56px / 1 var(--font-display);
+  font: var(--weight-light) var(--text-3xl) / 1 var(--font-display);
   letter-spacing: -0.05em;
   color: var(--text-tertiary);
 }

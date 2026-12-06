@@ -23,7 +23,7 @@
   gap: var(--space-6);
 }
 .org-level > h2 {
-  font-size: var(--type-heading);
+  font: var(--type-heading);
   margin: 0 0 var(--space-3);
 }
 .org-group + .org-group {
@@ -46,13 +46,14 @@
 }
 .org-card {
   display: grid;
-  gap: var(--space-1, 2px);
+  gap: var(--space-3);
   width: 100%;
   text-align: left;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  padding: var(--space-6);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--surface-sheen), var(--surface-raised);
+  box-shadow: var(--shadow-card);
   color: var(--text-primary);
   font: inherit;
 }
@@ -60,23 +61,26 @@ button.org-card {
   cursor: pointer;
 }
 button.org-card:hover {
-  background: var(--surface-hover);
+  background: var(--surface-sheen), var(--surface-hover);
 }
 button.org-card[aria-pressed="true"] {
-  background: var(--surface-selected);
+  background: var(--surface-sheen), var(--surface-selected);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-raised);
 }
 .org-card.is-bench,
 .org-card-building {
   background: var(--surface-sunken);
   border-style: dashed;
+  border-color: var(--border-default);
+  box-shadow: none;
 }
 .org-name {
   font-weight: var(--weight-medium);
 }
 .org-title,
 .org-status {
-  font-size: var(--type-small);
+  font: var(--type-small);
   color: var(--text-secondary);
 }
 .is-bench .org-status {
@@ -97,7 +101,7 @@ button.org-card[aria-pressed="true"] {
 }
 .team-profile-head h2 {
   margin: 0;
-  font-size: var(--type-title);
+  font: var(--type-title);
 }
 .team-profile-head p {
   margin: 0;
@@ -110,8 +114,7 @@ button.org-card[aria-pressed="true"] {
   border-radius: var(--radius-full);
   background: var(--surface-selected);
   color: var(--active-fg);
-  font-family: var(--font-display);
-  font-size: var(--type-heading);
+  font: var(--type-heading);
 }
 .team-says {
   margin: 0;
@@ -125,7 +128,7 @@ button.org-card[aria-pressed="true"] {
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-2) var(--space-3);
   margin: 0;
-  font-size: var(--type-small);
+  font: var(--type-small);
 }
 .team-card dt {
   color: var(--text-tertiary);
@@ -137,7 +140,7 @@ button.org-card[aria-pressed="true"] {
 .team-status,
 .team-fine {
   margin: 0;
-  font-size: var(--type-small);
+  font: var(--type-small);
 }
 .team-fine {
   color: var(--text-tertiary);

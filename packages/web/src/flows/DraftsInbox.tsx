@@ -44,12 +44,14 @@ function Inbox({
   sender,
   selectDraftId,
   onChanged,
+  compact = false,
 }: {
   flow: string;
   drafts: FlowDraft[];
   sender: boolean;
   selectDraftId: string | null;
   onChanged: () => void;
+  compact?: boolean;
 }) {
   const ordered = useMemo(() => inboxOrder(drafts), [drafts]);
   const [filter, setFilter] = useState<Filter>('all');
@@ -97,61 +99,74 @@ function Inbox({
 
   const count = (f: (typeof FILTERS)[number]) => ordered.filter((d) => f.has(stateOf(d))).length;
   const s = selected ? stateOf(selected) : null;
+  const filters = (
+    <fieldset className="inbox-filters">
+      <legend className="visually-hidden">Show drafts</legend>
+      {FILTERS.map((f) => (
+        <button
+          key={f.key}
+          type="button"
+          className={`inbox-filter${filter === f.key ? ' is-on' : ''}`}
+          aria-pressed={filter === f.key}
+          onClick={() => setFilter(f.key)}
+        >
+          {f.label} <span className="inbox-filter-n">{count(f)}</span>
+        </button>
+      ))}
+    </fieldset>
+  );
+  const messageList = (
+    <div
+      ref={listRef}
+      className="inbox-list"
+      role="listbox"
+      aria-label="All drafts"
+      tabIndex={0}
+      aria-activedescendant={selected ? optId(selected) : undefined}
+      onKeyDown={onKey}
+    >
+      {shown.length === 0 && <p className="inbox-none muted">Nothing here.</p>}
+      {shown.map((d) => {
+        const st = stateOf(d);
+        const on = d.id === selected?.id;
+        return (
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the listbox takes the arrow keys for its options
+          <div
+            key={d.id}
+            id={optId(d)}
+            role="option"
+            tabIndex={-1}
+            aria-selected={on}
+            className={`inbox-item${on ? ' is-on' : ''} is-${TONE[st]}`}
+            onClick={() => {
+              setPicked(d.id);
+              listRef.current?.focus();
+            }}
+          >
+            <span className="inbox-item-top">
+              <span className="inbox-item-who">{who(d)}</span>
+              <span className="inbox-item-age">{ageOf(d.sent_at ?? d.created_at)}</span>
+            </span>
+            <span className="inbox-item-subject">{d.subject ?? 'Untitled draft'}</span>
+            <span className="inbox-item-snippet">{snippet(d)}</span>
+            <StatePill s={st} />
+          </div>
+        );
+      })}
+    </div>
+  );
   return (
     <>
-      <fieldset className="inbox-filters">
-        <legend className="visually-hidden">Show drafts</legend>
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`inbox-filter${filter === f.key ? ' is-on' : ''}`}
-            aria-pressed={filter === f.key}
-            onClick={() => setFilter(f.key)}
-          >
-            {f.label} <span className="inbox-filter-n">{count(f)}</span>
-          </button>
-        ))}
-      </fieldset>
-      <div className="inbox">
-        <div
-          ref={listRef}
-          className="inbox-list"
-          role="listbox"
-          aria-label="All drafts"
-          tabIndex={0}
-          aria-activedescendant={selected ? optId(selected) : undefined}
-          onKeyDown={onKey}
-        >
-          {shown.length === 0 && <p className="inbox-none muted">Nothing here.</p>}
-          {shown.map((d) => {
-            const st = stateOf(d);
-            const on = d.id === selected?.id;
-            return (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the listbox takes the arrow keys for its options
-              <div
-                key={d.id}
-                id={optId(d)}
-                role="option"
-                tabIndex={-1}
-                aria-selected={on}
-                className={`inbox-item${on ? ' is-on' : ''} is-${TONE[st]}`}
-                onClick={() => {
-                  setPicked(d.id);
-                  listRef.current?.focus();
-                }}
-              >
-                <span className="inbox-item-top">
-                  <span className="inbox-item-who">{who(d)}</span>
-                  <span className="inbox-item-age">{ageOf(d.sent_at ?? d.created_at)}</span>
-                </span>
-                <span className="inbox-item-subject">{d.subject ?? 'Untitled draft'}</span>
-                <span className="inbox-item-snippet">{snippet(d)}</span>
-                <StatePill s={st} />
-              </div>
-            );
-          })}
-        </div>
+      {!compact && filters}
+      {compact && (
+        <details className="needs-message-picker">
+          <summary>Choose a message{selected ? ` · ${who(selected)}` : ''}</summary>
+          {filters}
+          {messageList}
+        </details>
+      )}
+      <div className={compact ? 'inbox inbox-focused' : 'inbox'}>
+        {!compact && messageList}
         <section className="inbox-viewer" aria-label="Draft viewer">
           {selected && s ? (
             <>
@@ -218,7 +233,15 @@ function SourceLink({ draft }: { draft: FlowDraft }) {
 }
 
 /** The drafts panel on the Flows page: a header with recent activity, then the two-pane inbox. */
-export function DraftsInbox({ flow, title = 'Drafts' }: { flow: string; title?: string }) {
+export function DraftsInbox({
+  flow,
+  title = 'Drafts',
+  compact = false,
+}: {
+  flow: string;
+  title?: string;
+  compact?: boolean;
+}) {
   const res = useResource(`flow-drafts:${flow}`, () => api.flowDrafts(flow), ['runs']);
   // FW-C-071: Approve only when a sender on the Mac reads the outbox; until it is known, assume none.
   const sup = useResource('supervisor', () => api.supervisor(), ['runs', 'cards']);
@@ -228,6 +251,15 @@ export function DraftsInbox({ flow, title = 'Drafts' }: { flow: string; title?: 
   const all = res.data?.drafts ?? [];
   const ready = all.filter((d) => stateOf(d) === 'Ready').length;
   const cliOnly = res.error instanceof ApiError && res.error.status === 403;
+  const composer =
+    flow === 'email-queue' ? (
+      <EmailQueueComposer
+        onStaged={(draftId) => {
+          setStagedDraftId(draftId);
+          res.reload();
+        }}
+      />
+    ) : null;
   return (
     <section className="panel inbox-panel" aria-labelledby={head}>
       <div className="inbox-head">
@@ -266,13 +298,13 @@ export function DraftsInbox({ flow, title = 'Drafts' }: { flow: string; title?: 
         </p>
       ) : (
         <>
-          {flow === 'email-queue' && (
-            <EmailQueueComposer
-              onStaged={(draftId) => {
-                setStagedDraftId(draftId);
-                res.reload();
-              }}
-            />
+          {compact && composer ? (
+            <details className="needs-message-picker">
+              <summary>Write a new email template</summary>
+              {composer}
+            </details>
+          ) : (
+            composer
           )}
           <ResourceView res={res} what="the drafts">
             {(d) =>
@@ -287,6 +319,7 @@ export function DraftsInbox({ flow, title = 'Drafts' }: { flow: string; title?: 
                   drafts={d.drafts}
                   sender={sender}
                   selectDraftId={stagedDraftId}
+                  compact={compact}
                   onChanged={res.reload}
                 />
               )

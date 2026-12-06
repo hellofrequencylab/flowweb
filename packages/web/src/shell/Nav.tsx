@@ -5,17 +5,19 @@ import { Link, useRouter } from './router';
 import { tabOf } from './routes';
 
 type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean };
+const TEAM: NavItem = { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' };
 const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
 
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Flows', short: 'Flows', icon: 'flows' },
+  { to: '/', label: 'Flow', short: 'Flow', icon: 'flows' },
   { to: '/inbox', label: 'Needs you', short: 'Needs you', icon: 'inbox', count: true },
-  { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' },
-  { to: '/hood', label: 'Under the hood', short: 'Hood', icon: 'logs' },
+  { to: '/runs', label: 'Results', short: 'Results', icon: 'runs' },
+  TEAM,
   ...(HOSTED ? [APPS] : []),
 ];
 
-const active = (path: string, to: string) => tabOf(path) === to;
+const active = (path: string, to: string) =>
+  to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === to;
 
 /** Saffron count of what waits on the Owner: open decisions plus ready messages. Hidden when not known. */
 function Count() {
@@ -37,7 +39,13 @@ export function TopNav() {
       <ul>
         {ITEMS.map((i) => (
           <li key={i.to}>
-            <Link to={i.to} className="nav-pill" aria-current={active(loc.path, i.to) ? 'page' : undefined}>
+            <Link
+              to={i.to}
+              title={i.label}
+              aria-label={i.label}
+              className="nav-pill"
+              aria-current={active(loc.path, i.to) ? 'page' : undefined}
+            >
               <Icon name={i.icon} size={16} />
               <span className="nav-full">{i.label}</span>
               <span className="nav-short">{i.short}</span>
@@ -50,19 +58,24 @@ export function TopNav() {
   );
 }
 
-/** Bottom tab bar on phones, with a dedicated Apps tab on the hosted site. */
+/** Phone navigation keeps Team visible, alongside Apps on the hosted site. */
 export function BottomNav() {
   const { loc } = useRouter();
   const tabs: NavItem[] = [
     ...ITEMS.slice(0, 2),
+    TEAM,
     ...(HOSTED ? [APPS] : []),
     { to: '/more', label: 'More', short: 'More', icon: 'more' },
   ];
   const moreActive =
     tabOf(loc.path) === '/hood' ||
-    ['/settings', '/setup', '/more', '/team', '/site'].some((p) => loc.path.startsWith(p));
+    ['/settings', '/setup', '/more', '/site'].some((p) => loc.path.startsWith(p));
   return (
-    <nav className="bottomnav" aria-label="Main">
+    <nav
+      className="bottomnav"
+      aria-label="Main"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
+    >
       <ul>
         {tabs.map((i) => (
           <li key={i.to} style={{ display: 'contents' }}>
@@ -86,6 +99,10 @@ export function BottomNav() {
 
 export function MorePage() {
   const items: { to: string; label: string; desc: string; icon: IconName }[] = [
+    { to: '/runs', label: 'Runs and results', desc: 'Completed and current work', icon: 'runs' },
+    { to: '/ledger', label: 'Logs', desc: 'The record of work', icon: 'logs' },
+    { to: '/projects', label: 'Projects', desc: 'Projects your agents work on', icon: 'file' },
+    { to: '/spend', label: 'Spend', desc: 'Usage and budgets', icon: 'spend' },
     {
       to: '/team',
       label: 'Your team',

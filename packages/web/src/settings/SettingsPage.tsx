@@ -213,7 +213,11 @@ export function SettingsPage({
   const [showPolicy, setShowPolicy] = useState(false);
   return (
     <>
-      <PageHead title="Settings" lede="Preferences live in this browser. Rules live in the policy file." />
+      <PageHead
+        overline="Settings"
+        title="How FlowWeb works for you"
+        lede="Choose how FlowWeb looks, connects, and asks for your attention."
+      />
 
       <Group id="kill-h" title="Kill switch" desc="Also in the top bar, and Ctrl+Shift+. anywhere.">
         <KillControl />
