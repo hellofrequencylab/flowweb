@@ -5,7 +5,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useResource } from '../api/resource';
-import type { Team, TeamLevel, TeamMember, TeamMemberUpdate } from '../api/types';
+import type { SupervisorFlow, Team, TeamLevel, TeamMember, TeamMemberUpdate } from '../api/types';
 import { ResourceView } from '../ui-kit/honest';
 import { PageHead } from '../ui-kit/page';
 import './team.css';
@@ -286,6 +286,7 @@ function Profile({ team, who, onSaved }: { team: Team; who: TeamMember; onSaved:
 
 export function TeamPage() {
   const resource = useResource('team', () => api.team(), []);
+  const supervisor = useResource('team-flows', () => api.supervisor(), []);
   const [updated, setUpdated] = useState<Team[] | null>(null);
   const [teamKey, setTeamKey] = useState('main');
   return (
@@ -313,7 +314,12 @@ export function TeamPage() {
               {team.members.some((entry) => entry.enabled === undefined) ? (
                 <LegacyTeamPage />
               ) : (
-                <Roster key={team.key} team={team} onSaved={setUpdated} />
+                <Roster
+                  key={team.key}
+                  team={team}
+                  flows={supervisor.data?.flows ?? []}
+                  onSaved={setUpdated}
+                />
               )}
             </>
           );
@@ -334,7 +340,15 @@ function eligibleManager(team: Team, memberId: string, candidate: string) {
   return true;
 }
 
-function Roster({ team, onSaved }: { team: Team; onSaved: (teams: Team[]) => void }) {
+function Roster({
+  team,
+  flows,
+  onSaved,
+}: {
+  team: Team;
+  flows: SupervisorFlow[];
+  onSaved: (teams: Team[]) => void;
+}) {
   const [adding, setAdding] = useState(false);
   const [manager, setManager] = useState<string | null | undefined>(undefined);
   const [editing, setEditing] = useState<string | null>(null);
@@ -385,6 +399,13 @@ function Roster({ team, onSaved }: { team: Team; onSaved: (teams: Team[]) => voi
     });
   }
 
+  function assignFlow(event: FormEvent<HTMLFormElement>, member: TeamMember) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const flow = data.get('flow');
+    if (typeof flow === 'string' && flow) void change(member.id, { assign_flow: flow });
+  }
+
   const children = new Map<string | null, TeamMember[]>();
   for (const member of active) {
     const parent = active.some((entry) => entry.id === member.reports_to) ? member.reports_to : null;
@@ -422,6 +443,27 @@ function Roster({ team, onSaved }: { team: Team; onSaved: (teams: Team[]) => voi
                   Add report<span className="sr-only"> under {member.title}</span>
                 </button>
               </div>
+              {(member.flows?.length ?? 0) > 0 && <p>{member.flows.join(', ')}</p>}
+              {editing === member.id && flows.some((flow) => !flow.archived) && (
+                <form className="team-fields" onSubmit={(event) => assignFlow(event, member)}>
+                  <label>
+                    Flow
+                    <select name="flow" required defaultValue="">
+                      <option value="">Choose a flow</option>
+                      {flows
+                        .filter((flow) => !flow.archived)
+                        .map((flow) => (
+                          <option key={flow.key} value={flow.key}>
+                            {flow.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button type="submit" disabled={busy}>
+                    Assign flow to {member.title}
+                  </button>
+                </form>
+              )}
               {editing === member.id && (
                 <form className="team-fields" onSubmit={(event) => saveProfile(event, member)}>
                   <label>

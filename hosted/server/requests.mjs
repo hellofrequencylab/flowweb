@@ -129,6 +129,11 @@ function teamPayload(p) {
     }
     payload[field] = value;
   }
+  if ('assign_flow' in p) {
+    if (Object.keys(payload).length !== 2 || typeof p.assign_flow !== 'string' || !FLOW.test(p.assign_flow))
+      return { error: 'send one valid flow assignment' };
+    payload.assign_flow = p.assign_flow;
+  }
   if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
@@ -410,7 +415,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

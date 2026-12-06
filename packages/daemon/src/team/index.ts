@@ -258,20 +258,43 @@ function roster(store: MembershipSettings, key: string, overrides: TeamSettings[
   });
 }
 
+function membershipBrands(r: Reader): string[] {
+  const labels = setting(r, 'project_labels') ?? {};
+  const distinct = new Map<string, Set<string>>();
+  for (const value of Object.values(labels)) {
+    const brand = object(value)?.brand;
+    if (typeof brand !== 'string' || !brand.trim()) continue;
+    const key = teamKeyOf(brand);
+    const names = distinct.get(key) ?? new Set<string>();
+    names.add(brand.trim().toLowerCase());
+    distinct.set(key, names);
+  }
+  return brandsOf(r).filter((brand) => distinct.get(teamKeyOf(brand))?.size === 1);
+}
+
 export function membershipView(r: Reader) {
   const store = membershipOf(r);
   const overrides = readTeamSettings(r).teams;
+  const owners = setting(r, 'team_flow_ownership') ?? {};
   const make = (key: string, brand: string | null) => ({
     key,
     brand,
     label: brand ?? 'Your team',
-    members: roster(store, key, own(overrides, key) ?? {}),
+    members: roster(store, key, own(overrides, key) ?? {}).map((role) => ({
+      ...role,
+      flows: Object.entries(owners).flatMap(([flow, value]) => {
+        const owner = object(value);
+        return owner?.team === key && owner.role === role.id ? [flow] : [];
+      }),
+    })),
   });
-  return { teams: [make('main', null), ...brandsOf(r).map((brand) => make(teamKeyOf(brand), brand))] };
+  return {
+    teams: [make('main', null), ...membershipBrands(r).map((brand) => make(teamKeyOf(brand), brand))],
+  };
 }
 
 export function setTeamMember(w: Writer, team: string, role: string, body: Record<string, unknown>) {
-  const keys = new Set(['main', ...brandsOf(w).map(teamKeyOf)]);
+  const keys = new Set(['main', ...membershipBrands(w).map(teamKeyOf)]);
   if (!keys.has(team) || !MEMBER_KEY.test(role)) throw new TeamError('NOT_FOUND', 'Unknown team or role');
   const fields = ['title', 'enabled', 'reports_to', 'settings', 'name', 'voice'];
   if (!Object.keys(body).length || Object.keys(body).some((key) => !fields.includes(key)))

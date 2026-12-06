@@ -1079,6 +1079,7 @@ export interface TeamMember {
 }
 
 export interface TeamMemberUpdate {
+  assign_flow?: string;
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;

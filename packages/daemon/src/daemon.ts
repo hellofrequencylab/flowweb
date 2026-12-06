@@ -80,7 +80,8 @@ import {
   publishForStream,
   registerDigestStreams,
 } from './streams/digest/index.ts';
-import { setTeamMember } from './team/index.ts';
+import { setTeamMember, TeamError } from './team/index.ts';
+import { assignFlowOwner, flowOwnerHolds } from './team/ownership.ts';
 
 export const DEFAULT_PORT = 7317;
 /** How long a stop waits for interrupted runs to be recorded before it gives up (clean: false). */
@@ -347,6 +348,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   const reviewNow = (flow?: string): void => {
     const tag = flow ? `review: ${flow}:` : 'review:';
     try {
+      if (flowOwnerHolds(writer).has(flow ?? NA_KEY)) return;
       const r = runReview({ reader: writer, repoRoot: REPO_ROOT, fwHome, ...(flow ? { flow } : {}) });
       log(
         `${tag} ${r.shifts.length} shift(s), ${r.auto_apply ? 'applied at Autopilot' : 'waiting for the Owner'}`,
@@ -379,7 +381,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   const hostMomentsNow = (): void => {
     const fail = (e: unknown) => log(`host-moments: scan failed: ${(e as Error)?.message ?? e}`);
     try {
-      const draft = readSettings(writer).flows[HOST_MOMENTS]?.enabled === true;
+      let draft = false;
+      try {
+        draft =
+          readSettings(writer).flows[HOST_MOMENTS]?.enabled === true &&
+          !flowOwnerHolds(writer).has(HOST_MOMENTS);
+      } catch (error) {
+        fail(error);
+      }
       scanHostMoments({ repoRoot: REPO_ROOT, fwHome, draft, env: process.env, log }).then(
         (r) => r.processed > 0 && log(`host-moments: ${r.processed} event(s), ${r.drafts.length} draft(s)`),
         fail,
@@ -512,7 +521,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       setFlowArchived: (key, archived) => setFlowArchived(writer, REPO_ROOT, key, archived),
       copyFlow: (base, body) => copyFlow(writer, REPO_ROOT, fwHome, base, body),
       setFunnelsLive: (live) => setFunnelsLive(writer, live),
-      setTeamMember: (team, role, body) => setTeamMember(writer, team, role, body),
+      setTeamMember: (team, role, body) => {
+        if (!('assign_flow' in body)) return setTeamMember(writer, team, role, body);
+        const key = body.assign_flow;
+        if (Object.keys(body).length !== 1 || typeof key !== 'string')
+          throw new TeamError('INVALID', 'Send one flow assignment');
+        if (!listFlows(writer, REPO_ROOT).some((flow) => flow.key === key))
+          throw new TeamError('NOT_FOUND', 'Unknown flow');
+        return assignFlowOwner(writer, key, { team, role });
+      },
       approveDraft: (key, id) => approveDraft({ writer, repoRoot: REPO_ROOT, fwHome, flow: key, id }),
       rejectDraft: (key, id) => rejectDraft({ repoRoot: REPO_ROOT, fwHome, flow: key, id }),
       batchApprove: (key, draftIds) =>

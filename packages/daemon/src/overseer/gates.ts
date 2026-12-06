@@ -54,6 +54,7 @@ export interface Caps {
 export interface FlowFacts {
   key: string;
   enabled: boolean;
+  owner_hold?: string | undefined;
   /** fwd has decision logic for this flow (a module under src/flows/). */
   has_engine: boolean;
   dial: Dial;
@@ -110,6 +111,7 @@ export function decide(f: FlowFacts, s: SupervisorFacts): Verdict {
       "The flow's channels or caps changed since the Owner turned on Autopilot. It waits for a new confirmation.",
     );
   if (!f.enabled) return held('flow_disabled', 'The Owner has not turned this flow on.');
+  if (f.owner_hold) return held('flow_disabled', f.owner_hold);
   if (!f.has_engine)
     return held('no_engine', 'This flow has a definition but fwd has no decision logic for it yet.');
   if (f.dial !== 'autopilot' && (f.caps?.max_usd ?? null) === null)
