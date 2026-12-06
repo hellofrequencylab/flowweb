@@ -47,7 +47,7 @@ import { isInside, RUN_ID_RE } from '../runtime/paths.ts';
 import { setupReport } from '../setup/index.ts';
 import { readSiteSettings, saveSiteSettings } from '../site-settings.ts';
 import { spendRollup } from '../spend.ts';
-import { brandsOf, enabledFlowsOf, readTeamSettings, TeamError, teamView } from '../team/index.ts';
+import { membershipView, TeamError } from '../team/index.ts';
 import { rowIdOf } from './codes.ts';
 import { checkSender, connectionsOf, saveSender } from './connections.ts';
 import {
@@ -846,9 +846,7 @@ export function buildRouter(deps: ApiDeps): Router {
     }
   });
   // FW-C-123: the Owner's agent teams, and renaming or re-voicing one agent.
-  r.get('/v1/team', () =>
-    env(() => ({ data: teamView(readTeamSettings(reader), brandsOf(reader), enabledFlowsOf(reader)) })),
-  );
+  r.get('/v1/team', () => env(() => ({ data: membershipView(reader) })));
   r.post('/v1/team/{team}/{role}', async ({ req, params }) => {
     const body = await readJsonBody(req);
     const c = deps.supervisor;
@@ -859,7 +857,7 @@ export function buildRouter(deps: ApiDeps): Router {
       return env(() => ({
         data: {
           changed: out.changed,
-          ...teamView(readTeamSettings(reader), brandsOf(reader), enabledFlowsOf(reader)),
+          ...membershipView(reader),
         },
       }));
     } catch (e) {

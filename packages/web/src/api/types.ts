@@ -1074,6 +1074,18 @@ export interface TeamMember {
   reports_to: string | null;
   flows: string[];
   status: 'working' | 'bench';
+  enabled?: boolean;
+  theme?: string | null;
+}
+
+export interface TeamMemberUpdate {
+  assign_flow?: string;
+  name?: string | null;
+  voice?: string | null;
+  enabled?: boolean;
+  title?: string;
+  reports_to?: string | null;
+  settings?: { name?: string | null; voice?: string | null; theme?: string | null };
 }
 
 /** FW-C-123: the main team (the owner's CEO) and one per business brand. */

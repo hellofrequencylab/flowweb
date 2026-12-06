@@ -3,6 +3,7 @@
 // (turn a flow on or off, pause or resume the Supervisor) live in settings('supervisor') and each one
 // writes a system.config_changed event. Only fwd's single writer touches the database.
 // Dispatching steps waits for the scheduler (WS-P1-004); asks as decision cards wait for WS-P1-024.
+
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import * as neighborhood from '../flows/neighborhood-activation.ts';
 import { loadProfile, mergeProfile } from '../flows/profiles.ts';
 import { registerFlowProjects } from '../flows/projects.ts';
 import type { OnFire } from '../scheduler/index.ts';
+import { flowOwnerHolds } from '../team/ownership.ts';
 import { type FlowAi, writeFlowAi } from './ai.ts';
 import { COPY_KEY_MAX, copyConfig, copyKey, flowRef, NOT_COPYABLE, writeCopyConfig } from './copies.ts';
 import { flowEngine, registerFlowStream } from './cycle.ts';
@@ -369,6 +371,7 @@ function verdicts(d: SupervisorDeps) {
     running_total: Object.values(live).reduce((a, n) => a + Math.max(0, n), 0),
     max_concurrent: d.maxConcurrent ?? DEFAULT_MAX_CONCURRENT,
   };
+  const ownerHolds = flowOwnerHolds(d.reader);
   const flows = listFlows(d.reader, d.repoRoot).map(({ key, base, stream }) => {
     const ref = flowRef(d.fwHome, key);
     let facts: EngineFacts | null = null;
@@ -384,6 +387,7 @@ function verdicts(d: SupervisorDeps) {
     const f: FlowFacts = {
       key,
       enabled: set?.enabled === true,
+      owner_hold: ownerHolds.get(key),
       has_engine: facts !== null,
       dial,
       dial_confirmed: dial === 'autopilot' && facts !== null && set?.dial_hash === confirmHash(key, facts),
