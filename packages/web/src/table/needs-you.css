@@ -112,7 +112,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .needs-queue {
-    position: static;
+    position: relative;
+    top: auto;
     max-height: none;
     overflow-y: visible;
     display: flex;
@@ -128,6 +129,7 @@
   }
   .needs-queue .overline {
     position: absolute;
+    inset: 0 auto auto 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
