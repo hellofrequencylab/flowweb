@@ -1002,12 +1002,8 @@ export const api = {
     return { data_as_of: e.as_of, ...e.data };
   },
   /** FW-C-123: rename an agent or change its voice; null restores the default. */
-  setTeamMember: (
-    team: string,
-    role: string,
-    change: { name?: string | null; voice?: string | null },
-    onQueued?: () => void,
-  ) => ownerWrite<unknown>('POST', `/team/${enc(team)}/${enc(role)}`, change, onQueued),
+  setTeamMember: (team: string, role: string, change: V.TeamMemberUpdate, onQueued?: () => void) =>
+    ownerWrite<{ teams: V.Team[] }>('POST', `/team/${enc(team)}/${enc(role)}`, change, onQueued),
   /** FW-C-062: pause or resume every flow. */
   setSupervisorPaused: (paused: boolean, onQueued?: () => void) =>
     ownerWrite<unknown>('POST', `/supervisor/${paused ? 'pause' : 'resume'}`, {}, onQueued),

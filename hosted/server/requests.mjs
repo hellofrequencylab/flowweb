@@ -106,7 +106,35 @@ function teamPayload(p) {
       return { error: `${f} must be text of 1 to ${max} characters, or null` };
     payload[f] = v === null ? null : v.trim();
   }
-  if (!('name' in payload) && !('voice' in payload)) return { error: 'send name or voice' };
+  if ('enabled' in p) {
+    if (typeof p.enabled !== 'boolean') return { error: 'enabled must be a boolean' };
+    payload.enabled = p.enabled;
+  }
+  for (const field of ['title', 'reports_to', 'settings']) {
+    if (!(field in p)) continue;
+    const value = p[field];
+    if (field === 'title' && (typeof value !== 'string' || !value.trim() || value.trim().length > 80))
+      return { error: 'title must contain 1 to 80 characters' };
+    if (field === 'reports_to' && value !== null && (typeof value !== 'string' || !TEAM_KEY.test(value)))
+      return { error: 'unknown reporting role' };
+    if (field === 'settings') {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length)
+        return { error: 'send member settings' };
+      const limits = new Map([['name', 40], ['voice', 200], ['theme', 80]]);
+      for (const [key, entry] of Object.entries(value)) {
+        const max = limits.get(key);
+        if (max === undefined || (entry !== null && (typeof entry !== 'string' || !entry.trim() || entry.trim().length > max)))
+          return { error: 'invalid member settings' };
+      }
+    }
+    payload[field] = value;
+  }
+  if ('assign_flow' in p) {
+    if (Object.keys(payload).length !== 2 || typeof p.assign_flow !== 'string' || !FLOW.test(p.assign_flow))
+      return { error: 'send one valid flow assignment' };
+    payload.assign_flow = p.assign_flow;
+  }
+  if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
 
@@ -387,7 +415,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

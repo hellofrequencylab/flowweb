@@ -5,7 +5,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { useResource } from '../api/resource';
-import type { Team, TeamLevel, TeamMember } from '../api/types';
+import type { SupervisorFlow, Team, TeamLevel, TeamMember, TeamMemberUpdate } from '../api/types';
 import { ResourceView } from '../ui-kit/honest';
 import { PageHead } from '../ui-kit/page';
 import './team.css';
@@ -36,7 +36,7 @@ const TIERS: Record<TeamMember['tier'], string> = {
   none: 'Code, no model',
 };
 
-export function TeamPage() {
+function LegacyTeamPage() {
   const res = useResource('team', () => api.team(), []);
   const [teamKey, setTeamKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -280,6 +280,281 @@ function Profile({ team, who, onSaved }: { team: Team; who: TeamMember; onSaved:
         Only you see this personality. Anything a customer reads uses your brand voice, and no agent can skip
         your approval.
       </p>
+    </section>
+  );
+}
+
+export function TeamPage() {
+  const resource = useResource('team', () => api.team(), []);
+  const supervisor = useResource('team-flows', () => api.supervisor(), []);
+  const [updated, setUpdated] = useState<Team[] | null>(null);
+  const [teamKey, setTeamKey] = useState('main');
+  return (
+    <>
+      <PageHead title="Team" />
+      <ResourceView res={resource} what="your team">
+        {(data) => {
+          const teams = updated ?? data.teams;
+          const team = teams.find((entry) => entry.key === teamKey) ?? teams[0];
+          if (!team) return null;
+          return (
+            <>
+              {teams.length > 1 && (
+                <label className="team-field">
+                  Business
+                  <select value={team.key} onChange={(event) => setTeamKey(event.target.value)}>
+                    {teams.map((entry) => (
+                      <option key={entry.key} value={entry.key}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {team.members.some((entry) => entry.enabled === undefined) ? (
+                <LegacyTeamPage />
+              ) : (
+                <Roster
+                  key={team.key}
+                  team={team}
+                  flows={supervisor.data?.flows ?? []}
+                  onSaved={setUpdated}
+                />
+              )}
+            </>
+          );
+        }}
+      </ResourceView>
+    </>
+  );
+}
+
+function eligibleManager(team: Team, memberId: string, candidate: string) {
+  const seen = new Set([memberId]);
+  let current: string | null = candidate;
+  while (current) {
+    if (seen.has(current)) return false;
+    seen.add(current);
+    current = team.members.find((member) => member.id === current)?.reports_to ?? null;
+  }
+  return true;
+}
+
+function Roster({
+  team,
+  flows,
+  onSaved,
+}: {
+  team: Team;
+  flows: SupervisorFlow[];
+  onSaved: (teams: Team[]) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [manager, setManager] = useState<string | null | undefined>(undefined);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const active = team.members.filter((member) => member.enabled);
+  const inactive = team.members.filter((member) => !member.enabled);
+
+  async function change(id: string, update: TeamMemberUpdate) {
+    if (busy) return;
+    setBusy(true);
+    setMessage('Saving…');
+    try {
+      const result = await api.setTeamMember(team.key, id, update, () =>
+        setMessage('Queued for your FlowWeb daemon.'),
+      );
+      if (!Array.isArray(result?.teams)) throw new Error('FlowWeb has not returned the updated team.');
+      onSaved(result.teams);
+      setMessage('Saved.');
+      setAdding(false);
+      setManager(undefined);
+      setEditing(null);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addManager(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = String(new FormData(event.currentTarget).get('title') ?? '').trim();
+    if (title)
+      void change(`manager-${crypto.randomUUID().slice(0, 24)}`, {
+        title,
+        enabled: true,
+        reports_to: manager ?? null,
+      });
+  }
+
+  function saveProfile(event: FormEvent<HTMLFormElement>, member: TeamMember) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const value = (key: string) => String(data.get(key) ?? '').trim() || null;
+    void change(member.id, {
+      reports_to: value('manager'),
+      settings: { name: value('name'), voice: value('voice'), theme: value('theme') },
+    });
+  }
+
+  function assignFlow(event: FormEvent<HTMLFormElement>, member: TeamMember) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const flow = data.get('flow');
+    if (typeof flow === 'string' && flow) void change(member.id, { assign_flow: flow });
+  }
+
+  const children = new Map<string | null, TeamMember[]>();
+  for (const member of active) {
+    const parent = active.some((entry) => entry.id === member.reports_to) ? member.reports_to : null;
+    children.set(parent, [...(children.get(parent) ?? []), member]);
+  }
+  function branch(parent: string | null) {
+    const members = children.get(parent);
+    if (!members?.length) return null;
+    return (
+      <ul className="team-branch">
+        {members.map((member) => (
+          <li key={member.id}>
+            <div className="panel team-row">
+              <div>
+                <strong>{member.name}</strong>
+                {member.name !== member.title && <div>{member.title}</div>}
+              </div>
+              <div className="team-actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void change(member.id, { enabled: false })}
+                >
+                  Turn off {member.title}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setEditing(editing === member.id ? null : member.id)}
+                  aria-expanded={editing === member.id}
+                >
+                  Settings<span className="sr-only"> for {member.title}</span>
+                </button>
+                <button type="button" disabled={busy} onClick={() => setManager(member.id)}>
+                  Add report<span className="sr-only"> under {member.title}</span>
+                </button>
+              </div>
+              {(member.flows?.length ?? 0) > 0 && <p>{member.flows.join(', ')}</p>}
+              {editing === member.id && flows.some((flow) => !flow.archived) && (
+                <form className="team-fields" onSubmit={(event) => assignFlow(event, member)}>
+                  <label>
+                    Flow
+                    <select name="flow" required defaultValue="">
+                      <option value="">Choose a flow</option>
+                      {flows
+                        .filter((flow) => !flow.archived)
+                        .map((flow) => (
+                          <option key={flow.key} value={flow.key}>
+                            {flow.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button type="submit" disabled={busy}>
+                    Assign flow to {member.title}
+                  </button>
+                </form>
+              )}
+              {editing === member.id && (
+                <form className="team-fields" onSubmit={(event) => saveProfile(event, member)}>
+                  <label>
+                    Display name
+                    <input
+                      name="name"
+                      defaultValue={member.name === member.title ? '' : member.name}
+                      maxLength={40}
+                    />
+                  </label>
+                  <label>
+                    Personality and voice
+                    <textarea name="voice" defaultValue={member.voice ?? ''} maxLength={200} />
+                  </label>
+                  <label>
+                    Theme
+                    <input name="theme" defaultValue={member.theme ?? ''} maxLength={80} />
+                  </label>
+                  <label>
+                    Reports to
+                    <select name="manager" defaultValue={member.reports_to ?? ''}>
+                      <option value="">No manager</option>
+                      {team.members
+                        .filter(
+                          (entry) =>
+                            (entry.enabled || entry.id === member.reports_to) &&
+                            eligibleManager(team, member.id, entry.id),
+                        )
+                        .map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button type="submit" disabled={busy}>
+                    Save settings
+                  </button>
+                </form>
+              )}
+            </div>
+            {branch(member.id)}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section className="team-roster" aria-label={team.label}>
+      <div className="team-actions">
+        <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          + Add member
+        </button>
+      </div>
+      {adding && (
+        <div className="team-actions">
+          {inactive.map((member) => (
+            <button
+              key={member.id}
+              type="button"
+              disabled={busy}
+              onClick={() => void change(member.id, { enabled: true })}
+            >
+              Add {member.title}
+            </button>
+          ))}
+          <button type="button" disabled={busy} onClick={() => setManager(null)}>
+            New manager
+          </button>
+        </div>
+      )}
+      {manager !== undefined && (
+        <form className="team-fields panel" onSubmit={addManager}>
+          <label>
+            Manager title
+            <input name="title" required maxLength={80} />
+          </label>
+          {manager && <p>Reports to {active.find((member) => member.id === manager)?.name}</p>}
+          <div className="team-actions">
+            <button type="submit" disabled={busy}>
+              Add manager
+            </button>
+            <button type="button" disabled={busy} onClick={() => setManager(undefined)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      <p role="status">{message}</p>
+      {active.length ? branch(null) : <p>No active members.</p>}
     </section>
   );
 }

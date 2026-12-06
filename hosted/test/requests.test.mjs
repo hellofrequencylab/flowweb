@@ -439,3 +439,13 @@ test('a site settings save rides a flow.edit on the base flow and lands on /site
   assert.equal(fwdCallFor({ ...req, payload: { site_settings: { kevin: { model: 'gpt-9' } } } }), null);
   assert.equal(fwdCallFor({ ...req, flow: 'local-pulse' }), null);
 });
+
+test('a Team flow assignment survives the hosted relay without mixing edits', () => {
+  const route = '/team/main/coo';
+  const body = { assign_flow: 'local-pulse--east' };
+  const request = requestOf('POST', route, body);
+  assert.equal(request.kind, 'team.edit');
+  assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body });
+  assert.ok(requestOf('POST', route, { ...body, enabled: false }).error);
+  assert.ok(requestOf('POST', route, { assign_flow: '../local-pulse' }).error);
+});
