@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 214,
+    "row_count": 215,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7488,6 +7488,48 @@
       "origin": "new Core row",
       "derived_from": [
         "FW-C-215"
+      ]
+    },
+    {
+      "id": "FW-C-217",
+      "title": "Results and Needs you match the selected prototype while preserving working controls",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-216"
+      ],
+      "description": "Complete the editorial Results feed and queue-plus-review Needs you composition from the selected prototype using actual API data. Preserve Team navigation, run telemetry, all status/vendor filters, draft editing/review/send handoff, decision evidence and safety gates, deep links, stale honesty and keyboard access. No fabricated business names or delivery counts, no new sending/payment/publishing capability.",
+      "acceptance": [
+        "Results leads with an editorial outcome feed grouped by real flow or ledger context, summary figures and actual links",
+        "Existing telemetry timeline and detailed run tables remain available in Details with status/vendor/deep-link support",
+        "Unchecked outcomes stay explicitly unchecked and errors or stale data never imply completion",
+        "Needs you shows a selectable queue and one focused review workspace instead of all inboxes stacked ahead of decisions",
+        "Draft selection, filtering, editing, review, external send handoff and decision evidence/actions remain available with existing safety gates",
+        "Desktop, tablet and phone layouts work with Team visible; existing writing behavior remains intact"
+      ],
+      "verify_probe": "pnpm probe ui/prototype-review",
+      "files_hint": [
+        "packages/web/src/runs/RunsPage.tsx",
+        "packages/web/src/runs/results.css",
+        "packages/web/src/runs/ResultsFeed.tsx",
+        "packages/web/src/table/TablePage.tsx",
+        "packages/web/src/table/needs-you.css",
+        "packages/web/src/table/CardView.tsx",
+        "packages/web/src/flows/DraftsInbox.tsx",
+        "packages/web/test/prototype-results.test.tsx",
+        "packages/web/test/prototype-needs-you.test.tsx",
+        "packages/web/test/site-theme.test.tsx",
+        "packages/web/src/shell/Layout.tsx"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-216"
       ]
     }
   ]
