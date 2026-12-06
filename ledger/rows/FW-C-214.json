@@ -49,7 +49,8 @@
     "packages/web/src/team/team.css",
     "packages/web/test/team-membership.test.tsx",
     "ledger/rows/FW-C-214.json",
-    "probes/ui/team-membership.mjs"
+    "probes/ui/team-membership.mjs",
+    "ledger/backlog/CORE-BACKLOG.json"
   ],
   "origin": "Owner-approved proposal to supersede the fixed Team experience"
 }
