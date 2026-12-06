@@ -1,0 +1,101 @@
+.results-page {
+  max-width: 900px;
+  margin-inline: auto;
+}
+.results-page .page-head {
+  margin-block: var(--space-5) var(--space-8);
+}
+.results-page .page-head h1 {
+  font-size: 52px;
+  line-height: 1.02;
+}
+.results-feed {
+  display: grid;
+  gap: var(--space-8);
+}
+.results-groups {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-inset);
+}
+.results-groups button {
+  flex: none;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-small);
+  cursor: pointer;
+}
+.results-groups button[aria-pressed="true"] {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-button);
+  color: var(--text-primary);
+}
+.result-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.result-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 64px;
+  padding-block: var(--space-4);
+}
+.result-copy {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+.result-item .tone-unknown {
+  --tone: var(--unknown-fg);
+}
+.result-time {
+  color: var(--text-tertiary);
+  font: var(--type-small);
+}
+.results-details {
+  margin-top: var(--space-10);
+  padding-top: var(--space-6);
+  box-shadow: 0 -1px 0 var(--border-subtle);
+}
+.results-details > summary {
+  min-height: var(--hit-min);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.results-telemetry {
+  padding-top: var(--space-6);
+}
+@media (max-width: 640px) {
+  .results-page .page-head h1 {
+    font-size: 34px;
+  }
+  .result-copy {
+    flex-basis: calc(100% - 64px);
+  }
+  .result-time {
+    margin-left: var(--space-11);
+  }
+}

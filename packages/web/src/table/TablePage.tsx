@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useResource } from '../api/resource';
 import type { CardSummary } from '../api/types';
@@ -10,10 +10,11 @@ import { useRouter } from '../shell/router';
 import { FlowRing, hueFor } from '../ui-kit/flow';
 import { AsOf, Empty, LoadError, Loading, StaleNotice } from '../ui-kit/honest';
 import { Icon } from '../ui-kit/Icon';
-import { PageHead, SectionHead } from '../ui-kit/page';
+import { PageHead } from '../ui-kit/page';
 import { age, clock, useNow, when } from '../ui-kit/time';
 import { CardView, type Decided } from './CardView';
 import { useInboxFlows, useReadyMessages } from './waiting';
+import './needs-you.css';
 
 export const VARIANT_LABEL: Record<CardSummary['variant'], string> = {
   approve: 'Approve or deny',
@@ -63,56 +64,80 @@ function useSessionProgress() {
   return { ...p, bump };
 }
 
+type QueueItem = { kind: 'card' | 'flow'; id: string };
+
 export function TablePage({ cardId }: { cardId?: string }) {
   const list = useResource('cards', api.cards, ['cards']);
   const { go } = useRouter();
   const { prefs } = usePrefs();
   const now = useNow();
   const progress = useSessionProgress();
+  const messages = useReadyMessages();
+  const inboxFlows = useInboxFlows();
+  const [flowKey, setFlowKey] = useState<string | null>(null);
+  const [visitedFlows, setVisitedFlows] = useState<string[]>([]);
   const [showEvidence, setShowEvidence] = useState(true);
   const [last, setLast] = useState<Decided | null>(null);
   const [cleared, setCleared] = useState<{ count: number; minutes: number } | null>(null);
-  const queueRef = useRef<HTMLOListElement>(null);
-
   const cards = list.data?.cards ?? [];
-  const selected = cardId ?? cards[0]?.id;
-  const idx = cards.findIndex((c) => c.id === selected);
+  const selectedFlow = cardId
+    ? undefined
+    : (inboxFlows.find((flow) => flow.key === flowKey)?.key ??
+      (list.honesty === 'current' && cards.length === 0 && messages !== null && messages > 0
+        ? inboxFlows[0]?.key
+        : undefined));
+  const selected = selectedFlow ? undefined : (cardId ?? cards[0]?.id);
+  const idx = cards.findIndex((card) => card.id === selected);
+  const queue: QueueItem[] = [
+    ...cards.map((card) => ({ kind: 'card' as const, id: card.id })),
+    ...inboxFlows.map((flow) => ({ kind: 'flow' as const, id: flow.key })),
+  ];
+  const position = queue.findIndex(
+    (item) => item.kind === (selectedFlow ? 'flow' : 'card') && item.id === (selectedFlow ?? selected),
+  );
 
-  // Keep the URL on a real card once the list is known.
   useEffect(() => {
-    if (!cardId && cards[0] && list.honesty === 'current') go(`/inbox/${cards[0].id}`);
-  }, [cardId, cards, list.honesty, go]);
+    if (!cardId && !flowKey && cards[0] && list.honesty === 'current') go(`/inbox/${cards[0].id}`);
+  }, [cardId, flowKey, cards, list.honesty, go]);
+  useEffect(() => {
+    if (selectedFlow)
+      setVisitedFlows((previous) =>
+        previous.includes(selectedFlow) ? previous : [...previous, selectedFlow],
+      );
+  }, [selectedFlow]);
 
+  function choose(item: QueueItem) {
+    setFlowKey(item.kind === 'flow' ? item.id : null);
+    go(item.kind === 'card' ? `/inbox/${item.id}` : '/inbox');
+  }
+  function move(offset: number) {
+    const item = queue[Math.max(0, Math.min(queue.length - 1, position + offset))];
+    if (item) choose(item);
+  }
   useKeys(
     {
       j: () => {
-        if (chordPending()) return;
-        const n = cards[Math.min(cards.length - 1, idx + 1)];
-        if (n) go(`/inbox/${n.id}`);
+        if (!chordPending()) move(1);
       },
       k: () => {
-        const n = cards[Math.max(0, idx - 1)];
-        if (n) go(`/inbox/${n.id}`);
+        if (!chordPending()) move(-1);
       },
-      enter: (e) => {
-        if ((e.target as HTMLElement).closest('button, a, input, textarea, select')) return;
-        document.getElementById('card-heading')?.focus();
+      enter: (event) => {
+        if (!(event.target as HTMLElement).closest('button, a, input, textarea, select'))
+          document.getElementById('card-heading')?.focus();
       },
-      e: () => setShowEvidence((v) => !v),
+      e: () => setShowEvidence((value) => !value),
     },
     prefs.shortcuts,
   );
 
-  const onDecided = (d: Decided) => {
-    setLast(d);
+  const onDecided = (decision: Decided) => {
+    setLast(decision);
     progress.bump();
-    const remaining = cards.filter((c) => c.id !== d.cardId);
+    const remaining = cards.filter((card) => card.id !== decision.cardId);
     list.reload();
-    if (remaining.length > 0) {
-      const next = remaining[Math.min(idx, remaining.length - 1)];
-      go(`/inbox/${next.id}`);
-    } else {
-      // Table cleared: fired from fwd confirming the answer, not from a click alone.
+    if (remaining.length) go(`/inbox/${remaining[Math.max(0, Math.min(idx, remaining.length - 1))].id}`);
+    else {
       setCleared({
         count: progress.answered + 1,
         minutes: Math.max(1, Math.round((Date.now() - Date.parse(progress.startedAt)) / 60000)),
@@ -120,16 +145,11 @@ export function TablePage({ cardId }: { cardId?: string }) {
       go('/inbox');
     }
   };
-
-  const total = progress.answered + cards.length;
-  const messages = useReadyMessages();
-  const inboxFlows = useInboxFlows();
-
+  const mountedFlows = [...new Set([...visitedFlows, ...(selectedFlow ? [selectedFlow] : [])])];
   return (
-    <>
+    <div className="needs-page">
       <PageHead
-        overline="Waiting on you"
-        title="Inbox"
+        title="Needs you"
         lede={
           <>
             {waitingLine(messages, list.honesty === 'current' ? cards.length : null)}
@@ -138,128 +158,143 @@ export function TablePage({ cardId }: { cardId?: string }) {
             </span>
           </>
         }
+        aside={
+          <p className="needs-shortcuts small muted">
+            <kbd>J</kbd> <kbd>K</kbd> move · <kbd>E</kbd> evidence
+          </p>
+        }
       />
-
-      <section className="stack inbox-section" aria-labelledby="inbox-messages-h">
-        <SectionHead
-          id="inbox-messages-h"
-          title={messages === null ? 'Messages to send' : `Messages to send (${messages})`}
-          overline="Check, copy and send from your own email"
-        />
-        {inboxFlows.map((f) => (
-          <DraftsInbox key={f.key} flow={f.key} title={f.title} />
-        ))}
-      </section>
-
-      <section className="stack inbox-section" aria-labelledby="inbox-decisions-h">
-        <SectionHead
-          id="inbox-decisions-h"
-          title={list.honesty === 'current' ? `Decisions (${cards.length})` : 'Decisions'}
-          overline={
-            list.honesty === 'current' && cards.length > 0
-              ? `Card ${Math.min(progress.answered + 1, total)} of ${total} today. Nothing moves until you answer.`
-              : 'Merges, new regions and questions FlowWeb needs you to answer'
-          }
-        />
-
-        {last && (
-          <div className="callout callout-ok callout-row callout-block" role="status">
-            <Icon name="check" size={18} />
-            <p>
-              {last.summary} Recorded {clock(last.at)}.
-            </p>
-          </div>
+      {last && (
+        <p className="callout callout-ok" role="status">
+          {last.summary} Recorded {clock(last.at)}.
+        </p>
+      )}
+      {list.honesty === 'loading' && <Loading what="decisions" />}
+      {!list.data && list.honesty !== 'loading' && (
+        <LoadError what="the decision cards" error={list.error} onRetry={list.reload} />
+      )}
+      {list.data && list.honesty === 'stale' && <StaleNotice res={list} what="list of cards" />}
+      {list.honesty === 'current' &&
+        cards.length === 0 &&
+        cleared &&
+        prefs.rewards &&
+        prefs.rewardTableCleared && (
+          <TableCleared count={cleared.count} minutes={cleared.minutes} checkedAt={list.asOf!} />
         )}
-
-        {list.honesty === 'loading' && <Loading what="decisions" />}
-        {!list.data && list.honesty !== 'loading' && (
-          <LoadError what="the decision cards" error={list.error} onRetry={list.reload} />
-        )}
-        {list.data && list.honesty === 'stale' && <StaleNotice res={list} what="list of cards" />}
-
-        {/* The empty state only when fwd confirms zero; a load failure never shows it. */}
-        {list.data && list.honesty === 'current' && cards.length === 0 && (
-          <div className="stack">
-            {cleared && prefs.rewards && prefs.rewardTableCleared ? (
-              <TableCleared count={cleared.count} minutes={cleared.minutes} checkedAt={list.asOf!} />
-            ) : (
-              <Empty title="No decisions waiting.">
-                {messages ? 'Only the messages above need you.' : 'Nothing needs you.'}{' '}
-                <span className="muted">Checked {clock(list.asOf)}.</span>
-              </Empty>
+      <div className="needs-layout">
+        <nav className="needs-queue" aria-label="Review queue">
+          <section aria-labelledby="inbox-decisions-h">
+            <h2 id="inbox-decisions-h" className="overline">
+              Decisions{list.honesty === 'current' ? ` (${cards.length})` : ''}
+            </h2>
+            <ol className="queue" aria-label="Waiting cards">
+              {cards.map((card) => (
+                <li key={card.id}>
+                  <button
+                    type="button"
+                    className="queue-item"
+                    aria-current={card.id === selected ? 'true' : undefined}
+                    onClick={() => choose({ kind: 'card', id: card.id })}
+                  >
+                    <span className="queue-kind">
+                      <FlowRing
+                        hue={hueFor(card.project_name ?? card.row_id ?? card.id)}
+                        at={3}
+                        state="waiting"
+                        size={24}
+                        title=""
+                      />
+                      {VARIANT_LABEL[card.variant]}
+                    </span>
+                    <span className="queue-title">{card.title}</span>
+                    <span className="xs muted">
+                      {card.project_name ? `${card.project_name} · ` : ''}
+                      waiting {age(card.created_at, now).replace(' ago', '')}
+                      {card.deadline_at ? ` · due ${when(card.deadline_at, now)}` : ''}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {list.honesty === 'current' && cards.length === 0 && (
+              <p className="small muted">No decisions waiting.</p>
             )}
-          </div>
-        )}
-
-        {list.data && cards.length > 0 && (
-          <div className="table-layout">
-            {selected && (
-              <nav className="row show-narrow queue-steps" aria-label="Move between cards">
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={idx <= 0}
-                  onClick={() => go(`/inbox/${cards[idx - 1].id}`)}
-                >
-                  <Icon name="arrow-left" /> Previous
-                </button>
-                <span className="muted small">
-                  Queue position {idx + 1} of {cards.length}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={idx < 0 || idx >= cards.length - 1}
-                  onClick={() => go(`/inbox/${cards[idx + 1].id}`)}
-                >
-                  Next <Icon name="arrow-right" />
-                </button>
-              </nav>
-            )}
-            <nav aria-label="Waiting cards" className={selected ? 'hide-narrow' : ''}>
-              <ol className="queue" ref={queueRef}>
-                {cards.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      className="queue-item"
-                      aria-current={c.id === selected ? 'true' : undefined}
-                      onClick={() => go(`/inbox/${c.id}`)}
-                    >
-                      <span className="queue-kind">
-                        <FlowRing
-                          hue={hueFor(c.project_name ?? c.row_id ?? c.id)}
-                          at={3}
-                          state="waiting"
-                          size={20}
-                          title=""
-                        />
-                        {VARIANT_LABEL[c.variant]}
-                        {c.row_id ? ` · ${c.row_id}` : ''}
-                      </span>
-                      <span className="queue-title">{c.title}</span>
-                      <span className="xs muted">
-                        {c.project_name ? `${c.project_name} · ` : ''}waiting{' '}
-                        {age(c.created_at, now).replace(' ago', '')}
-                        {c.deadline_at ? ` · due ${when(c.deadline_at, now)}` : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
+          </section>
+          <section aria-labelledby="inbox-messages-h">
+            <h2 id="inbox-messages-h" className="overline">
+              Messages to send{messages !== null ? ` (${messages})` : ''}
+            </h2>
+            <ol className="queue" aria-label="Message flows">
+              {inboxFlows.map((flow) => (
+                <li key={flow.key}>
+                  <button
+                    type="button"
+                    className="queue-item"
+                    aria-current={flow.key === selectedFlow ? 'true' : undefined}
+                    onClick={() => choose({ kind: 'flow', id: flow.key })}
+                  >
+                    <span className="queue-kind">
+                      <Icon name="mail" size={18} />
+                      Check and send yourself
+                    </span>
+                    <span className="queue-title">{flow.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </nav>
+        <div className="needs-review">
+          {queue.length > 1 && (
+            <nav className="needs-steps" aria-label="Move between requests">
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={position <= 0}
+                onClick={() => move(-1)}
+              >
+                <Icon name="arrow-left" /> Previous
+              </button>
+              <span className="small muted">
+                {position >= 0 ? `${position + 1} of ${queue.length}` : 'Review queue'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-small"
+                disabled={position < 0 || position >= queue.length - 1}
+                onClick={() => move(1)}
+              >
+                Next <Icon name="arrow-right" />
+              </button>
             </nav>
-            {selected ? (
-              <CardView
-                key={selected}
-                id={selected}
-                showEvidence={showEvidence}
-                onToggleEvidence={() => setShowEvidence((v) => !v)}
-                onDecided={onDecided}
-              />
-            ) : null}
-          </div>
-        )}
-      </section>
-    </>
+          )}
+          {selected && (
+            <CardView
+              key={selected}
+              id={selected}
+              showEvidence={showEvidence}
+              onToggleEvidence={() => setShowEvidence((value) => !value)}
+              onDecided={onDecided}
+            />
+          )}
+          {mountedFlows.map((key) => {
+            const flow = inboxFlows.find((item) => item.key === key);
+            return (
+              flow && (
+                <div key={key} hidden={key !== selectedFlow} inert={key !== selectedFlow}>
+                  <DraftsInbox flow={flow.key} title={flow.title} compact />
+                </div>
+              )
+            );
+          })}
+          {!selected && !selectedFlow && list.honesty === 'current' && (
+            <Empty title="No decisions waiting.">
+              {messages === 0 ? 'Nothing needs you.' : 'Message availability is still being checked.'}
+              <span className="muted"> Checked {clock(list.asOf)}.</span>
+            </Empty>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

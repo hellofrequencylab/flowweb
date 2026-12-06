@@ -35,7 +35,12 @@ type Gate =
 export function App() {
   // Terms and Privacy open for anyone, signed in or not (FW-C-090).
   const legal = legalRouteOf(location.pathname);
-  if (legal) return <LegalPage page={legal} />;
+  if (legal)
+    return (
+      <PrefsProvider>
+        <LegalPage page={legal} />
+      </PrefsProvider>
+    );
   return <Gated />;
 }
 

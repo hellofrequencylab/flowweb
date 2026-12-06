@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 212,
+    "row_count": 215,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 117
+    "new_core_rows": 118
   },
   "rows": [
     {
@@ -7399,6 +7399,138 @@
         "packages/web/test/writers-block-console.test.ts"
       ],
       "origin": "new Core row"
+    },
+    {
+      "id": "FW-C-215",
+      "title": "FlowWeb matches the selected Deep water layout and opens in its navy appearance",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-212"
+      ],
+      "description": "Correct the incomplete visual implementation after Daniel compared production to the selected prototype. Replace the old absolute-positioned Supervisor hub with a spacious responsive ring overview using current real workflows, add functional status filters, match the reference header and page spacing, provide working command navigation, and open new or legacy system-default browsers in Deep water navy. Keep operational destinations and the writing app usable. Explicit light choices survive; future System choices persist. Existing safety and privacy checks remain in force.",
+      "acceptance": [
+        "The overview uses a four-column large-ring grid and a two-column phone grid without overlapping names or rings",
+        "All, Needs you, Running and Problems filters use real current flow state and Unknown remains explicit",
+        "The header and compact footer follow the reference hierarchy while Apps and existing destinations remain reachable",
+        "Command navigation works through its button and Cmd/Ctrl K, handles Escape and keyboard focus",
+        "Fresh browsers and old automatic system defaults open in navy; an explicit light preference and all non-theme preferences survive",
+        "Writers Block create, coaching, save/reopen and disabled export behavior keep passing"
+      ],
+      "verify_probe": "pnpm probe ui/deep-water-layout",
+      "files_hint": [
+        "packages/web/src/flows/FlowsHome.tsx",
+        "packages/web/src/flows/flows-home.css",
+        "packages/web/src/flows/BusinessOrbits.tsx",
+        "packages/web/src/flows/WorkflowOverview.tsx",
+        "packages/web/src/shell/prefs.tsx",
+        "packages/web/src/shell/StatusStrip.tsx",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/Footer.tsx",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/CommandMenu.tsx",
+        "packages/web/src/shell/command-menu.css",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/test/deep-water-prefs.test.tsx",
+        "packages/web/test/deep-water-overview.test.tsx",
+        "packages/web/test/deep-water-command.test.tsx"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-212"
+      ]
+    },
+    {
+      "id": "FW-C-216",
+      "title": "Team stays visible and the complete site uses the selected Deep water appearance",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-215"
+      ],
+      "description": "Restore direct Team navigation on desktop and phones. Apply the shared appearance to legal direct entry, correct Team and public typography, align screen names, preserve unchecked-result honesty, and theme Writers Block quotes, overflow, disabled fields and discard confirmation. Preserve business functionality, private writing and export access.",
+      "acceptance": [
+        "Team is a primary navigation link and phone tab without hiding existing destinations",
+        "Terms and Privacy respect the same navy or explicit light preference as the app",
+        "Public and Team typography, spacing and Stop shape follow the selected reference",
+        "Unchecked results are separately named and never grouped as checked",
+        "Writers Block prose, long titles, disabled fields and discard confirmation share the theme; Cancel preserves writing"
+      ],
+      "verify_probe": "pnpm probe ui/site-theme",
+      "files_hint": [
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/command-menu.css",
+        "packages/web/src/shell/App.tsx",
+        "packages/web/src/team/team.css",
+        "packages/web/src/home/home.css",
+        "packages/web/src/runs/RunsPage.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "packages/web/src/table/TablePage.tsx",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/src/apps/writers-block.css",
+        "packages/web/src/apps/WritingEditor.tsx",
+        "packages/web/test/deep-water-command.test.tsx",
+        "packages/web/test/site-theme.test.tsx",
+        "packages/web/test/writers-block-discard.test.tsx"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-215"
+      ]
+    },
+    {
+      "id": "FW-C-217",
+      "title": "Results and Needs you match the selected prototype while preserving working controls",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "L",
+      "lane": "web",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-216"
+      ],
+      "description": "Complete the editorial Results feed and queue-plus-review Needs you composition from the selected prototype using actual API data. Preserve Team navigation, run telemetry, all status/vendor filters, draft editing/review/send handoff, decision evidence and safety gates, deep links, stale honesty and keyboard access. No fabricated business names or delivery counts, no new sending/payment/publishing capability.",
+      "acceptance": [
+        "Results leads with an editorial outcome feed grouped by real flow or ledger context, summary figures and actual links",
+        "Existing telemetry timeline and detailed run tables remain available in Details with status/vendor/deep-link support",
+        "Unchecked outcomes stay explicitly unchecked and errors or stale data never imply completion",
+        "Needs you shows a selectable queue and one focused review workspace instead of all inboxes stacked ahead of decisions",
+        "Draft selection, filtering, editing, review, external send handoff and decision evidence/actions remain available with existing safety gates",
+        "Desktop, tablet and phone layouts work with Team visible; existing writing behavior remains intact"
+      ],
+      "verify_probe": "pnpm probe ui/prototype-review",
+      "files_hint": [
+        "packages/web/src/runs/RunsPage.tsx",
+        "packages/web/src/runs/results.css",
+        "packages/web/src/runs/ResultsFeed.tsx",
+        "packages/web/src/table/TablePage.tsx",
+        "packages/web/src/table/needs-you.css",
+        "packages/web/src/table/CardView.tsx",
+        "packages/web/src/flows/DraftsInbox.tsx",
+        "packages/web/test/prototype-results.test.tsx",
+        "packages/web/test/prototype-needs-you.test.tsx",
+        "packages/web/test/site-theme.test.tsx",
+        "packages/web/src/shell/Layout.tsx"
+      ],
+      "origin": "new Core row",
+      "derived_from": [
+        "FW-C-216"
+      ]
     }
   ]
 }
