@@ -129,6 +129,15 @@ function teamPayload(p) {
     }
     payload[field] = value;
   }
+  if ('setup' in p) {
+    const setup = p.setup;
+    if (Object.keys(p).length !== 3 || !setup || typeof setup !== 'object' || Array.isArray(setup) ||
+        !['brief', 'profile', 'mood', 'undo'].includes(setup.kind) ||
+        !Number.isSafeInteger(setup.revision) || setup.revision < 0 ||
+        Buffer.byteLength(JSON.stringify(setup), 'utf8') > 60000)
+      return { error: 'invalid Team setup change' };
+    payload.setup = setup;
+  }
   if ('assign_flow' in p) {
     if (Object.keys(payload).length !== 2 || typeof p.assign_flow !== 'string' || !FLOW.test(p.assign_flow))
       return { error: 'send one valid flow assignment' };
@@ -415,7 +424,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

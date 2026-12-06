@@ -1078,7 +1078,23 @@ export interface TeamMember {
   theme?: string | null;
 }
 
+export interface TeamSetup {
+  revision: number;
+  brief: Record<string, string>;
+  mood: Record<string, string>;
+  profiles: Record<string, Record<string, string>>;
+  can_undo: boolean;
+}
+
+export interface TeamSetupUpdate {
+  kind: 'brief' | 'profile' | 'mood' | 'undo';
+  revision: number;
+  fields?: Record<string, string | null>;
+  include?: string[];
+}
+
 export interface TeamMemberUpdate {
+  setup?: TeamSetupUpdate;
   assign_flow?: string;
   name?: string | null;
   voice?: string | null;
@@ -1094,6 +1110,7 @@ export interface Team {
   brand: string | null;
   label: string;
   members: TeamMember[];
+  setup?: TeamSetup;
 }
 
 export interface Teams extends Envelope {

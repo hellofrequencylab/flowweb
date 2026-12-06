@@ -1,0 +1,39 @@
+{
+  "id": "FW-C-218",
+  "title": "Set up a business, personalize its team, and rehearse a first handoff",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P1",
+  "size": "L",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-214"
+  ],
+  "description": "Add persistent business setup, optional role surveys, inherited presentation settings, bulk mood updates and a read-only rehearsal to the Team page. Use the existing authenticated hosted Team relay and keep presentation separate from permissions and execution.",
+  "acceptance": [
+    "A business brief and per-role answers survive reload and daemon restart. One project-backed business keeps its answers when renamed and another business does not inherit them.",
+    "Team mood and fictional age are independent. Show field-level inheritance from managers and shared defaults, preview the change, preserve unselected overrides, and allow undo.",
+    "The hosted Team route forwards the setup operation, unauthenticated writes are rejected, and stale revisions fail before changing state.",
+    "A rehearsal displays a case, active role handoffs and approval context without submitting a workflow or granting authority."
+  ],
+  "verify_probe": "pnpm probe ui/team-setup",
+  "files_hint": [
+    "hosted/server/requests.mjs",
+    "packages/daemon/src/team/index.ts",
+    "packages/daemon/src/team/setup.ts",
+    "packages/web/src/api/types.ts",
+    "packages/web/src/team/TeamPage.tsx",
+    "packages/web/src/team/TeamSetupPanel.tsx",
+    "packages/web/src/team/setup-questions.ts",
+    "packages/web/src/team/team.css",
+    "packages/web/test/team-setup.test.tsx",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-218.json",
+    "probes/ui/team-setup.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner-requested Team onboarding follow-up"
+}
