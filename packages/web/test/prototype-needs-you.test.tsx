@@ -137,6 +137,9 @@ describe('the prototype review queue', () => {
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' }).value).toBe(
       'My unsaved message',
     );
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Subject' }).value).toBe(
+      'Another private message',
+    );
     expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull();
   });
 
