@@ -4,7 +4,7 @@ import { PrefsProvider } from '../src/shell/prefs';
 import { RouterProvider, useRouter } from '../src/shell/router';
 import { TablePage } from '../src/table/TablePage';
 
-const data = vi.hoisted(() => ({ honesty: 'current', messages: 2 as number | null }));
+const data = vi.hoisted(() => ({ honesty: 'current', messages: 2 as number | null, emptyCards: false }));
 const cards = [
   { id: 'first', title: 'First decision', variant: 'approve', created_at: '2026-12-05T08:00:00Z' },
   { id: 'second', title: 'Second decision', variant: 'answer', created_at: '2026-12-05T09:00:00Z' },
@@ -15,7 +15,7 @@ vi.mock('../src/api/resource', () => ({
       key === 'cards'
         ? data.honesty === 'unknown'
           ? null
-          : { cards }
+          : { cards: data.emptyCards ? [] : cards }
         : key === 'supervisor'
           ? { sender: { installed: false } }
           : key.startsWith('flow-drafts:')
@@ -26,7 +26,7 @@ vi.mock('../src/api/resource', () => ({
                     subject: 'A private message',
                     body: 'Original message',
                     to: 'reader@example.test',
-                    status: 'waiting_for_owner',
+                    status: data.messages === 0 ? 'approved' : 'waiting_for_owner',
                     created_at: '2026-12-05T08:00:00Z',
                     channel: 'founder_email',
                   },
@@ -35,7 +35,7 @@ vi.mock('../src/api/resource', () => ({
                     subject: 'Another private message',
                     body: 'Older message',
                     to: 'reader@example.test',
-                    status: 'waiting_for_owner',
+                    status: data.messages === 0 ? 'approved' : 'waiting_for_owner',
                     created_at: '2026-12-04T08:00:00Z',
                     channel: 'founder_email',
                   },
@@ -82,6 +82,7 @@ vi.mock('../src/table/CardView', () => ({
 beforeEach(() => {
   data.honesty = 'current';
   data.messages = 2;
+  data.emptyCards = false;
   history.replaceState(null, '', '/inbox/first');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
@@ -141,6 +142,17 @@ describe('the prototype review queue', () => {
       'Another private message',
     );
     expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+  });
+
+  it('shows a confirmed empty queue while keeping message history selectable', () => {
+    data.emptyCards = true;
+    data.messages = 0;
+    history.replaceState(null, '', '/inbox');
+    show();
+    expect(screen.getByText('Nothing needs you.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Alpha messages' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Alpha messages/ }));
+    expect(screen.getByRole('heading', { name: 'Alpha messages' })).toBeTruthy();
   });
 
   it('does not claim the queue is empty when decisions and message counts are unavailable', () => {
