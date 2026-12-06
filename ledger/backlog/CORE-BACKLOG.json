@@ -7524,7 +7524,8 @@
         "packages/web/src/flows/DraftsInbox.tsx",
         "packages/web/test/prototype-results.test.tsx",
         "packages/web/test/prototype-needs-you.test.tsx",
-        "packages/web/test/site-theme.test.tsx"
+        "packages/web/test/site-theme.test.tsx",
+        "packages/web/src/shell/Layout.tsx"
       ],
       "origin": "new Core row",
       "derived_from": [
