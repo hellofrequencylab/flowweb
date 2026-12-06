@@ -139,7 +139,7 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       case 'row':
         return hood(<RowPage id={id} />);
       case 'runs':
-        return hood(<RunsPage />);
+        return <RunsPage />;
       case 'run':
         return hood(<RunPage id={id} />);
       case 'projects':

@@ -73,7 +73,7 @@ describe('Shared site appearance', () => {
         <RunsPage />
       </RouterProvider>,
     );
-    expect(screen.getByRole('heading', { name: 'Results', level: 1 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What got done.', level: 1 })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'checked-run' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'unchecked-run' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Weekly newsletter' })).toBeNull();
