@@ -6,6 +6,7 @@
 import type { ActorKind, Reader, Writer } from '@fw/eventlog';
 import { ownerActor } from '@fw/ledger';
 import { CEO_PRESETS, PERSONAL, ROLES, type Role } from './roles.ts';
+import { saveTeamSetup, setupView, TeamSetupError } from './setup.ts';
 
 export { ROLES } from './roles.ts';
 export const TEAM_SETTINGS_KEY = 'team';
@@ -272,14 +273,30 @@ function membershipBrands(r: Reader): string[] {
   return brandsOf(r).filter((brand) => distinct.get(teamKeyOf(brand))?.size === 1);
 }
 
+function setupKeys(r: Reader, brands: string[]) {
+  const keys = new Map([['main', 'main']]);
+  const valid = new Set(brands.map(teamKeyOf));
+  const labels = setting(r, 'project_labels') ?? {};
+  for (const [project, value] of Object.entries(labels)) {
+    const brand = object(value)?.brand;
+    const key = typeof brand === 'string' ? teamKeyOf(brand) : '';
+    if (valid.has(key) && !keys.has(key)) keys.set(key, `project:${project}`);
+  }
+  return keys;
+}
+
 export function membershipView(r: Reader) {
   const store = membershipOf(r);
   const overrides = readTeamSettings(r).teams;
   const owners = setting(r, 'team_flow_ownership') ?? {};
+  const brands = membershipBrands(r);
+  const identities = setupKeys(r, brands);
+  const setups = setupView(r, [...identities.values()]);
   const make = (key: string, brand: string | null) => ({
     key,
     brand,
     label: brand ?? 'Your team',
+    setup: setups.get(identities.get(key) ?? key),
     members: roster(store, key, own(overrides, key) ?? {}).map((role) => ({
       ...role,
       flows: Object.entries(owners).flatMap(([flow, value]) => {
@@ -289,13 +306,26 @@ export function membershipView(r: Reader) {
     })),
   });
   return {
-    teams: [make('main', null), ...membershipBrands(r).map((brand) => make(teamKeyOf(brand), brand))],
+    teams: [make('main', null), ...brands.map((brand) => make(teamKeyOf(brand), brand))],
   };
 }
 
 export function setTeamMember(w: Writer, team: string, role: string, body: Record<string, unknown>) {
-  const keys = new Set(['main', ...membershipBrands(w).map(teamKeyOf)]);
-  if (!keys.has(team) || !MEMBER_KEY.test(role)) throw new TeamError('NOT_FOUND', 'Unknown team or role');
+  const identity = setupKeys(w, membershipBrands(w)).get(team);
+  if (!identity || !MEMBER_KEY.test(role)) throw new TeamError('NOT_FOUND', 'Unknown team or role');
+  if ('setup' in body) {
+    if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one setup change');
+    const members = roster(membershipOf(w), team, {});
+    const active = new Set(members.filter((member) => member.enabled).map((member) => member.id));
+    try {
+      return saveTeamSetup(w, identity, role, body.setup, active, (tx, patch) =>
+        updateMembership(tx, team, role, { settings: patch }),
+      );
+    } catch (error) {
+      if (error instanceof TeamSetupError) throw new TeamError('INVALID', error.message);
+      throw error;
+    }
+  }
   const fields = ['title', 'enabled', 'reports_to', 'settings', 'name', 'voice'];
   if (!Object.keys(body).length || Object.keys(body).some((key) => !fields.includes(key)))
     throw new TeamError('INVALID', 'Send a supported member update');

@@ -8,6 +8,7 @@ import { useResource } from '../api/resource';
 import type { SupervisorFlow, Team, TeamLevel, TeamMember, TeamMemberUpdate } from '../api/types';
 import { ResourceView } from '../ui-kit/honest';
 import { PageHead } from '../ui-kit/page';
+import { TeamSetupPanel } from './TeamSetupPanel';
 import './team.css';
 
 const LEVELS: { level: TeamLevel; heading: string }[] = [
@@ -514,6 +515,7 @@ function Roster({
 
   return (
     <section className="team-roster" aria-label={team.label}>
+      {team.setup && <TeamSetupPanel team={team} setup={team.setup} busy={busy} save={change} />}
       <div className="team-actions">
         <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           + Add member
