@@ -27,6 +27,7 @@ import * as review from '../flows/review.ts';
 import { decideProposal, proposalsOf } from '../flows/review-proposals.ts';
 import { reviewSummary } from '../flows/review-summary.ts';
 import { type BatchResult, dueTouches, loadSequence } from '../flows/sequence.ts';
+import { decideSiteProposal, listProposals, type SiteProposal } from '../flows/site-diagnose.ts';
 import * as siteImprovement from '../flows/site-improvement.ts';
 import * as targeting from '../flows/targeting.ts';
 import { isSkipReason, recordSkip, todaySize, todayView } from '../flows/today.ts';
@@ -196,6 +197,8 @@ export interface SupervisorControls {
   draftReply?(key: string, body: Record<string, unknown>): Promise<ReplyResult>;
   /** FW-C-109: the flow's engine reads pasted text once and answers the events in it, unchecked. */
   extractEvents?(key: string, text: string): Promise<unknown>;
+  /** FW-C-220: the site-improvement flow's engine diagnoses one sticking point into a proposal. */
+  diagnoseSite?(findingId: string): Promise<SiteProposal>;
 }
 
 /** The body of POST /v1/runs, checked. */
@@ -1029,6 +1032,30 @@ export function buildRouter(deps: ApiDeps): Router {
     if (e.code === 'INVALID') return new ApiError(400, 'validation_failed', e.message);
     return new ApiError(404, 'not_found', e.message);
   };
+  // FW-C-220: fix proposals for the site's sticking points, newest first, and the Owner's decision on one.
+  const siteBase = `/v1/flows/${siteImprovement.FLOW_KEY}`;
+  r.get(`${siteBase}/proposals`, () => env(() => ({ data: listProposals(deps.fwHome) })));
+  r.post(`${siteBase}/findings/{id}/diagnose`, async ({ req, params }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.diagnoseSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host site diagnoses');
+    try {
+      const data = await c.diagnoseSite(params.id ?? '');
+      return env(() => ({ data }));
+    } catch (e) {
+      throw draftError(e);
+    }
+  });
+  for (const decision of ['approve', 'decline'] as const)
+    r.post(`${siteBase}/proposals/{id}/${decision}`, ({ req, params }) => {
+      ownerOnly(req);
+      try {
+        const data = decideSiteProposal(deps.fwHome, params.id ?? '', decision);
+        return env(() => ({ data }));
+      } catch (e) {
+        throw draftError(e);
+      }
+    });
   r.get('/v1/supervisor/flows/{key}/drafts', ({ req, params }) => {
     ownerOnly(req);
     try {

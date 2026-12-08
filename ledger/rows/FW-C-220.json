@@ -1,0 +1,41 @@
+{
+  "id": "FW-C-220",
+  "title": "The site-improvement flow diagnoses its top sticking points against the site's code and proposes one fix each, waiting for the Owner below Autopilot",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "L",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-219"
+  ],
+  "description": "When the Supervisor admits the site-improvement flow's daily fire, fwd reads the site (if today's reading is missing) and runs the flow's own engine once for each of the top open findings, up to the config's per_day. Each run gets the finding as data and a read-only checkout of the site's main branch (a shallow mirror kept under $FW_HOME/cache) and writes proposal.json: problem, cause, fix, files, the number that should move. fwd checks and stores it. Below confirmed Autopilot the proposal waits for the Owner; the Owner approves or declines it, and a decline quiets the finding. Spend counts against the stream's caps through a Supervisor engine entry. Nothing here changes the site.",
+  "acceptance": [
+    "POST /v1/flows/site-improvement/findings/{id}/diagnose (Owner only) answers a waiting proposal naming files in the site; a path outside the site is dropped and the read-only checkout is removed after the run.",
+    "One waiting proposal per finding: a second diagnosis answers 409. The finding becomes proposed.",
+    "GET .../proposals lists proposals; approve or decline decides one once; a decline marks its finding declined.",
+    "The Supervisor lists the flow with an engine, so turning it on runs the daily read and diagnosis within its caps."
+  ],
+  "verify_probe": "pnpm probe flows/site-diagnose",
+  "files_hint": [
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "packages/daemon/src/flows/site-diagnose.ts",
+    "packages/daemon/src/flows/site-improvement.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/overseer/index.ts",
+    "packages/daemon/src/overseer/meter.ts",
+    "packages/adapters/src/fake/index.ts",
+    "packages/adapters/src/fake/vendor.mjs",
+    "packages/daemon/test/site-diagnose.test.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-220.json",
+    "probes/flows/site-diagnose.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
+}

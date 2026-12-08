@@ -39,6 +39,8 @@ export interface SiteImprovementConfig {
     quiet_days: number;
   };
   pull_hour: number;
+  /** FW-C-220: how many sticking points the flow diagnoses on a day it runs (at most 5). */
+  propose?: { per_day: number };
 }
 
 export type FindingKind = 'error' | 'funnel_step' | 'metric_drop' | 'tracking' | 'friction';
@@ -350,6 +352,31 @@ async function pullErrors(
       status: { ok: false, at, error: `could not run ${bin}: ${(err as Error)?.message ?? err}` },
     };
   }
+}
+
+/** FW-C-220: the Supervisor's facts: the stream's caps and the spend the flow's diagnoses recorded. */
+export function engineFacts(repoRoot: string, fwHome: string, now: Date = new Date()) {
+  if (!loadConfig(repoRoot, fwHome)) return null;
+  const stream = readJson<{ budget?: { caps?: { max_usd?: number; max_turns?: number }; period?: string } }>(
+    join(repoRoot, 'flows', FLOW_KEY, 'stream.json'),
+  );
+  const caps = stream?.budget?.caps;
+  const st = readJson<{ spend?: { period_start?: string; usd?: number; turns?: number } }>(
+    join(flowDir(fwHome), 'state.json'),
+  );
+  const start = st?.spend?.period_start ? Date.parse(st.spend.period_start) : Number.NaN;
+  const days = stream?.budget?.period === 'day' ? 1 : stream?.budget?.period === 'month' ? 30 : 7;
+  const current = Number.isFinite(start) && now.getTime() - start < days * DAY;
+  return {
+    caps: {
+      max_usd: caps?.max_usd ?? null,
+      max_turns: caps?.max_turns ?? null,
+      period: stream?.budget?.period ?? 'week',
+    },
+    spend: current ? { usd: num(st?.spend?.usd), turns: num(st?.spend?.turns) } : { usd: 0, turns: 0 },
+    // Where its finished items go: draft pull requests on the site's repository, nothing else.
+    outward: { pull_requests: loadConfig(repoRoot, fwHome)?.site.repo ?? null },
+  };
 }
 
 /** The local date (YYYY-MM-DD) in the machine's time zone. */
