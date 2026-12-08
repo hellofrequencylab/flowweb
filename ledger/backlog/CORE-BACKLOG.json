@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 217,
+    "row_count": 218,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7627,6 +7627,42 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner-requested Team onboarding follow-up"
+    },
+    {
+      "id": "FW-C-219",
+      "title": "The site-improvement flow reads Frequency's funnel numbers and production errors each morning and ranks where people get stuck",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Add the site-improvement flow's sense and find steps. Once a day, at or after the config's hour, fwd reads the site's first-party funnel numbers through Frequency's signed site-health route (LIVE-3220, same secret as the outcomes pull) and the last day's production errors through the Vercel CLI with a read token, then ranks errors, abandoned Space builder steps, daily numbers that fell against the 28-day baseline and broken tracking into findings with stable ids. Either source may fail on its own; an outage never reads as zero. Error text is untrusted data and is only stored.",
+      "acceptance": [
+        "fwd reads both sources on its own once a day and on POST /v1/flows/site-improvement/sense, signing the site request and passing the token only through the CLI's environment.",
+        "GET /v1/flows/site-improvement shows ranked findings, each with id, kind, where, evidence, score, first_seen, last_seen, days_seen and state; a one-off error is not a finding.",
+        "A second read keeps each finding's id and first_seen; a declined finding stays quiet for quiet_days.",
+        "With both sources down the read answers 502 and findings.json is unchanged; with one down the other still ranks and pull.json names the failure."
+      ],
+      "verify_probe": "pnpm probe flows/site-improvement",
+      "files_hint": [
+        "flows/site-improvement/config.json",
+        "flows/site-improvement/stream.json",
+        "flows/site-improvement/project.json",
+        "flows/site-improvement/README.md",
+        "packages/daemon/src/flows/site-improvement.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/test/site-improvement.test.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-219.json",
+        "probes/flows/site-improvement.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
     }
   ]
 }

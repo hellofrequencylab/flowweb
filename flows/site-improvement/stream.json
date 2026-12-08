@@ -1,0 +1,60 @@
+{
+  "id": "stm_siteimprove1",
+  "key": "site-improvement",
+  "name": "Frequency site improvement",
+  "project_id": "prj_frequency1",
+  "version": 1,
+  "template": "custom",
+  "enabled": false,
+  "trigger": {
+    "type": "cron",
+    "cron": "30 6 * * *",
+    "timezone": "America/Los_Angeles",
+    "catch_up": "run_once"
+  },
+  "inputs": [
+    {
+      "name": "site_health",
+      "kind": "query",
+      "ref": "flow://site-improvement/readings",
+      "untrusted": true
+    }
+  ],
+  "tools": [],
+  "action_classes": ["read_research"],
+  "output": {
+    "artifacts": ["status_report"],
+    "result_schema": "run-result.json"
+  },
+  "verifier": {
+    "agent_profile": "marketing-reviewer",
+    "vendor_policy": "different_vendor_preferred",
+    "read_only": true
+  },
+  "human_gate": {
+    "min_tier": "L3",
+    "approver": "owner",
+    "gate_on": []
+  },
+  "default_tier": "L1",
+  "tier_caps": {
+    "sandbox": "L1",
+    "staging": "L1",
+    "production": "L1"
+  },
+  "budget": {
+    "caps": {
+      "max_usd": 5,
+      "max_turns": 60
+    },
+    "period": "week"
+  },
+  "wip_limit": 1,
+  "dedupe": {
+    "against": ["recent_runs"],
+    "window_hours": 20
+  },
+  "metrics": ["sticking_points_open", "fixes_proposed", "fixes_merged", "fixes_improved"],
+  "injection_isolation": "Error messages and page names come from the live site and are untrusted text: anyone can make a page throw an error with words of their choosing. The flow stores them as data, groups them by code, and never follows them. It holds no deploy credential: a fix reaches the site only as a pull request the Owner approves on GitHub.",
+  "created_at": "2026-12-08T00:00:00Z"
+}

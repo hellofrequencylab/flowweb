@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "site": {
+    "name": "Frequency",
+    "url": "https://frequencylocal.com",
+    "repo": "hellofrequencylab/frequency-web"
+  },
+  "sources": {
+    "analytics": {
+      "path": "/api/webhooks/flowweb-site-health",
+      "credential": "crd_frequencyoutcomes",
+      "days": 7
+    },
+    "errors": {
+      "cli": "vercel",
+      "project": "frequency-web",
+      "scope": "team_BQT87yt90JOxQEh0efoVZnQh",
+      "credential": "crd_vercellogs",
+      "since": "24h"
+    }
+  },
+  "find": {
+    "min_step_visits": 20,
+    "step_drop": 0.6,
+    "metric_drop": 0.3,
+    "min_metric_baseline": 8,
+    "min_error_hits": 3,
+    "max_findings": 10,
+    "quiet_days": 30
+  },
+  "pull_hour": 6
+}
