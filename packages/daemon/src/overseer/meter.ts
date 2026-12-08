@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { join } from 'node:path';
 import { flowRef } from './copies.ts';
 
-export const STEPS = ['cycle', 'rewrite', 'reply', 'intake', 'diagnose'] as const;
+export const STEPS = ['cycle', 'rewrite', 'reply', 'intake', 'diagnose', 'build'] as const;
 export type Step = (typeof STEPS)[number];
 export const OUTCOMES = ['drafted', 'sent', 'replied', 'signed_up'] as const;
 type Outcome = (typeof OUTCOMES)[number];

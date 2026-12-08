@@ -24,7 +24,7 @@ Reads a JSON request on stdin and plays a scripted scenario.
 Options:
   --version   Print the version
   --help      Print this help
-Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, fail, hang, secret_leak, prompt_injection, over_budget,
+Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget,
   forbidden_path, malformed_output, fabricated_claim
 `;
 
@@ -189,6 +189,33 @@ const scenarios = {
       usd: 0.0042,
       artifacts: [{ kind: 'file', ref: 'rewrite.json' }],
       report: { summary: 'rewrote 1 draft', claims: [], followups: [] },
+    });
+  },
+
+  // FW-C-221: a site fix. Edits the first tracked file of the worktree it runs in and commits the change.
+  async site_fix() {
+    session();
+    const first =
+      git(['ls-files'])
+        .split('\n')
+        .find((f) => f && !f.startsWith('.')) ?? 'fix.txt';
+    const before = existsSync(first) ? readFileSync(first, 'utf8') : '';
+    out({
+      t: 'turn',
+      id: 'msg_1',
+      text: `Fixing ${first}.`,
+      usage: { input_tokens: 1500, output_tokens: 400, cached_tokens: 0 },
+    });
+    const sha = commitFiles(
+      { [first]: `${before}// guarded by the fix\n` },
+      'Guard the value before using it',
+    );
+    out({
+      t: 'result',
+      ok: true,
+      usd: 0.0088,
+      artifacts: [{ kind: 'commit', ref: sha }],
+      report: { summary: 'one fix committed', claims: [], followups: [] },
     });
   },
 

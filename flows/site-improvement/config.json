@@ -30,6 +30,7 @@
   },
   "pull_hour": 6,
   "propose": {
-    "per_day": 2
+    "per_day": 2,
+    "builds_per_day": 1
   }
 }

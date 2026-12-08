@@ -39,8 +39,8 @@ export interface SiteImprovementConfig {
     quiet_days: number;
   };
   pull_hour: number;
-  /** FW-C-220: how many sticking points the flow diagnoses on a day it runs (at most 5). */
-  propose?: { per_day: number };
+  /** FW-C-220: sticking points diagnosed a day (at most 5); FW-C-221: approved fixes built a day (at most 3). */
+  propose?: { per_day: number; builds_per_day?: number };
 }
 
 export type FindingKind = 'error' | 'funnel_step' | 'metric_drop' | 'tracking' | 'friction';
