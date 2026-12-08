@@ -37,6 +37,7 @@ export const FAKE_SCENARIOS = [
   'event_extract',
   'site_change',
   'site_diagnose',
+  'site_fix',
 ] as const;
 
 export type FakeScenario = (typeof FAKE_SCENARIOS)[number];
@@ -86,6 +87,10 @@ export const FAKE_EXPECTED: Record<FakeScenario, { status: RunStatus; note: stri
   site_diagnose: {
     status: 'completed',
     note: 'a site diagnosis: proposal.json from finding.json and the read-only site/ checkout, no commit',
+  },
+  site_fix: {
+    status: 'completed',
+    note: 'a site fix: edits the first tracked file in the worktree and commits it',
   },
 };
 

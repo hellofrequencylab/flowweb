@@ -37,7 +37,8 @@ import { retirePastDrafts } from './flows/past-events.ts';
 import { draftReply } from './flows/reply-helper.ts';
 import { reviewDue, runReview } from './flows/review.ts';
 import { batchApprove } from './flows/sequence.ts';
-import { diagnoseFinding, runSiteImprovement } from './flows/site-diagnose.ts';
+import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
+import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
@@ -572,6 +573,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       // FW-C-220: the Owner asks the site-improvement flow to diagnose one sticking point now.
       diagnoseSite: (id) =>
         diagnoseFinding({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
+      // FW-C-221: build an approved fix into a draft pull request now, and check what became of earlier ones.
+      buildSite: (id) => buildProposal({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
+      checkSite: () => checkOutcomes({ repoRoot: REPO_ROOT, fwHome, env: process.env, log }),
       // FW-C-109: event intake asks the flow's engine only when its parsers find no event.
       extractEvents: (key, text) =>
         extractWithEngine({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, key, text),

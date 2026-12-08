@@ -199,6 +199,9 @@ export interface SupervisorControls {
   extractEvents?(key: string, text: string): Promise<unknown>;
   /** FW-C-220: the site-improvement flow's engine diagnoses one sticking point into a proposal. */
   diagnoseSite?(findingId: string): Promise<SiteProposal>;
+  /** FW-C-221: build an approved proposal into a draft pull request; check merged ones a week on. */
+  buildSite?(proposalId: string): Promise<SiteProposal>;
+  checkSite?(): Promise<{ merged: number; closed: number; checked: number }>;
 }
 
 /** The body of POST /v1/runs, checked. */
@@ -1045,6 +1048,24 @@ export function buildRouter(deps: ApiDeps): Router {
     } catch (e) {
       throw draftError(e);
     }
+  });
+  r.post(`${siteBase}/proposals/{id}/build`, async ({ req, params }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.buildSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host site builds');
+    try {
+      const data = await c.buildSite(params.id ?? '');
+      return env(() => ({ data }));
+    } catch (e) {
+      throw draftError(e);
+    }
+  });
+  r.post(`${siteBase}/check`, async ({ req }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.checkSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host site checks');
+    const data = await c.checkSite();
+    return env(() => ({ data }));
   });
   for (const decision of ['approve', 'decline'] as const)
     r.post(`${siteBase}/proposals/{id}/${decision}`, ({ req, params }) => {

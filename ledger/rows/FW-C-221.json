@@ -1,0 +1,42 @@
+{
+  "id": "FW-C-221",
+  "title": "An approved site fix becomes a draft pull request on the site's repository, and a week after it merges the flow checks whether the number moved",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "L",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-220"
+  ],
+  "description": "An approved proposal (the Owner's approve, or the flow's own at confirmed Autopilot) is built by the flow's engine on a new flowweb/site-fix-* branch of the site's main, in a worktree of fwd's mirror. fwd checks the commit with code before anything leaves the machine (no CI, migration, env, dependency or agent-instruction file; no secret-shaped string; a 400-line cap), then pushes the branch and opens a DRAFT pull request with the GitHub CLI. FlowWeb never merges. Each day fwd asks GitHub about open pull requests; seven days after one merges it compares the finding's numbers with the proposal's baseline, stores improved / no change / worse in the proposal and learnings.jsonl, and marks an improved finding fixed. The daily run builds up to propose.builds_per_day approved proposals.",
+  "acceptance": [
+    "POST /v1/flows/site-improvement/proposals/{id}/build (Owner only) answers pr_open with pr_url, pr_number and branch for an approved proposal and 409 for any other state; the branch is one checked commit on top of main and main does not move.",
+    "The pull request is opened as a draft into main; the build worktree is removed.",
+    "A change touching a forbidden path, over the cap or holding a secret-shaped string is not pushed and the proposal is failed with the reason.",
+    "POST .../check moves a merged pull request's proposal to merged and, seven days on, records the verdict in the proposal and learnings.jsonl and marks an improved finding fixed."
+  ],
+  "verify_probe": "pnpm probe flows/site-fix",
+  "files_hint": [
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "packages/daemon/src/flows/site-build.ts",
+    "packages/daemon/src/flows/site-engine.ts",
+    "packages/daemon/src/flows/site-diagnose.ts",
+    "packages/daemon/src/flows/site-improvement.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/overseer/meter.ts",
+    "packages/adapters/src/fake/index.ts",
+    "packages/adapters/src/fake/vendor.mjs",
+    "packages/daemon/test/site-build.test.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-221.json",
+    "probes/flows/site-fix.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
+}
