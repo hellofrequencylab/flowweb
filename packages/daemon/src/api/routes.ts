@@ -27,6 +27,7 @@ import * as review from '../flows/review.ts';
 import { decideProposal, proposalsOf } from '../flows/review-proposals.ts';
 import { reviewSummary } from '../flows/review-summary.ts';
 import { type BatchResult, dueTouches, loadSequence } from '../flows/sequence.ts';
+import * as siteImprovement from '../flows/site-improvement.ts';
 import * as targeting from '../flows/targeting.ts';
 import { isSkipReason, recordSkip, todaySize, todayView } from '../flows/today.ts';
 import * as voiceNote from '../flows/voice-note.ts';
@@ -105,6 +106,7 @@ const FLOWS: Record<string, (repoRoot: string, fwHome: string, now: Date) => unk
     };
     return { ...paidAds.flowView(f.cfg, f.stream, f.days, now), pull };
   },
+  [siteImprovement.FLOW_KEY]: (repo, home) => siteImprovement.siteImprovementView(repo, home),
 };
 
 export interface ApiDeps {
@@ -751,6 +753,22 @@ export function buildRouter(deps: ApiDeps): Router {
       return { data: { ...reviewSummary(ref.home, ref.base), flow: key } };
     }),
   );
+  // FW-C-219: read the site's numbers and errors now and rank the sticking points (fwd also does it daily).
+  r.post(`/v1/flows/${siteImprovement.FLOW_KEY}/sense`, async () => {
+    const data = await siteImprovement.runSense({
+      repoRoot: deps.repoRoot,
+      fwHome: deps.fwHome,
+      env: process.env,
+    });
+    if (!data.ok)
+      throw new ApiError(
+        502,
+        'unavailable',
+        'neither the site analytics nor the error logs could be read',
+        data.sources,
+      );
+    return env(() => ({ data }));
+  });
   r.get('/v1/flows/{key}', ({ params }) =>
     env(() => {
       const key = params.key ?? '';
