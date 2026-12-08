@@ -17,6 +17,7 @@ import { loadFlow as loadLocalSaturation } from '../flows/local-saturation.ts';
 import * as neighborhood from '../flows/neighborhood-activation.ts';
 import { loadProfile, mergeProfile } from '../flows/profiles.ts';
 import { registerFlowProjects } from '../flows/projects.ts';
+import * as siteImprovement from '../flows/site-improvement.ts';
 import type { OnFire } from '../scheduler/index.ts';
 import { flowOwnerHolds } from '../team/ownership.ts';
 import { type FlowAi, writeFlowAi } from './ai.ts';
@@ -115,6 +116,8 @@ export const ENGINES: Record<string, Engine> = {
     return { caps: f.budget, spend, outward: f.cfg.send_routes ?? null };
   },
   [localPulse.FLOW_KEY]: (repoRoot, fwHome) => localPulse.engineFacts(repoRoot, fwHome),
+  // FW-C-220: diagnoses spend against the stream's caps; its only outward item is a draft pull request.
+  [siteImprovement.FLOW_KEY]: (repoRoot, fwHome, now) => siteImprovement.engineFacts(repoRoot, fwHome, now),
 };
 
 /** JSON with sorted keys, so the same facts always hash the same. */

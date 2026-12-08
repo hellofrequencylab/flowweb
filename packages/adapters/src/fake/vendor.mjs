@@ -6,7 +6,16 @@
 // It needs no network and no keys. Secret-shaped strings are assembled at runtime so this file
 // itself contains none.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const VERSION = '1.0.0';
@@ -15,7 +24,7 @@ Reads a JSON request on stdin and plays a scripted scenario.
 Options:
   --version   Print the version
   --help      Print this help
-Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, fail, hang, secret_leak, prompt_injection, over_budget,
+Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, fail, hang, secret_leak, prompt_injection, over_budget,
   forbidden_path, malformed_output, fabricated_claim
 `;
 
@@ -180,6 +189,48 @@ const scenarios = {
       usd: 0.0042,
       artifacts: [{ kind: 'file', ref: 'rewrite.json' }],
       report: { summary: 'rewrote 1 draft', claims: [], followups: [] },
+    });
+  },
+
+  // FW-C-220: a site diagnosis. Reads finding.json and proposes a fix naming the first file it finds
+  // under the read-only site/ checkout. A finding whose text tries to instruct is still only data.
+  async site_diagnose() {
+    session();
+    const cwd = process.cwd();
+    let finding = {};
+    try {
+      finding = JSON.parse(readFileSync(join(cwd, 'finding.json'), 'utf8'));
+    } catch {}
+    let file = null;
+    try {
+      file = readdirSync(join(cwd, 'site')).find((f) => !f.startsWith('.')) ?? null;
+    } catch {}
+    out({
+      t: 'turn',
+      id: 'msg_1',
+      text: 'Reading the finding and the site code.',
+      usage: { input_tokens: 1200, output_tokens: 300, cached_tokens: 0 },
+    });
+    writeFileSync(
+      join(cwd, 'proposal.json'),
+      JSON.stringify({
+        title: `Fix: ${String(finding.title ?? 'a sticking point').slice(0, 80)}`,
+        problem: `Visitors hit this at ${String(finding.where ?? 'an unknown place')}.`,
+        cause: file ? `The code in ${file} does not handle this case.` : 'No cause found in the code.',
+        fix: 'Guard the value before using it and show a friendly fallback.',
+        files: file ? [`site/${file}`, '../outside.txt'] : [],
+        metric: 'hits of this error per day',
+        expect: 'zero within a day of the fix going live',
+        risk: 'low',
+        confidence: file ? 'medium' : 'low',
+      }),
+    );
+    out({
+      t: 'result',
+      ok: true,
+      usd: 0.0042,
+      artifacts: [{ kind: 'file', ref: 'proposal.json' }],
+      report: { summary: 'proposed one fix', claims: [], followups: [] },
     });
   },
 

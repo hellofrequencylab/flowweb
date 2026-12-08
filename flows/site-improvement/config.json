@@ -28,5 +28,8 @@
     "max_findings": 10,
     "quiet_days": 30
   },
-  "pull_hour": 6
+  "pull_hour": 6,
+  "propose": {
+    "per_day": 2
+  }
 }

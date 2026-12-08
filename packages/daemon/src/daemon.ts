@@ -37,6 +37,7 @@ import { retirePastDrafts } from './flows/past-events.ts';
 import { draftReply } from './flows/reply-helper.ts';
 import { reviewDue, runReview } from './flows/review.ts';
 import { batchApprove } from './flows/sequence.ts';
+import { diagnoseFinding, runSiteImprovement } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
@@ -568,6 +569,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           { writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log },
           { flow: key, id, instruction: body.instruction, subject: body.subject, body: body.body },
         ),
+      // FW-C-220: the Owner asks the site-improvement flow to diagnose one sticking point now.
+      diagnoseSite: (id) =>
+        diagnoseFinding({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
       // FW-C-109: event intake asks the flow's engine only when its parsers find no event.
       extractEvents: (key, text) =>
         extractWithEngine({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, key, text),
@@ -748,17 +752,22 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         setImmediate(() => {
           if (stopped) return;
           const ac = new AbortController();
+          const cycleDeps = { writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log, signal: ac.signal };
           // FW-C-107: local pulse fills fixed templates, so its fire drafts the roundup without a model.
           const done = (
-            f.streamKey === LOCAL_PULSE
-              ? runRoundup({ repoRoot: REPO_ROOT, fwHome, env: process.env, fireId: f.fireId, log }).then(
-                  () => {},
-                  (e) => log(`local-pulse: run failed: ${(e as Error)?.message ?? e}`),
+            f.streamKey === siteImprovement.FLOW_KEY
+              ? // FW-C-220: read the site, then diagnose its top sticking points into proposals.
+                runSiteImprovement(cycleDeps).then(
+                  (r) =>
+                    log(`site-improvement: ${r.proposals.length} proposal(s), ${r.skipped.length} skipped`),
+                  (e) => log(`site-improvement: run failed: ${(e as Error)?.message ?? e}`),
                 )
-              : runFlowCycle(
-                  { writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log, signal: ac.signal },
-                  { flow: f.streamKey, streamId: f.streamId, fireId: f.fireId },
-                )
+              : f.streamKey === LOCAL_PULSE
+                ? runRoundup({ repoRoot: REPO_ROOT, fwHome, env: process.env, fireId: f.fireId, log }).then(
+                    () => {},
+                    (e) => log(`local-pulse: run failed: ${(e as Error)?.message ?? e}`),
+                  )
+                : runFlowCycle(cycleDeps, { flow: f.streamKey, streamId: f.streamId, fireId: f.fireId })
           ).finally(() => cycles.delete(entry));
           const entry = { flow: f.streamKey, ac, done };
           cycles.add(entry);
