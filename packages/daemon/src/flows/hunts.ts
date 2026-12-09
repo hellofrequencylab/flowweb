@@ -35,7 +35,7 @@ export const MAX_LINKS = 20;
  */
 /** FW-C-222: the brief line a build hunt adds, so its private draft shows the event in the organizer's own words. */
 export const BUILD_DETAILS =
-  'For a hunt with build true, Frequency makes the organizer a private draft of their event that only they can see. Give each of its events what that draft shows, all from the event page itself: event.ends_at, event.location, event.description (a few sentences in the organizer\'s own words, no em or en dash), and event.images (up to four https addresses of photos on that page).';
+  "For a hunt with build true, Frequency makes the organizer a private draft of their event that only they can see. Give each of its events what that draft shows, all from the event page itself: event.ends_at, event.location, event.description (a few sentences in the organizer's own words, no em or en dash), and event.images (up to four https addresses of photos on that page).";
 export const CLAIM_LINE =
   "I made you a private draft of it on Frequency. It's only visible to you until you publish it, and it deletes itself after a month if you don't: {{claim_url}}";
 
@@ -275,7 +275,9 @@ function draftDetails(ev: Record<string, unknown>): {
   if (location) out.location = location;
   const images = (Array.isArray(ev.images) ? ev.images : [])
     .map((u) => text(u))
-    .filter((u, i, all) => u.length <= 500 && /^https:\/\/\S+$/i.test(u) && fetchAllowed(u) && all.indexOf(u) === i)
+    .filter(
+      (u, i, all) => u.length <= 500 && /^https:\/\/\S+$/i.test(u) && fetchAllowed(u) && all.indexOf(u) === i,
+    )
     .slice(0, 4);
   if (images.length > 0) out.images = images;
   return out;

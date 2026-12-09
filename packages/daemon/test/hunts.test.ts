@@ -93,7 +93,9 @@ describe('hunts', () => {
 
   test('FW-C-222: a build note says the draft is private until they publish it, never that we put it up', () => {
     const body = composeBody(cfg, hunt({ build: true }), lead(hunt(), 'a@example.com'));
-    expect(body).toContain("I made you a private draft of it on Frequency. It's only visible to you until you publish it");
+    expect(body).toContain(
+      "I made you a private draft of it on Frequency. It's only visible to you until you publish it",
+    );
     expect(body).not.toMatch(/yours to claim|set up a page for your event/);
   });
 
