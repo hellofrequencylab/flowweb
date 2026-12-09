@@ -40,7 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
-import { setHolder } from './office/seats.ts';
+import { setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
@@ -564,6 +564,22 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           )
             throw new TeamError('NOT_FOUND', 'Unknown team or role');
           return setHolder(writer, team, role, body.holder);
+        }
+        // FW-C-230: where the seat sits and its apps, alone or with the title, enabled and reports_to that
+        // create or change the seat in the same press (those apply first, so a new seat exists to place).
+        if ('seat' in body) {
+          const { seat, ...rest } = body;
+          if (Object.keys(rest).some((k) => !['title', 'enabled', 'reports_to'].includes(k)))
+            throw new TeamError('INVALID', "Send a seat's place with its title, enabled or reports_to only");
+          const made = Object.keys(rest).length
+            ? setTeamMember(writer, team, role, rest)
+            : { changed: false };
+          if (
+            !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
+          )
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          const placed = setSeatInfo(writer, team, role, seat);
+          return { changed: made.changed || placed.changed };
         }
         if ('task' in body) {
           if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one to-do change');

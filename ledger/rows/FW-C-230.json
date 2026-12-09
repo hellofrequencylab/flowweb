@@ -1,0 +1,43 @@
+{
+  "id": "FW-C-230",
+  "title": "Seats in Shared Staff: add one (a Writer, say), and choose the apps its work can go to",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-229"
+  ],
+  "description": "Daniel, 2026-12-09: 'I want to create a writer in Shared Staff who has access to the Writer's Block app', and the Office only made a to-do. First piece of making the Office's agents do the work: a seat can sit in Shared Staff and name the apps its work can go to. fwd keeps both in settings('office_seat_info') (no schema change; each change appends system.config_changed) and they ride POST /v1/team/{team}/{role} { seat: { room?: 'staff'|null, apps?: ['writers-block'] } }, alone or with the title, enabled and reports_to that create the seat in the same press, so flowweb.app carries it as team.edit with no new request kind or migration. GET /v1/office lists Shared Staff seats as building.staff (level 'staff') and their to-dos as building.staff_items. The web Shared Staff room opens like a department, has Add a seat, and a seat panel has Apps (Writer's Block). An app only offers a place to open the seat's finished work: it never sends or publishes.",
+  "acceptance": [
+    "Shared Staff shows the seats added there and opens with their to-dos.",
+    "Add a seat posts { title, enabled: true, reports_to: 'coo', seat: { room: 'staff' } } for the new seat.",
+    "A seat panel's Writer's Block box posts { seat: { apps: ['writers-block'] } }.",
+    "People lists a Shared Staff seat with its room; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-staff",
+  "files_hint": [
+    "packages/daemon/src/office/seats.ts",
+    "packages/daemon/src/office/index.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/test/office-staff.test.ts",
+    "hosted/server/requests.mjs",
+    "hosted/test/requests.test.mjs",
+    "packages/web/src/office/Department.tsx",
+    "packages/web/src/office/Views.tsx",
+    "packages/web/src/office/OfficePage.tsx",
+    "packages/web/src/office/parts.tsx",
+    "packages/web/src/office/office.css",
+    "packages/web/src/api/types.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-230.json",
+    "probes/ui/office-staff.mjs",
+    "probes/ui/office-staff.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-09: make the Office's agents do the work; his example is a Writer in Shared Staff with Writer's Block"
+}

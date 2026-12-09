@@ -15,7 +15,7 @@ import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
 import { AddTodo } from './AddTodo';
 import { Department } from './Department';
-import { busy, open, type Room, Station, seatOf, seatState } from './parts';
+import { busy, open, type Room, Station, seatOf, seatState, staffOf } from './parts';
 import {
   BoardView,
   CalendarView,
@@ -238,7 +238,7 @@ function Floor({
   /** FW-C-229: Edit office mode: hire the chief of an office that is not hired yet. */
   onHire?: (role: string) => void;
 }) {
-  const dept = (k: Room) => b.departments.find((d) => d.key === k);
+  const dept = (k: Room) => (k === 'staff' ? staffOf(b) : b.departments.find((d) => d.key === k));
   const working = b.departments.filter((d) => d.working > 0);
   return (
     <section
@@ -347,8 +347,11 @@ function Office1({
   door: 'up' | 'down';
 }) {
   if (room === 'staff' || room === 'building') {
+    // FW-C-230: seats the Owner added to Shared Staff sit first, then the built-in helpers.
+    const seats = room === 'staff' ? (d?.members ?? []) : [];
     const people = room === 'staff' ? o.pool : o.building;
     const label = room === 'staff' ? 'Shared staff' : 'The building';
+    const marked = (id: string) => (d?.items ?? []).filter((i) => open(i) && seatOf(d!, i) === id).length;
     return (
       <section
         className={`office-room r-idle door-${door}`}
@@ -359,7 +362,20 @@ function Office1({
         <div className="office-sub">{room === 'staff' ? 'Helps every office' : 'Code, not agents'}</div>
         <div className={room === 'staff' ? 'office-desks wrap' : 'office-fixtures'}>
           {room === 'staff'
-            ? people.map((p) => <Station key={p.id} label={p.name} state="idle" kind="staff" />)
+            ? [
+                ...seats.map((m) => (
+                  <Station
+                    key={m.id}
+                    label={m.name}
+                    state={m.enabled ? 'idle' : 'off'}
+                    marks={marked(m.id)}
+                    kind="staff"
+                    holder={m.holder}
+                    onClick={onOpen && (() => onOpen('staff', m.id))}
+                  />
+                )),
+                ...people.map((p) => <Station key={p.id} label={p.name} state="idle" kind="staff" />),
+              ]
             : people.map((p) => (
                 <span key={p.id} className="fixture">
                   <i aria-hidden="true" />

@@ -10,7 +10,7 @@ import { listDrafts } from '../overseer/drafts.ts';
 import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
-import { type Holder, readHolders } from './seats.ts';
+import { type Holder, readHolders, readSeatInfo } from './seats.ts';
 import { readTasks } from './tasks.ts';
 
 export const DEPARTMENTS: readonly Department[] = [
@@ -67,11 +67,14 @@ export interface OfficeMember {
   id: string;
   name: string;
   title: string;
-  level: 'ceo' | 'exec' | 'manager';
+  /** FW-C-230: 'staff' is a seat the Owner put in Shared Staff. */
+  level: 'ceo' | 'exec' | 'manager' | 'staff';
   enabled: boolean;
   reports_to: string | null;
   /** FW-C-229: who holds the seat. */
   holder: Holder;
+  /** FW-C-230: the FlowWeb apps this seat's work can go to. */
+  apps: string[];
 }
 
 export interface OfficeDepartment {
@@ -96,6 +99,9 @@ export interface OfficeBuilding {
   departments: OfficeDepartment[];
   /** FW-C-229: to-dos the CEO holds ("the CEO decides"), shown in Leadership. */
   ceo_items: OfficeItem[];
+  /** FW-C-230: seats the Owner added to Shared Staff, and the to-dos they hold. */
+  staff: OfficeMember[];
+  staff_items: OfficeItem[];
   working_now: number;
   waiting_on_you: number;
   done_today: number;
@@ -149,6 +155,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const teamKeys = new Set(teams.map((t) => t.key));
   const labels = setting(reader, 'project_labels');
   const holders = readHolders(reader);
+  const seatInfo = readSeatInfo(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -182,14 +189,24 @@ export function officeView(d: OfficeDeps): OfficeView {
       const named = str((profiles as Record<string, Record<string, unknown>>)[m.id]?.name);
       const preset = m.id === 'ceo' ? (t.brand ? CEO_PRESETS[t.key]?.name : 'Kevin') : undefined;
       const name = named || (m.name !== m.title ? m.name : (preset ?? m.name));
+      const info = seatInfo[t.key]?.[m.id] ?? {};
+      const core = m.id === 'ceo' || m.id in CHIEF;
       return {
         id: m.id,
         name,
         title: m.title,
-        level: m.id === 'ceo' ? 'ceo' : m.id in CHIEF ? 'exec' : 'manager',
+        level:
+          m.id === 'ceo'
+            ? 'ceo'
+            : m.id in CHIEF
+              ? 'exec'
+              : !core && info.room === 'staff'
+                ? 'staff'
+                : 'manager',
         enabled: m.enabled !== false,
         reports_to: m.reports_to ?? (m.id === 'ceo' ? null : 'ceo'),
         holder: holders[t.key]?.[m.id] ?? 'agent',
+        apps: [...(info.apps ?? [])],
       };
     };
     const members = t.members.map(member);
@@ -232,10 +249,13 @@ export function officeView(d: OfficeDeps): OfficeView {
           enabled: true,
           reports_to: null,
           holder: 'agent',
+          apps: [],
         },
         leadership: members.filter((m) => m.level === 'manager' && deptOf(m.id) === null),
         departments,
         ceo_items: [],
+        staff: members.filter((m) => m.level === 'staff'),
+        staff_items: [],
         working_now: 0,
         waiting_on_you: 0,
         done_today: 0,
@@ -333,9 +353,14 @@ export function officeView(d: OfficeDeps): OfficeView {
     const b = built.find((x) => x.t.key === t.team);
     if (!b) continue;
     const role = b.byId.has(t.role) ? t.role : null;
-    const dept = role ? b.deptOf(role) : null;
-    // The CEO's own to-dos, and any held by a seat with no department, sit with Leadership.
-    const list = dept ? b.building.departments.find((x) => x.key === dept)?.items : b.building.ceo_items;
+    const shared = role !== null && b.byId.get(role)?.level === 'staff';
+    const dept = role && !shared ? b.deptOf(role) : null;
+    // The CEO's own to-dos, and any held by a seat with no department, sit with Leadership; Shared Staff's with them.
+    const list = shared
+      ? b.building.staff_items
+      : dept
+        ? b.building.departments.find((x) => x.key === dept)?.items
+        : b.building.ceo_items;
     list?.push({
       id: t.id,
       kind: 'task',
