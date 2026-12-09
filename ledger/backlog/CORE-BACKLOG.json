@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 221,
+    "row_count": 222,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7746,6 +7746,40 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
+    },
+    {
+      "id": "FW-C-222",
+      "title": "The Office read: one answer for how many agents are working right now, in which department, and what waits on the Owner",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-123"
+      ],
+      "description": "GET /v1/office joins what fwd already knows into the shape the Office screen (Claude Design handoff, 2026-12-09) draws: one building per team (main first, then each project brand), six departments in floor order with their chief, managers, hired state and items. An item is a Supervisor flow (status running, waiting, next, held or off from its live cycles, drafts waiting, open asks and gate) or a ledger run in flight (running or being checked, in Build). A flow sits on its owner's team and department (team_flow_ownership); with no owner it sits in its catalog role's department on its project's brand team, Operations when none. Counts for working now, waiting on you and done today come from live cycles, drafts, decision cards and today's cycle reports. It also lists the shared staff pool and the building's fixtures. Nothing is stored and no schema changes. The relay mirrors it for flowweb.app.",
+      "acceptance": [
+        "GET /v1/office answers seats, kill_switch, paused, waiting_on_you, buildings (main first, CEO Kevin), six departments in floor order, the staff pool and the building fixtures.",
+        "On a fresh fwd no seat is used, nobody is working and every shipped flow is listed once as off.",
+        "Turning a flow on moves it out of off in its department without counting it as working.",
+        "The relay mirrors /office for the hosted site."
+      ],
+      "verify_probe": "pnpm probe ui/office-read",
+      "files_hint": [
+        "packages/daemon/src/office/index.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/test/office.test.ts",
+        "hosted/relay/fw-relay.mjs",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-222.json",
+        "probes/ui/office-read.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-08/09: a 2D office view of the agent workforce (Claude Design handoff Flowweb Office.zip)"
     },
     {
       "id": "FW-C-223",
