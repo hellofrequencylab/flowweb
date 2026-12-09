@@ -1326,6 +1326,8 @@ export interface ConsoleQuestion {
   page: { path: string; name: string; heading: string; text: string };
   flow: string | null;
   history: { who: 'you' | 'ai'; text: string }[];
+  /** FW-C-232: a direction for this team's office; the console answers as its CEO and may propose office changes. */
+  office?: string;
 }
 export interface ConsoleProposal {
   id: string;

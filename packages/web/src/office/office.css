@@ -1162,3 +1162,17 @@ button.station:focus-visible {
   font-size: var(--text-sm);
   line-height: 1.5;
 }
+
+/* FW-C-232: the CEO's answer to a direction, and the changes to confirm. */
+.office-plan {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+.office-plan h4 {
+  margin: 0;
+}
