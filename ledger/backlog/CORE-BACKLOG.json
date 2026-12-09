@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 220,
+    "row_count": 221,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7746,6 +7746,39 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
+    },
+    {
+      "id": "FW-C-222",
+      "title": "A build hunt's note offers the organizer a private draft of their event that only they can see until they publish it, and gathers what that draft shows",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-041",
+        "FW-C-044"
+      ],
+      "description": "After an organizer complained about an event listed and announced without asking (2026-12-08), the Owner asked that a build hunt make a private draft instead (2026-12-09: \"populate an example event for them with full images, description and info. Have it listed as a private claim link\"). Frequency's claim builder now makes that private draft (frequency-web LIVE-3263) and refuses a note that does not say it is private until they publish it. On FlowWeb's side the note a build hunt composes no longer says \"I set up a page for your event on Frequency. It is yours to claim\"; it says fwd made them a private draft that only they can see until they publish it, and that it deletes itself after a month. A hunt lead keeps what the draft shows, from the event page: an end time, a short description without em or en dashes, the place, and up to four https photo addresses from pages fwd may read. A lead without them is shaped as before. When any due hunt has build on, the hunt brief asks for those details. Build hunts stay off until the Owner turns one on.",
+      "acceptance": [
+        "composeBody for a build hunt carries {{claim_url}} after a line saying the draft is private and only visible to them until they publish it, and never says \"yours to claim\" or \"set up a page for your event\"",
+        "parseLeads keeps event.ends_at, event.location, event.description (no em or en dash) and at most four distinct https event.images that fwd may fetch, and adds none of them when absent",
+        "The hunt brief for a cycle with a due build hunt asks for event.ends_at, event.location, event.description and event.images; a cycle without one does not"
+      ],
+      "verify_probe": "pnpm probe flows/private-drafts",
+      "files_hint": [
+        "packages/daemon/src/flows/hunts.ts",
+        "packages/daemon/src/overseer/cycle.ts",
+        "packages/daemon/test/hunts.test.ts",
+        "ledger/rows/FW-C-222.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/flows/private-drafts.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09 (\"build the private claim drafts\"), after the Somatelligence complaint"
     }
   ]
 }
