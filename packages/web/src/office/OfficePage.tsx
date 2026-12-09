@@ -11,6 +11,7 @@ import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
 import { Department } from './Department';
 import { busy, open, type Room, Station, seatOf, seatState } from './parts';
+import { BoardView, CalendarView, ListView, PeopleView, type Pick, VIEWS, type View } from './Views';
 import './office.css';
 
 /** The floor plan: top row doors face down onto the hall, bottom row doors face up. */
@@ -22,6 +23,13 @@ export function OfficePage() {
   const [team, setTeam] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [seat, setSeat] = useState<string | null>(null);
+  const [item, setItem] = useState<string | null>(null);
+  const [view, setView] = useState<View>('office');
+  const pick: Pick = (r, i, s) => {
+    setRoom(r);
+    setItem(i);
+    setSeat(s);
+  };
   return (
     <div className="office">
       <ResourceView res={res} what="the office">
@@ -51,6 +59,21 @@ export function OfficePage() {
                     </select>
                   </label>
                 )}
+                {!room && (
+                  <fieldset className="segmented office-views" aria-label="View">
+                    {VIEWS.map((v) => (
+                      <label key={v.key}>
+                        <input
+                          type="radio"
+                          name="office-view"
+                          checked={view === v.key}
+                          onChange={() => setView(v.key)}
+                        />
+                        <span>{v.label}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <a className="office-roster" href="/team">
                   Team roster
                 </a>
@@ -61,22 +84,25 @@ export function OfficePage() {
                   b={b}
                   room={room}
                   seat={seat}
+                  initialItem={item}
                   onSeat={setSeat}
                   onBack={() => {
                     setRoom(null);
                     setSeat(null);
+                    setItem(null);
                   }}
                   onChanged={res.reload}
                 />
+              ) : view === 'list' ? (
+                <ListView b={b} pick={pick} />
+              ) : view === 'board' ? (
+                <BoardView b={b} pick={pick} />
+              ) : view === 'calendar' ? (
+                <CalendarView b={b} pick={pick} />
+              ) : view === 'people' ? (
+                <PeopleView b={b} pick={pick} />
               ) : (
-                <Floor
-                  o={o}
-                  b={b}
-                  onOpen={(r, s = null) => {
-                    setRoom(r);
-                    setSeat(s);
-                  }}
-                />
+                <Floor o={o} b={b} onOpen={(r, s = null) => pick(r, null, s)} />
               )}
             </>
           );

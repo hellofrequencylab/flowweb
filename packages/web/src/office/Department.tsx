@@ -49,6 +49,7 @@ export function Department({
   b,
   room,
   seat,
+  initialItem = null,
   onSeat,
   onBack,
   onChanged,
@@ -57,11 +58,12 @@ export function Department({
   b: OfficeBuilding;
   room: Room;
   seat: string | null;
+  initialItem?: string | null;
   onSeat: (id: string | null) => void;
   onBack: () => void;
   onChanged: () => void;
 }) {
-  const [item, setItem] = useState<string | null>(null);
+  const [item, setItem] = useState<string | null>(initialItem);
   const [msg, setMsg] = useState('');
   const [busyNow, setBusy] = useState(false);
   async function act(fn: (queued: () => void) => Promise<unknown>) {

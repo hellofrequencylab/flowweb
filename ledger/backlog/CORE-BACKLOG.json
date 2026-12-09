@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 224,
+    "row_count": 225,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7852,6 +7852,41 @@
         "ledger/rows/FW-C-224.json",
         "probes/ui/office-department.mjs",
         "probes/ui/office-department.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09: build the Claude Design handoff Flowweb Office.zip into flowweb.app"
+    },
+    {
+      "id": "FW-C-225",
+      "title": "Office views: the same work as the Office floor, as a list by state, a board, a week of schedules and the people who hold it",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-224"
+      ],
+      "description": "A view switch on /office (Office, List, Board, Calendar, People), from Daniel's Claude Design handoff. List groups every item of the business by Waiting on you, In progress, Up next, Held, Off and Done today with its department, owner, time and dial. Board shows Up next, In progress, Waiting on you and Done today across all departments. Calendar lays out this week from each flow's schedule (weekday flows Monday to Friday, today framed) and lists open work with no time under No time set: fwd has no task table or per-item dates. People shows each hired seat with how much it holds, framed in saffron when any of it waits on the Owner. Tapping anything opens its department with that item or seat selected. Reads GET /v1/office only.",
+      "acceptance": [
+        "/office has a view switch for Office, List, Board, Calendar and People.",
+        "List groups every item by state, and a row opens its department on that item.",
+        "Calendar puts each flow's schedule on its days with today framed, and keeps the rest under No time set.",
+        "People shows each hired seat and opens its department on that seat; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-views",
+      "files_hint": [
+        "packages/web/src/office/Views.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/office.css",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-225.json",
+        "probes/ui/office-views.mjs",
+        "probes/ui/office-views.spec.tsx",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-09: build the Claude Design handoff Flowweb Office.zip into flowweb.app"
