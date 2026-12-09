@@ -71,7 +71,7 @@ describe('Deep water command search', () => {
       within(primary)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/', '/inbox', '/runs', '/team', '/apps']);
+    ).toEqual(['/', '/inbox', '/runs', '/office', '/apps']);
     expect(within(primary).getByRole('link', { name: /^Flow\b/ })).toBeTruthy();
     expect(within(primary).getByRole('link', { name: /^Results\b/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Search FlowWeb' }));
@@ -87,7 +87,7 @@ describe('Deep water command search', () => {
     expect(screen.getByRole('heading', { name: 'Apps' })).toBeTruthy();
   });
 
-  it('keeps Team directly reachable and active in desktop and phone navigation', () => {
+  it('keeps the Office (which holds the team) reachable and active from /team in desktop and phone navigation', () => {
     history.replaceState(null, '', '/team');
     render(
       <RouterProvider>
@@ -97,8 +97,8 @@ describe('Deep water command search', () => {
     );
     const bars = screen.getAllByRole('navigation', { name: 'Main' });
     for (const bar of bars) {
-      const team = within(bar).getByRole('link', { name: 'Team' });
-      expect(team.getAttribute('href')).toBe('/team');
+      const team = within(bar).getByRole('link', { name: 'Office' });
+      expect(team.getAttribute('href')).toBe('/office');
       expect(team.getAttribute('aria-current')).toBe('page');
     }
     expect(within(bars[1]!).getByRole('link', { name: 'More' }).getAttribute('aria-current')).toBeNull();

@@ -997,3 +997,10 @@ button.station:focus-visible {
     min-height: 0;
   }
 }
+
+/* FW-C-227: the Team and Projects pages, inside the Office. */
+.office-embed {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+}

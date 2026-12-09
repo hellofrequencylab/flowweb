@@ -371,7 +371,7 @@ function PersonPanel({
           ? 'Switching off holds the flows this seat owns until someone else owns them.'
           : 'Hiring turns the seat on. It never changes the job, its rules, caps or approvals.'}
       </p>
-      <a href="/team">Name, voice and reporting line on the Team page</a>
+      <a href="/office?view=team">Name, voice and reporting line in the Team view</a>
     </>
   );
 }

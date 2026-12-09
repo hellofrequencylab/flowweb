@@ -4,8 +4,9 @@ import { Icon, type IconName } from '../ui-kit/Icon';
 import { Link, useRouter } from './router';
 import { tabOf } from './routes';
 
-type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean };
-const TEAM: NavItem = { to: '/team', label: 'Team', short: 'Team', icon: 'sparkles' };
+type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean; tab?: string };
+// FW-C-227: the Office is the hub and holds the team; its tab keeps the old '/team' key so /team stays lit.
+const TEAM: NavItem = { to: '/office', label: 'Office', short: 'Office', icon: 'sparkles', tab: '/team' };
 const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
 
 const ITEMS: NavItem[] = [
@@ -16,8 +17,8 @@ const ITEMS: NavItem[] = [
   ...(HOSTED ? [APPS] : []),
 ];
 
-const active = (path: string, to: string) =>
-  to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === to;
+const active = (path: string, item: NavItem) =>
+  item.to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === (item.tab ?? item.to);
 
 /** Saffron count of what waits on the Owner: open decisions plus ready messages. Hidden when not known. */
 function Count() {
@@ -44,7 +45,7 @@ export function TopNav() {
               title={i.label}
               aria-label={i.label}
               className="nav-pill"
-              aria-current={active(loc.path, i.to) ? 'page' : undefined}
+              aria-current={active(loc.path, i) ? 'page' : undefined}
             >
               <Icon name={i.icon} size={16} />
               <span className="nav-full">{i.label}</span>
@@ -82,7 +83,7 @@ export function BottomNav() {
             <Link
               to={i.to}
               className="tab"
-              aria-current={(i.to === '/more' ? moreActive : active(loc.path, i.to)) ? 'page' : undefined}
+              aria-current={(i.to === '/more' ? moreActive : active(loc.path, i)) ? 'page' : undefined}
             >
               <span className="tab-icon">
                 <Icon name={i.icon} size={20} />
@@ -104,7 +105,7 @@ export function MorePage() {
     { to: '/projects', label: 'Projects', desc: 'Projects your agents work on', icon: 'file' },
     { to: '/spend', label: 'Spend', desc: 'Usage and budgets', icon: 'spend' },
     {
-      to: '/team',
+      to: '/office?view=team',
       label: 'Your team',
       desc: 'Your agents, from the CEO down, and what each one is judged on',
       icon: 'sparkles',

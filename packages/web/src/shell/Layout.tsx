@@ -23,7 +23,6 @@ import { SpendPage } from '../spend/SpendPage';
 import { OnePrompt } from '../start/OnePrompt';
 import { TablePage } from '../table/TablePage';
 import { useWaiting } from '../table/waiting';
-import { TeamPage } from '../team/TeamPage';
 import { PageHead } from '../ui-kit/page';
 import { CommandMenu } from './CommandMenu';
 import { Footer } from './Footer';
@@ -156,9 +155,9 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       case 'start':
         return <OnePrompt />;
       case 'team':
-        return <TeamPage />;
       case 'office':
-        return <OfficePage />;
+        // FW-C-227: the Office is the hub and the team lives in it. A nav jump to another view remounts it.
+        return <OfficePage key={routeOf(p) === 'team' ? 'team' : (loc.query.get('view') ?? '')} />;
       case 'site':
         return <SitePage />;
       case 'apps':
