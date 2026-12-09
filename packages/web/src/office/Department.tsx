@@ -236,6 +236,7 @@ function AddTask({
       <label>
         <span className="visually-hidden">To-do</span>
         <input
+          type="text"
           value={name}
           maxLength={200}
           placeholder="What needs doing"

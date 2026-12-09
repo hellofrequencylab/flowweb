@@ -33,7 +33,7 @@ const SUBTITLE: Record<View, string> = {
     'Work comes in on the left, crosses the desks, is checked, and goes out on the right. Anything moving is live work.',
   list: 'Every piece of work in the business, by what it needs.',
   board: 'The same work across every department, by state.',
-  calendar: 'This week, from each flow’s schedule.',
+  calendar: 'This week: each flow’s schedule and the to-dos due.',
   people: 'Every seat that is hired, and what it holds.',
   team: 'Your agents, from the CEO down: names, voices, who reports to whom, and what each one owns.',
   projects: 'What FlowWeb works on, by brand and category.',

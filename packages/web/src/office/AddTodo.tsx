@@ -57,6 +57,7 @@ export function AddTodo({
         <label className="office-todo-text">
           <span className="visually-hidden">{label}</span>
           <input
+            type="text"
             value={text}
             maxLength={200}
             placeholder={variant === 'direction' ? 'Tell the office what to do' : 'Add a to-do'}
