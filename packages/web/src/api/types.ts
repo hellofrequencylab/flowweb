@@ -1101,7 +1101,7 @@ export interface TeamMemberUpdate {
   /** FW-C-230: put the seat in Shared Staff (or take it out) and choose the apps its work can go to. */
   seat?: { room?: 'staff' | null; apps?: OfficeApp[] };
   /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
-  task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true };
+  task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true; run?: true };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1148,6 +1148,9 @@ export interface OfficeItem {
   started_at: Iso | null;
   /** FW-C-228: a to-do's due day (YYYY-MM-DD). */
   due?: string | null;
+  /** FW-C-231: a to-do's last run, and what the seat's agent wrote while it waits on the Owner. */
+  run?: 'running' | 'review' | 'failed' | 'stopped' | null;
+  result?: string | null;
 }
 
 export type OfficeHolder = 'agent' | 'person' | 'remote' | 'firm';

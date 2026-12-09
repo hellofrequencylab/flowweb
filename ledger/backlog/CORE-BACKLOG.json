@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 229,
+    "row_count": 230,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8096,6 +8096,49 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-09: make the Office's agents do the work; his example is a Writer in Shared Staff with Writer's Block"
+    },
+    {
+      "id": "FW-C-231",
+      "title": "To-dos that run: the seat's agent does one on the Mac, and its result waits on the Owner",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-230"
+      ],
+      "description": "Daniel, 2026-12-09: 'How do we make these guys work'. A to-do can now run: POST /v1/team/{team}/{role} { task: { id, run: true } } (or { name, run: true } to make and run one) asks the seat's agent to do it once on the Owner's machine, through the same vendor adapters, sign-in lanes and credentials as a flow cycle (office/run.ts, workspace $FW_HOME/office/runs/<task>-<time>/, AI account chosen like a flow's under the key 'office', plan sign-in by default). The agent gets the to-do, its seat (name, title) and the apps its work can go to, and writes result.md; fwd keeps the run on the task in settings('office_tasks') (no schema change): running, then review with the result, or failed with a reason. GET /v1/office moves the to-do across the board (In progress, then Waiting on you; a failed or cut-off run is Held) and counts reviews in waiting_on_you. The kill switch, a paused Supervisor or a person holding the seat stop a run in words; the spend is recorded. The web to-do panel has 'Have <name> do it' and 'Run it again', shows what the agent wrote, and, for a seat with Writer's Block on flowweb.app, 'Open in Writer's Block' saves it as a new draft piece through the app's own create call. A run never sends, posts, publishes or spends.",
+      "acceptance": [
+        "'Have <name> do it' posts { task: { id, run: true } } for the seat that holds the to-do.",
+        "A running to-do sits in In progress and its run button is disabled.",
+        "A finished run waits on the Owner with what the agent wrote, and Run it again posts run: true.",
+        "A result saves to Writer's Block as a new draft piece titled from its first '# ' line; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-runs",
+      "files_hint": [
+        "packages/daemon/src/office/run.ts",
+        "packages/daemon/src/office/tasks.ts",
+        "packages/daemon/src/office/index.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/test/office-runs.test.ts",
+        "packages/daemon/test/office-tasks.test.ts",
+        "hosted/server/requests.mjs",
+        "hosted/test/requests.test.mjs",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/writersBlock.ts",
+        "packages/web/src/office/office.css",
+        "packages/web/src/api/types.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-231.json",
+        "probes/ui/office-runs.mjs",
+        "probes/ui/office-runs.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09: make the Office's agents do the work"
     }
   ]
 }

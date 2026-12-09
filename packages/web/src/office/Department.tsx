@@ -12,6 +12,7 @@ import type {
   OfficeMember,
   SupervisorDial,
 } from '../api/types';
+import { HOSTED } from '../hosted/auth';
 import { Button } from '../ui-kit/Button';
 import { clock } from '../ui-kit/time';
 import {
@@ -27,6 +28,7 @@ import {
   seatState,
   staffOf,
 } from './parts';
+import { saveToWritersBlock } from './writersBlock';
 
 const COLUMNS: { key: string; title: string; note: string; has: (i: OfficeItem) => boolean }[] = [
   {
@@ -349,12 +351,37 @@ function TaskPanel({
   const send = (role: string, task: NonNullable<Parameters<typeof api.setTeamMember>[2]['task']>) =>
     act((q) => api.setTeamMember(b.team, role, { task }, q));
   const done = i.status === 'done';
+  // FW-C-231: the seat's agent can do it, on the Owner's machine; its result waits here.
+  const seat = roomsOf(b)
+    .flatMap((x) => x.members)
+    .find((m) => m.id === owner);
+  const byAgent = (seat?.holder ?? 'agent') === 'agent';
+  const who = seat?.name ?? 'The seat';
+  const running = i.run === 'running';
   return (
     <>
       <h3>{i.name}</h3>
       <p className="dept-reason">
         <i className={`mark m-${i.status}`} aria-hidden="true" /> A to-do. {i.reason}
       </p>
+      {i.run === 'review' && i.result && (
+        <>
+          <h4>What {who} wrote</h4>
+          <div className="task-result" role="document" aria-label={`What ${who} wrote`}>
+            {i.result}
+          </div>
+          {HOSTED && (seat?.apps ?? []).includes('writers-block') && <ToWritersBlock i={i} />}
+        </>
+      )}
+      {!done && byAgent && (
+        <Button
+          variant={i.run ? 'default' : 'primary'}
+          disabled={disabled || running}
+          onClick={() => send(owner, { id: i.id, run: true })}
+        >
+          {running ? `${who} is on it` : i.run ? 'Run it again' : `Have ${who} do it`}
+        </Button>
+      )}
       <h4>Held by</h4>
       <div className="dept-owners">
         {roomsOf(b)
@@ -385,7 +412,7 @@ function TaskPanel({
         </Button>
         <Button
           variant="quiet"
-          disabled={disabled}
+          disabled={disabled || running}
           onClick={() => {
             send(owner, { id: i.id, remove: true });
             onGone();
@@ -395,8 +422,49 @@ function TaskPanel({
         </Button>
       </div>
       <p className="dept-note">
-        To-dos are your list. They never run anything or send anything on their own.
+        A run happens on your Mac with your AI sign-in. It writes its result here and never sends, posts or
+        publishes anything.
       </p>
+    </>
+  );
+}
+
+/** FW-C-231: save a finished result as a new Writer's Block draft, as the person, when they press for it. */
+function ToWritersBlock({ i }: { i: OfficeItem }) {
+  const [state, setState] = useState<
+    { kind: 'idle' | 'saving' } | { kind: 'saved' | 'failed'; text: string }
+  >({
+    kind: 'idle',
+  });
+  if (state.kind === 'saved')
+    return (
+      <p className="dept-note" role="status">
+        Saved to Writer's Block as "{state.text}". <a href="/apps/writers-block">Open Writer's Block</a>
+      </p>
+    );
+  return (
+    <>
+      <Button
+        disabled={state.kind === 'saving'}
+        onClick={() => {
+          setState({ kind: 'saving' });
+          saveToWritersBlock(i.result ?? '', i.name).then(
+            (text) => setState({ kind: 'saved', text }),
+            (e: unknown) =>
+              setState({
+                kind: 'failed',
+                text: e instanceof Error ? e.message : 'Could not save it. Try again.',
+              }),
+          );
+        }}
+      >
+        Open in Writer's Block
+      </Button>
+      {state.kind === 'failed' && (
+        <p className="dept-msg" role="alert">
+          {state.text}
+        </p>
+      )}
     </>
   );
 }
