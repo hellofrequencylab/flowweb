@@ -1116,3 +1116,74 @@ export interface Team {
 export interface Teams extends Envelope {
   teams: Team[];
 }
+
+/* ---------- office (FW-C-222) ---------- */
+
+/** What a piece of work is doing now, in the Office's words. */
+export type OfficeItemStatus = 'running' | 'checking' | 'waiting' | 'next' | 'held' | 'off';
+export type OfficeDepartmentKey = 'marketing' | 'sales' | 'operations' | 'customers' | 'finance' | 'build';
+
+export interface OfficeItem {
+  id: string;
+  kind: 'flow' | 'run';
+  name: string;
+  owner: string | null;
+  status: OfficeItemStatus;
+  gate: string | null;
+  reason: string;
+  dial: SupervisorDial | null;
+  running: number;
+  checking: number;
+  drafts_waiting: number;
+  open_asks: number;
+  done_today: number;
+  failed_today: number;
+  schedule: { time: string | null; days: string | null } | null;
+  started_at: Iso | null;
+}
+
+export interface OfficeMember {
+  id: string;
+  name: string;
+  title: string;
+  level: 'ceo' | 'exec' | 'manager';
+  enabled: boolean;
+  reports_to: string | null;
+}
+
+export interface OfficeDepartment {
+  key: OfficeDepartmentKey;
+  label: string;
+  lead: OfficeMember | null;
+  hired: boolean;
+  members: OfficeMember[];
+  items: OfficeItem[];
+  working: number;
+  waiting: number;
+  done_today: number;
+}
+
+export interface OfficeBuilding {
+  team: string;
+  label: string;
+  brand: string | null;
+  ceo: OfficeMember;
+  leadership: OfficeMember[];
+  departments: OfficeDepartment[];
+  working_now: number;
+  waiting_on_you: number;
+  done_today: number;
+}
+
+/** GET /v1/office: who is working now, where, and what waits on the Owner. */
+export interface Office extends Envelope {
+  seats: { max: number; used: number };
+  build_runs: number;
+  kill_switch: boolean;
+  paused: boolean;
+  waiting_on_you: number;
+  open_cards: number;
+  buildings: OfficeBuilding[];
+  pool: { id: string; name: string; title: string }[];
+  building: { id: string; name: string; title: string }[];
+}

@@ -11,6 +11,7 @@ import { HoodTabs } from '../hood';
 import { chosenAccount } from '../hosted/auth';
 import { LedgerPage } from '../ledger/LedgerPage';
 import { RowPage } from '../ledger/RowPage';
+import { OfficePage } from '../office/OfficePage';
 import { ProjectsPage } from '../projects/ProjectsPage';
 import { RunPage } from '../runs/RunPage';
 import { RunsPage } from '../runs/RunsPage';
@@ -156,6 +157,8 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
         return <OnePrompt />;
       case 'team':
         return <TeamPage />;
+      case 'office':
+        return <OfficePage />;
       case 'site':
         return <SitePage />;
       case 'apps':

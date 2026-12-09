@@ -23,6 +23,7 @@ const NAMES: Record<Route, string> = {
   more: 'More',
   start: 'Start',
   team: 'Your team',
+  office: 'The office',
   site: 'Your site',
 };
 

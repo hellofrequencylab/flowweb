@@ -20,6 +20,7 @@ export type Route =
   | 'more'
   | 'start'
   | 'team'
+  | 'office'
   | 'site'
   | 'apps'
   | 'writers-block';
@@ -41,6 +42,7 @@ const EXACT: Record<string, Route> = {
   '/more': 'more',
   '/start': 'start',
   '/team': 'team',
+  '/office': 'office',
   '/site': 'site',
 };
 
@@ -85,6 +87,7 @@ export function tabOf(path: string): Tab | null {
     case 'evidence':
       return '/inbox';
     case 'team':
+    case 'office':
       return '/team';
     case 'apps':
     case 'writers-block':

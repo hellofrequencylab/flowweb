@@ -322,6 +322,23 @@
   --flow-indigo: #5c67d6;
   --flow-olive: #6f9126;
   --flow-mauve: #b0509c;
+  /* FW-C-223: the Office. Department hues are identity only, never status. */
+  --crew-host: var(--harbor-500);
+  --crew-operator: var(--flow-slate);
+  --crew-creator: var(--flow-clay);
+  --crew-keeper: var(--flow-teal);
+  --crew-closer: var(--flow-olive);
+  --crew-carer: var(--flow-mauve);
+  --crew-builder: var(--flow-indigo);
+  --crew-staff: var(--gray-500);
+  --office-wall-top: var(--gray-600);
+  --office-corridor: var(--gray-100);
+  --office-floor: var(--surface-raised);
+  --office-floor-dim: var(--gray-50);
+  --office-floor-off: var(--gray-200);
+  --office-desk-top: var(--gray-0);
+  --office-desk-edge: var(--gray-300);
+  --office-screen-off: var(--gray-500);
   /* FW-C-099: the accent the Owner picks (Settings, Look and feel). Loops, glows and live edges use it. */
   --accent: var(--flow-teal);
   --flow-ground: var(--surface-raised);
@@ -501,6 +518,16 @@
   --flow-indigo: #8c95f2;
   --flow-olive: #a6c95a;
   --flow-mauve: #d77cc4;
+  --crew-host: #7cc4f5;
+  --crew-staff: #8597ab;
+  --office-wall-top: #4a6480;
+  --office-corridor: #0f1d2b;
+  --office-floor: #14273a;
+  --office-floor-dim: #0e1a26;
+  --office-floor-off: #070e15;
+  --office-desk-top: #2a425b;
+  --office-desk-edge: #16283a;
+  --office-screen-off: #0b1520;
   --flow-ground: #0b1520;
   --flow-line-quiet: rgba(200, 225, 255, 0.1);
   --flow-glow: 0 0 0 4px color-mix(in srgb, var(--c, #7cc4f5) 28%, transparent), 0 0 16px var(--c, #7cc4f5);
@@ -601,6 +628,16 @@
     --flow-indigo: #8c95f2;
     --flow-olive: #a6c95a;
     --flow-mauve: #d77cc4;
+    --crew-host: #7cc4f5;
+    --crew-staff: #8597ab;
+    --office-wall-top: #4a6480;
+    --office-corridor: #0f1d2b;
+    --office-floor: #14273a;
+    --office-floor-dim: #0e1a26;
+    --office-floor-off: #070e15;
+    --office-desk-top: #2a425b;
+    --office-desk-edge: #16283a;
+    --office-screen-off: #0b1520;
     --flow-ground: #0b1520;
     --flow-line-quiet: rgba(200, 225, 255, 0.1);
     --flow-glow: 0 0 0 4px color-mix(in srgb, var(--c, #7cc4f5) 28%, transparent), 0 0 16px var(--c, #7cc4f5);
