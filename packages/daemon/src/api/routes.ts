@@ -32,6 +32,7 @@ import * as siteImprovement from '../flows/site-improvement.ts';
 import * as targeting from '../flows/targeting.ts';
 import { isSkipReason, recordSkip, todaySize, todayView } from '../flows/today.ts';
 import * as voiceNote from '../flows/voice-note.ts';
+import { officeView } from '../office/index.ts';
 import { flowRef, liveCopies } from '../overseer/copies.ts';
 import { type DraftView, editDraft, listDrafts, markDraft } from '../overseer/drafts.ts';
 import {
@@ -806,6 +807,8 @@ export function buildRouter(deps: ApiDeps): Router {
     ...(deps.supervisor?.inFlight ? { inFlight: () => deps.supervisor?.inFlight?.() ?? {} } : {}),
   });
   r.get('/v1/supervisor', () => env(() => ({ data: supervisorView(supView()) })));
+  // FW-C-222: the Office, who is working now and where, joined from the reads above.
+  r.get('/v1/office', () => env(() => ({ data: officeView(supView()) })));
   // The Owner's controls (FW-C-062): the CLI token or the paired browser session. Autopilot still
   // needs the confirm hash, and the hosted site reaches these only through the relay's CLI token.
   const requireOwner = (req: object) => {
