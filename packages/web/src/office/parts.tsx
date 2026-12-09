@@ -5,7 +5,7 @@ import type { OfficeDepartment, OfficeDepartmentKey, OfficeItem, OfficeMember } 
 export type Room = OfficeDepartmentKey | 'staff' | 'building';
 
 export const busy = (i: OfficeItem) => i.status === 'running' || i.status === 'checking';
-export const open = (i: OfficeItem) => i.status !== 'off';
+export const open = (i: OfficeItem) => i.status !== 'off' && i.status !== 'done';
 
 /** Which desk an item sits at: its owner's, else the department lead's. */
 export function seatOf(d: OfficeDepartment, i: OfficeItem): string | null {

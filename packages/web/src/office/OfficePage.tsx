@@ -12,6 +12,7 @@ import { ProjectsPage } from '../projects/ProjectsPage';
 import { TeamPage } from '../team/TeamPage';
 import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
+import { AddTodo } from './AddTodo';
 import { Department } from './Department';
 import { busy, open, type Room, Station, seatOf, seatState } from './parts';
 import {
@@ -32,7 +33,7 @@ const SUBTITLE: Record<View, string> = {
     'Work comes in on the left, crosses the desks, is checked, and goes out on the right. Anything moving is live work.',
   list: 'Every piece of work in the business, by what it needs.',
   board: 'The same work across every department, by state.',
-  calendar: 'This week, from each flow’s schedule.',
+  calendar: 'This week: each flow’s schedule and the to-dos due.',
   people: 'Every seat that is hired, and what it holds.',
   team: 'Your agents, from the CEO down: names, voices, who reports to whom, and what each one owns.',
   projects: 'What FlowWeb works on, by brand and category.',
@@ -123,7 +124,7 @@ export function OfficePage() {
                   onChanged={res.reload}
                 />
               ) : view === 'list' ? (
-                <ListView b={b} pick={pick} />
+                <ListView b={b} pick={pick} onChanged={res.reload} />
               ) : view === 'board' ? (
                 <BoardView b={b} pick={pick} />
               ) : view === 'calendar' ? (
@@ -139,7 +140,7 @@ export function OfficePage() {
                   <ProjectsPage base="/office" keep={{ view: 'projects' }} />
                 </section>
               ) : (
-                <Floor o={o} b={b} onOpen={(r, s = null) => pick(r, null, s)} />
+                <Floor o={o} b={b} onOpen={(r, s = null) => pick(r, null, s)} onChanged={res.reload} />
               )}
             </>
           );
@@ -193,10 +194,12 @@ function Floor({
   o,
   b,
   onOpen,
+  onChanged,
 }: {
   o: Office;
   b: OfficeBuilding;
   onOpen?: (r: Room, seat?: string | null) => void;
+  onChanged?: () => void;
 }) {
   const dept = (k: Room) => b.departments.find((d) => d.key === k);
   const working = b.departments.filter((d) => d.working > 0);
@@ -205,7 +208,7 @@ function Floor({
       className={`office-stage${o.kill_switch ? ' is-stopped' : ''}`}
       aria-label={`${b.label} office floor`}
     >
-      <Leadership o={o} b={b} />
+      <Leadership o={o} b={b} onChanged={onChanged} />
       <div className="office-row">
         {TOP.map((k) => (
           <Office1 key={k} room={k} d={dept(k)} o={o} onOpen={onOpen} door="down" />
@@ -233,7 +236,7 @@ function Floor({
   );
 }
 
-function Leadership({ o, b }: { o: Office; b: OfficeBuilding }) {
+function Leadership({ o, b, onChanged }: { o: Office; b: OfficeBuilding; onChanged?: () => void }) {
   const waiting = o.waiting_on_you;
   return (
     <div className={`office-lead${waiting > 0 ? ' is-waiting' : ''}`}>
@@ -256,6 +259,7 @@ function Leadership({ o, b }: { o: Office; b: OfficeBuilding }) {
           Open what waits on you
         </a>
       )}
+      {onChanged && <AddTodo b={b} onChanged={onChanged} variant="direction" />}
     </div>
   );
 }

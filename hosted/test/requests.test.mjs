@@ -449,3 +449,15 @@ test('a Team flow assignment survives the hosted relay without mixing edits', ()
   assert.ok(requestOf('POST', route, { ...body, enabled: false }).error);
   assert.ok(requestOf('POST', route, { assign_flow: '../local-pulse' }).error);
 });
+
+test('an Office to-do rides team.edit to fwd and bad ones are refused (FW-C-228)', () => {
+  const route = '/team/frequency/cmo';
+  for (const body of [{ task: { name: 'Call the venue', due: '2026-12-11' } }, { task: { id: 't-abc123', done: true } }]) {
+    const request = requestOf('POST', route, body);
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body });
+  }
+  for (const task of [{}, { name: '' }, { id: '../x' }, { name: 'x', due: 'Friday' }, { name: 'x', run: true }, { id: 't-abc123', remove: false }])
+    assert.ok(requestOf('POST', route, { task }).error, JSON.stringify(task));
+  assert.ok(requestOf('POST', route, { task: { name: 'x' }, enabled: true }).error);
+});

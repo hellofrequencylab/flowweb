@@ -1,0 +1,44 @@
+{
+  "id": "FW-C-228",
+  "title": "To-dos in the Office: add one for a department, send Leadership's direction, and see it by day, done or not",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "L",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-227"
+  ],
+  "description": "Daniel, 2026-12-09: the Office holds the to-dos (open item 1 of the design handoff, a task object). fwd keeps the Owner's to-dos in settings('office_tasks') (no schema change; each change appends system.config_changed): a name, the team and role that hold it, an optional due day, done or not. They ride POST /v1/team/{team}/{role} { task } (new: { name, due? }; edit: { id, name?, due?, done?, remove? }; sending to another role moves it), so flowweb.app carries them as team.edit with no new request kind or migration. GET /v1/office lists each open to-do in its holder's department (kind task, Up next; done ones under Done today for the day). The List view has an add row (Assign to a hired department), Leadership has the direction box (Send to a department's lead), an opened department can add one for a seat, a to-do opens with Held by, Due, Mark done and Remove, and the Calendar puts to-dos due this week on their day. A to-do never runs or sends anything.",
+  "acceptance": [
+    "The List view adds a to-do for a hired department through POST /v1/team/{team}/{lead} { task }.",
+    "Leadership's direction box sends a to-do to the chosen department's lead.",
+    "An opened to-do has Held by, Due, Mark done and Remove, and no dial or Run now.",
+    "The Calendar puts a to-do due this week on its day; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-todos",
+  "files_hint": [
+    "packages/daemon/src/office/tasks.ts",
+    "packages/daemon/src/office/index.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/test/office-tasks.test.ts",
+    "hosted/server/requests.mjs",
+    "hosted/test/requests.test.mjs",
+    "packages/web/src/office/AddTodo.tsx",
+    "packages/web/src/office/Department.tsx",
+    "packages/web/src/office/Views.tsx",
+    "packages/web/src/office/OfficePage.tsx",
+    "packages/web/src/office/parts.tsx",
+    "packages/web/src/office/office.css",
+    "packages/web/src/api/types.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-228.json",
+    "probes/ui/office-todos.mjs",
+    "probes/ui/office-todos.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-09: the Office has the to-dos, as in the design handoff"
+}

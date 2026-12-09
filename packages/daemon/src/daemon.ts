@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import { changeTask, type TaskChange } from './office/tasks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
 import { approveDraft, rejectDraft } from './overseer/drafts.ts';
@@ -83,7 +84,7 @@ import {
   publishForStream,
   registerDigestStreams,
 } from './streams/digest/index.ts';
-import { setTeamMember, TeamError } from './team/index.ts';
+import { membershipView, setTeamMember, TeamError } from './team/index.ts';
 import { assignFlowOwner, flowOwnerHolds } from './team/ownership.ts';
 
 export const DEFAULT_PORT = 7317;
@@ -553,6 +554,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       copyFlow: (base, body) => copyFlow(writer, REPO_ROOT, fwHome, base, body),
       setFunnelsLive: (live) => setFunnelsLive(writer, live),
       setTeamMember: (team, role, body) => {
+        // FW-C-228: a to-do for this seat rides the same write.
+        if ('task' in body) {
+          if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one to-do change');
+          if (
+            !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
+          )
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          return changeTask(writer, team, role, body.task as TaskChange);
+        }
         if (!('assign_flow' in body)) return setTeamMember(writer, team, role, body);
         const key = body.assign_flow;
         if (Object.keys(body).length !== 1 || typeof key !== 'string')

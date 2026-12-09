@@ -42,6 +42,7 @@ const WORD: Record<OfficeItem['status'], string> = {
   next: 'Up next',
   held: 'Held',
   off: 'Off',
+  done: 'Done',
 };
 
 export function Department({
@@ -183,15 +184,144 @@ export function Department({
       </div>
       <aside className="dept-panel" aria-live="polite">
         {picked ? (
-          <ItemPanel b={b} d={d} i={picked} act={act} disabled={busyNow} />
+          picked.kind === 'task' ? (
+            <TaskPanel b={b} d={d} i={picked} act={act} disabled={busyNow} onGone={() => setItem(null)} />
+          ) : (
+            <ItemPanel b={b} d={d} i={picked} act={act} disabled={busyNow} />
+          )
         ) : person ? (
           <PersonPanel b={b} m={person} act={act} disabled={busyNow} />
         ) : (
-          <Summary d={d} />
+          <>
+            <Summary d={d} />
+            {d.hired && <AddTask team={b.team} d={d} seat={seat} act={act} disabled={busyNow} />}
+          </>
         )}
         {msg && <p className="dept-msg">{msg}</p>}
       </aside>
     </section>
+  );
+}
+
+/** FW-C-228: add a to-do for this department, held by the picked seat or the lead. */
+function AddTask({
+  team,
+  d,
+  seat,
+  act,
+  disabled,
+}: {
+  team: string;
+  d: OfficeDepartment;
+  seat: string | null;
+  act: Act;
+  disabled: boolean;
+}) {
+  const [name, setName] = useState('');
+  const [due, setDue] = useState('');
+  const holder = d.members.find((m) => m.id === seat && m.enabled) ?? d.lead;
+  if (!holder) return null;
+  return (
+    <form
+      className="dept-add"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        act((q) => api.setTeamMember(team, holder.id, { task: { name: name.trim(), due: due || null } }, q));
+        setName('');
+        setDue('');
+      }}
+    >
+      <h4>Add a to-do for {holder.name}</h4>
+      <label>
+        <span className="visually-hidden">To-do</span>
+        <input
+          type="text"
+          value={name}
+          maxLength={200}
+          placeholder="What needs doing"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label>
+        Due <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+      </label>
+      <Button type="submit" disabled={disabled || !name.trim()}>
+        Add
+      </Button>
+    </form>
+  );
+}
+
+/** FW-C-228: one to-do: who holds it, when it is due, done or not. */
+function TaskPanel({
+  b,
+  d,
+  i,
+  act,
+  disabled,
+  onGone,
+}: {
+  b: OfficeBuilding;
+  d: OfficeDepartment;
+  i: OfficeItem;
+  act: Act;
+  disabled: boolean;
+  onGone: () => void;
+}) {
+  const owner = seatOf(d, i) ?? d.lead?.id ?? 'ceo';
+  const send = (role: string, task: NonNullable<Parameters<typeof api.setTeamMember>[2]['task']>) =>
+    act((q) => api.setTeamMember(b.team, role, { task }, q));
+  const done = i.status === 'done';
+  return (
+    <>
+      <h3>{i.name}</h3>
+      <p className="dept-reason">
+        <i className={`mark m-${i.status}`} aria-hidden="true" /> A to-do. {i.reason}
+      </p>
+      <h4>Held by</h4>
+      <div className="dept-owners">
+        {b.departments
+          .flatMap((x) => x.members.filter((m) => m.enabled).map((m) => ({ m, x })))
+          .map(({ m, x }) => (
+            <button
+              key={`${x.key}-${m.id}`}
+              type="button"
+              aria-pressed={owner === m.id}
+              disabled={disabled}
+              onClick={() => owner !== m.id && send(m.id, { id: i.id })}
+            >
+              {m.name}
+            </button>
+          ))}
+      </div>
+      <h4>Due</h4>
+      <input
+        type="date"
+        aria-label="Due"
+        value={i.due ?? ''}
+        disabled={disabled}
+        onChange={(e) => send(owner, { id: i.id, due: e.target.value || null })}
+      />
+      <div className="dept-actions">
+        <Button disabled={disabled} onClick={() => send(owner, { id: i.id, done: !done })}>
+          {done ? 'Not done yet' : 'Mark done'}
+        </Button>
+        <Button
+          variant="quiet"
+          disabled={disabled}
+          onClick={() => {
+            send(owner, { id: i.id, remove: true });
+            onGone();
+          }}
+        >
+          Remove
+        </Button>
+      </div>
+      <p className="dept-note">
+        To-dos are your list. They never run anything or send anything on their own.
+      </p>
+    </>
   );
 }
 
