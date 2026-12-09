@@ -1004,3 +1004,87 @@ button.station:focus-visible {
   border-radius: 12px;
   background: var(--surface-sunken);
 }
+
+/* FW-C-228: to-dos. The direction box in Leadership and the add row in List. */
+.office-todo {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.office-todo.v-list {
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.office-todo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.office-todo-text {
+  flex: 1 1 240px;
+}
+.office-todo-text input,
+.dept-add input:not([type="date"]) {
+  width: 100%;
+}
+.office-todo-due {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.office-todo-to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.office-todo-to legend {
+  float: left;
+  margin-right: 8px;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  line-height: 28px;
+}
+.office-todo-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.office-todo-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.office-todo-chip:has(input:checked) {
+  border-color: var(--hue);
+  color: var(--text-primary);
+}
+.office-todo-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.office-todo-msg {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+.dept-add {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.dept-add h4 {
+  margin: 0;
+}

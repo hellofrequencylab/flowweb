@@ -10,6 +10,7 @@ import { listDrafts } from '../overseer/drafts.ts';
 import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
+import { readTasks } from './tasks.ts';
 
 export const DEPARTMENTS: readonly Department[] = [
   'marketing',
@@ -37,11 +38,11 @@ const CHIEF: Record<string, Department> = {
 };
 
 /** What a piece of work is doing now, in the screen's words. */
-export type ItemStatus = 'running' | 'checking' | 'waiting' | 'next' | 'held' | 'off';
+export type ItemStatus = 'running' | 'checking' | 'waiting' | 'next' | 'held' | 'off' | 'done';
 
 export interface OfficeItem {
   id: string;
-  kind: 'flow' | 'run';
+  kind: 'flow' | 'run' | 'task';
   name: string;
   /** The role that owns it on this team, or null when no one does yet. */
   owner: string | null;
@@ -57,6 +58,8 @@ export interface OfficeItem {
   failed_today: number;
   schedule: { time: string | null; days: string | null } | null;
   started_at: string | null;
+  /** FW-C-228: a to-do's due date (YYYY-MM-DD), else null. */
+  due?: string | null;
 }
 
 export interface OfficeMember {
@@ -311,6 +314,37 @@ export function officeView(d: OfficeDeps): OfficeView {
         failed_today: 0,
         schedule: null,
         started_at: str(r.started_at) ?? str(r.queued_at),
+      });
+  }
+
+  // FW-C-228: the Owner's to-dos, in the department of the seat that holds each one. Done ones show for the day.
+  const dayStart = midnight.toISOString();
+  for (const t of readTasks(reader)) {
+    if (t.done && (t.done_at ?? '') < dayStart) continue;
+    const b = built.find((x) => x.t.key === t.team);
+    if (!b) continue;
+    const role = b.byId.has(t.role) ? t.role : null;
+    const dept = (role ? b.deptOf(role) : null) ?? 'operations';
+    b.building.departments
+      .find((x) => x.key === dept)
+      ?.items.push({
+        id: t.id,
+        kind: 'task',
+        name: t.name,
+        owner: role,
+        status: t.done ? 'done' : 'next',
+        gate: null,
+        reason: t.done ? 'Done.' : t.due ? `To do by ${t.due}.` : 'To do.',
+        dial: null,
+        running: 0,
+        checking: 0,
+        drafts_waiting: 0,
+        open_asks: 0,
+        done_today: t.done ? 1 : 0,
+        failed_today: 0,
+        schedule: null,
+        started_at: null,
+        due: t.due,
       });
   }
 

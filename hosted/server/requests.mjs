@@ -143,6 +143,20 @@ function teamPayload(p) {
       return { error: 'send one valid flow assignment' };
     payload.assign_flow = p.assign_flow;
   }
+  // FW-C-228: a to-do for this seat (new: { name, due? }; edit: { id, name?, due?, done?, remove? }).
+  if ('task' in p) {
+    const t = p.task;
+    if (Object.keys(payload).length !== 2 || !t || typeof t !== 'object' || Array.isArray(t) ||
+        Object.keys(t).some((k) => !['id', 'name', 'due', 'done', 'remove'].includes(k)) ||
+        ('id' in t && (typeof t.id !== 'string' || !/^t-[a-z0-9]{6,24}$/.test(t.id))) ||
+        (!('id' in t) && typeof t.name !== 'string') ||
+        ('name' in t && (typeof t.name !== 'string' || !t.name.trim() || t.name.trim().length > 200)) ||
+        ('due' in t && t.due !== null && (typeof t.due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.due))) ||
+        ('done' in t && typeof t.done !== 'boolean') ||
+        ('remove' in t && t.remove !== true))
+      return { error: 'send one valid to-do change' };
+    payload.task = t;
+  }
   if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
@@ -424,7 +438,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

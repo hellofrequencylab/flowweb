@@ -1096,6 +1096,8 @@ export interface TeamSetupUpdate {
 export interface TeamMemberUpdate {
   setup?: TeamSetupUpdate;
   assign_flow?: string;
+  /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
+  task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1120,12 +1122,12 @@ export interface Teams extends Envelope {
 /* ---------- office (FW-C-222) ---------- */
 
 /** What a piece of work is doing now, in the Office's words. */
-export type OfficeItemStatus = 'running' | 'checking' | 'waiting' | 'next' | 'held' | 'off';
+export type OfficeItemStatus = 'running' | 'checking' | 'waiting' | 'next' | 'held' | 'off' | 'done';
 export type OfficeDepartmentKey = 'marketing' | 'sales' | 'operations' | 'customers' | 'finance' | 'build';
 
 export interface OfficeItem {
   id: string;
-  kind: 'flow' | 'run';
+  kind: 'flow' | 'run' | 'task';
   name: string;
   owner: string | null;
   status: OfficeItemStatus;
@@ -1140,6 +1142,8 @@ export interface OfficeItem {
   failed_today: number;
   schedule: { time: string | null; days: string | null } | null;
   started_at: Iso | null;
+  /** FW-C-228: a to-do's due day (YYYY-MM-DD). */
+  due?: string | null;
 }
 
 export interface OfficeMember {

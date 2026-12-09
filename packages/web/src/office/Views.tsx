@@ -4,6 +4,7 @@
 // calendar shows each flow's schedule and puts the rest under "No time set".
 import type { CSSProperties } from 'react';
 import type { OfficeBuilding, OfficeDepartment, OfficeItem } from '../api/types';
+import { AddTodo } from './AddTodo';
 import { busy, open, type Room, seatOf } from './parts';
 
 export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team' | 'projects';
@@ -51,9 +52,11 @@ const GROUPS: { title: string; has: (i: OfficeItem) => boolean; mark: string }[]
 ];
 const DIAL: Record<string, string> = { draft: 'Draft', copilot: 'Copilot', autopilot: 'Autopilot' };
 const whenOf = (i: OfficeItem) =>
-  i.schedule?.time
-    ? `${i.schedule.time}${i.schedule.days === 'weekdays' ? ' weekdays' : ' daily'}`
-    : 'No time set';
+  i.due
+    ? `Due ${i.due}`
+    : i.schedule?.time
+      ? `${i.schedule.time}${i.schedule.days === 'weekdays' ? ' weekdays' : ' daily'}`
+      : 'No time set';
 
 function Card({ r, pick, mark, note }: { r: Row; pick: Pick; mark: string; note?: string }) {
   return (
@@ -70,10 +73,11 @@ function Card({ r, pick, mark, note }: { r: Row; pick: Pick; mark: string; note?
   );
 }
 
-export function ListView({ b, pick }: { b: OfficeBuilding; pick: Pick }) {
+export function ListView({ b, pick, onChanged }: { b: OfficeBuilding; pick: Pick; onChanged?: () => void }) {
   const rows = rowsOf(b);
   return (
     <section className="office-list" aria-label="All work">
+      {onChanged && <AddTodo b={b} onChanged={onChanged} variant="list" />}
       {GROUPS.map((g) => {
         const list = rows.filter((r) => g.has(r.i));
         if (!list.length) return null;
@@ -96,7 +100,7 @@ export function ListView({ b, pick }: { b: OfficeBuilding; pick: Pick }) {
                 <span className="list-when">
                   {g.mark === 'done' ? `${r.i.done_today} done today` : whenOf(r.i)}
                 </span>
-                <span>{r.i.dial ? DIAL[r.i.dial] : 'Run'}</span>
+                <span>{r.i.kind === 'task' ? 'To-do' : r.i.dial ? DIAL[r.i.dial] : 'Run'}</span>
               </button>
             ))}
           </div>
@@ -138,7 +142,14 @@ export function CalendarView({ b, pick, now = new Date() }: { b: OfficeBuilding;
   const timed = rows
     .filter((r) => r.i.schedule?.time)
     .sort((x, y) => (x.i.schedule?.time ?? '').localeCompare(y.i.schedule?.time ?? ''));
-  const loose = rows.filter((r) => !r.i.schedule?.time);
+  // FW-C-228: to-dos with a due day this week sit on that day; the rest wait below.
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - today);
+  const dayOf = (n: number) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const week = DAYS.map((_, n) => dayOf(n));
+  const loose = rows.filter((r) => !r.i.schedule?.time && !(r.i.due && week.includes(r.i.due)));
   return (
     <section className="office-cal" aria-label="This week">
       <div className="cal-week">
@@ -153,13 +164,24 @@ export function CalendarView({ b, pick, now = new Date() }: { b: OfficeBuilding;
               .map((r) => (
                 <Card key={r.i.id} r={r} pick={pick} mark={r.i.status} note={r.i.schedule?.time ?? ''} />
               ))}
+            {rows
+              .filter((r) => r.i.due === week[n])
+              .map((r) => (
+                <Card key={r.i.id} r={r} pick={pick} mark={r.i.status} note="Due" />
+              ))}
           </div>
         ))}
       </div>
       <h3 className="dept-h">No time set</h3>
       <div className="cal-loose">
         {loose.map((r) => (
-          <Card key={r.i.id} r={r} pick={pick} mark={r.i.status} />
+          <Card
+            key={r.i.id}
+            r={r}
+            pick={pick}
+            mark={r.i.status}
+            note={r.i.due ? `Due ${r.i.due}` : undefined}
+          />
         ))}
         {loose.length === 0 && <p className="dept-empty">Everything open has a time.</p>}
       </div>
