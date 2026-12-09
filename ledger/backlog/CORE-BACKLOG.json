@@ -7748,7 +7748,7 @@
       "origin": "Owner request 2026-12-08: a flow that analyzes Frequency's traffic daily, finds sticking points, designs a solution and modifies the experience"
     },
     {
-      "id": "FW-C-222",
+      "id": "FW-C-223",
       "title": "A build hunt's note offers the organizer a private draft of their event that only they can see until they publish it, and gathers what that draft shows",
       "core_milestone": "C1",
       "phase": 1,
@@ -7773,7 +7773,7 @@
         "packages/daemon/src/flows/hunts.ts",
         "packages/daemon/src/overseer/cycle.ts",
         "packages/daemon/test/hunts.test.ts",
-        "ledger/rows/FW-C-222.json",
+        "ledger/rows/FW-C-223.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/flows/private-drafts.mjs",
         "probes/MANIFEST.sha256"

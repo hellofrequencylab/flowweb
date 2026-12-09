@@ -29,11 +29,11 @@ const TODAY_MS = 20 * 3_600_000;
 export const MAX_SENDS = 25;
 export const MAX_LINKS = 20;
 /**
- * FW-C-222: the line a build hunt's note carries. Frequency makes the organizer a private draft of their
+ * FW-C-223: the line a build hunt's note carries. Frequency makes the organizer a private draft of their
  * event that only this link opens; nothing is public until they publish it, and it deletes itself in 30 days.
  * Frequency's claim builder refuses a note that does not say it is private until they publish it.
  */
-/** FW-C-222: the brief line a build hunt adds, so its private draft shows the event in the organizer's own words. */
+/** FW-C-223: the brief line a build hunt adds, so its private draft shows the event in the organizer's own words. */
 export const BUILD_DETAILS =
   "For a hunt with build true, Frequency makes the organizer a private draft of their event that only they can see. Give each of its events what that draft shows, all from the event page itself: event.ends_at, event.location, event.description (a few sentences in the organizer's own words, no em or en dash), and event.images (up to four https addresses of photos on that page).";
 export const CLAIM_LINE =
@@ -94,7 +94,7 @@ export type HuntLead = {
     starts_at: string | null;
     url: string;
     country: string | null;
-    /** FW-C-222: what a build hunt's private draft shows, from the event's own page. Absent when unknown. */
+    /** FW-C-223: what a build hunt's private draft shows, from the event's own page. Absent when unknown. */
     ends_at?: string;
     description?: string;
     location?: string;
@@ -256,7 +256,7 @@ export function onDoNotContact(dnc: string[], email: string, urls: string[]): bo
 }
 
 /**
- * FW-C-222: the private draft's details a build hunt gathers from the event page: an end time, a short
+ * FW-C-223: the private draft's details a build hunt gathers from the event page: an end time, a short
  * description in the organizer's own words, the place, and up to four https photos from a page fwd may read.
  * Only fields that are present are kept, so a lead without them is shaped exactly as before.
  */
@@ -359,7 +359,7 @@ export function composeBody(cfg: FlowConfig, h: Hunt, lead: HuntLead): string {
   const [signOff, local] = [signOffOf(cfg), localOf(cfg)];
   const found = lead.organizer.contact_via === 'email' ? 'your address' : 'how to reach you';
   const dm = routeOf(lead.organizer.contact_via) === 'dm';
-  // FW-C-222 (Owner 2026-12-09, consent first): a build hunt makes a PRIVATE draft, and the note says so.
+  // FW-C-223 (Owner 2026-12-09, consent first): a build hunt makes a PRIVATE draft, and the note says so.
   const claim = CLAIM_LINE;
   // FW-C-084: no em or en dash survives the model's words.
   if (dm)
