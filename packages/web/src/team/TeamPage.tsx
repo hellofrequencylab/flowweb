@@ -292,7 +292,7 @@ export function TeamPage() {
   const [teamKey, setTeamKey] = useState('main');
   return (
     <>
-      <PageHead title="Team" />
+      <PageHead title="Team" aside={<a href="/office">See the office</a>} />
       <ResourceView res={resource} what="your team">
         {(data) => {
           const teams = updated ?? data.teams;
