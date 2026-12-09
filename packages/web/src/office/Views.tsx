@@ -6,14 +6,30 @@ import type { CSSProperties } from 'react';
 import type { OfficeBuilding, OfficeDepartment, OfficeItem } from '../api/types';
 import { busy, open, type Room, seatOf } from './parts';
 
-export type View = 'office' | 'list' | 'board' | 'calendar' | 'people';
+export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team' | 'projects';
 export const VIEWS: { key: View; label: string }[] = [
   { key: 'office', label: 'Office' },
   { key: 'list', label: 'List' },
   { key: 'board', label: 'Board' },
   { key: 'calendar', label: 'Calendar' },
   { key: 'people', label: 'People' },
+  { key: 'team', label: 'Team' },
+  { key: 'projects', label: 'Projects' },
 ];
+
+/** FW-C-227: the view in the address (?view=), and /team opens the Team view. */
+export function viewFromUrl(): View {
+  if (typeof window === 'undefined') return 'office';
+  if (window.location.pathname.replace(/\/+$/, '') === '/team') return 'team';
+  const v = new URLSearchParams(window.location.search).get('view');
+  return VIEWS.some((x) => x.key === v) ? (v as View) : 'office';
+}
+
+/** The address stays /office whatever the view (a reload opens the floor); only Projects keeps its filters. */
+export function writeView(v: View) {
+  if (typeof window === 'undefined' || v === 'projects') return;
+  window.history.replaceState(window.history.state, '', '/office');
+}
 export type Pick = (dept: Room, item: string | null, seat: string | null) => void;
 
 type Row = { i: OfficeItem; d: OfficeDepartment; owner: string };

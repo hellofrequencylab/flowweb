@@ -122,7 +122,7 @@ export function ProjectsSummary() {
   );
 }
 
-export function ProjectsPage() {
+export function ProjectsPage({ base = '/projects', keep }: { base?: string; keep?: Record<string, string> }) {
   const res = useResource('projects', api.projects, ['rows', 'runs']);
   const { loc, go } = useRouter();
   const brand = loc.query.get('brand') ?? '';
@@ -132,24 +132,27 @@ export function ProjectsPage() {
 
   const setFilter = (k: string, v: string) => {
     const q = new URLSearchParams(loc.query);
+    for (const [key, value] of Object.entries(keep ?? {})) q.set(key, value);
     if (v) q.set(k, v);
     else q.delete(k);
-    go(`/projects${q.toString() ? `?${q}` : ''}`);
+    go(`${base}${q.toString() ? `?${q}` : ''}`);
   };
 
   return (
     <>
-      <PageHead
-        title={<>Projects</>}
-        lede={
-          <>
-            What FlowWeb works on, by brand and category.
-            <span className="page-meta">
-              <AsOf res={res} />
-            </span>
-          </>
-        }
-      />
+      {base === '/projects' && (
+        <PageHead
+          title={<>Projects</>}
+          lede={
+            <>
+              What FlowWeb works on, by brand and category.
+              <span className="page-meta">
+                <AsOf res={res} />
+              </span>
+            </>
+          }
+        />
+      )}
       <ResourceView res={res} what="projects">
         {(d) => {
           if (d.projects.length === 0) return NO_PROJECTS;

@@ -285,14 +285,14 @@ function Profile({ team, who, onSaved }: { team: Team; who: TeamMember; onSaved:
   );
 }
 
-export function TeamPage() {
+export function TeamPage({ embedded = false }: { embedded?: boolean }) {
   const resource = useResource('team', () => api.team(), []);
   const supervisor = useResource('team-flows', () => api.supervisor(), []);
   const [updated, setUpdated] = useState<Team[] | null>(null);
   const [teamKey, setTeamKey] = useState('main');
   return (
     <>
-      <PageHead title="Team" aside={<a href="/office">See the office</a>} />
+      {!embedded && <PageHead title="Team" aside={<a href="/office">See the office</a>} />}
       <ResourceView res={resource} what="your team">
         {(data) => {
           const teams = updated ?? data.teams;

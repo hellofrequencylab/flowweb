@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 225,
+    "row_count": 226,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7923,6 +7923,48 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-09 (\"build the private claim drafts\"), after the Somatelligence complaint"
+    },
+    {
+      "id": "FW-C-227",
+      "title": "The Office is the hub: it replaces the Team tab, holds Team and Projects as views, and waits politely for the Mac",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-225"
+      ],
+      "description": "Daniel, 2026-12-09: the Office takes the place of the Team tab and has the team built in; every view lives in it. The main navigation shows Office (to /office) where Team was, lit on /office and /team. /team opens the Office on its Team view (the roster, names, voices and reporting lines) and the address becomes /office. The Office's view switch adds Team and Projects beside Office, List, Board, Calendar and People. When the hosted mirror has no /office yet (the Mac has not pulled or restarted), the page says it is waiting for the Mac instead of showing an error.",
+      "acceptance": [
+        "The main navigation has Office (to /office) instead of Team, current on /office and /team.",
+        "/team opens the Office on its Team view.",
+        "The Office has Team and Projects views beside the work views.",
+        "A not_found office read shows a waiting note, not an error; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-hub",
+      "files_hint": [
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/Views.tsx",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/CommandMenu.tsx",
+        "packages/web/src/team/TeamPage.tsx",
+        "packages/web/src/projects/ProjectsPage.tsx",
+        "packages/web/test/deep-water-command.test.tsx",
+        "packages/web/test/office-waiting.test.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-227.json",
+        "probes/ui/office-hub.mjs",
+        "probes/ui/office-hub.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09: the Office replaces the Team tab and holds every view"
     }
   ]
 }

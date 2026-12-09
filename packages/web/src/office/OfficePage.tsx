@@ -3,16 +3,40 @@
 // going Out. Every number is GET /v1/office: nothing moves unless a real cycle or run is live, a room that is
 // not hired is dark, and saffron only ever means "waiting on you". Design: Claude Design handoff
 // design_handoff_flowweb_office (2026-12-09).
-import { type CSSProperties, useState } from 'react';
-import { api } from '../api/client';
+import { type CSSProperties, useEffect, useState } from 'react';
+import { ApiError, api } from '../api/client';
 import { useResource } from '../api/resource';
 import type { Office, OfficeBuilding, OfficeDepartment } from '../api/types';
+import { HOSTED } from '../hosted/auth';
+import { ProjectsPage } from '../projects/ProjectsPage';
+import { TeamPage } from '../team/TeamPage';
 import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
 import { Department } from './Department';
 import { busy, open, type Room, Station, seatOf, seatState } from './parts';
-import { BoardView, CalendarView, ListView, PeopleView, type Pick, VIEWS, type View } from './Views';
+import {
+  BoardView,
+  CalendarView,
+  ListView,
+  PeopleView,
+  type Pick,
+  VIEWS,
+  type View,
+  viewFromUrl,
+  writeView,
+} from './Views';
 import './office.css';
+
+const SUBTITLE: Record<View, string> = {
+  office:
+    'Work comes in on the left, crosses the desks, is checked, and goes out on the right. Anything moving is live work.',
+  list: 'Every piece of work in the business, by what it needs.',
+  board: 'The same work across every department, by state.',
+  calendar: 'This week, from each flow’s schedule.',
+  people: 'Every seat that is hired, and what it holds.',
+  team: 'Your agents, from the CEO down: names, voices, who reports to whom, and what each one owns.',
+  projects: 'What FlowWeb works on, by brand and category.',
+};
 
 /** The floor plan: top row doors face down onto the hall, bottom row doors face up. */
 const TOP: Room[] = ['marketing', 'sales', 'operations', 'customers'];
@@ -24,12 +48,22 @@ export function OfficePage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [seat, setSeat] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
-  const [view, setView] = useState<View>('office');
+  const [view, setViewState] = useState<View>(viewFromUrl);
+  const setView = (v: View) => {
+    setViewState(v);
+    writeView(v);
+  };
+  // /team is the Office's Team view now: the address becomes /office.
+  useEffect(() => {
+    if (window.location.pathname.replace(/\/+$/, '') === '/team') writeView('team');
+  }, []);
   const pick: Pick = (r, i, s) => {
     setRoom(r);
     setItem(i);
     setSeat(s);
   };
+  // The page can ship before the Owner's Mac has the matching fwd and relay: then the mirror has no /office yet.
+  if (!res.data && res.error instanceof ApiError && res.error.code === 'not_found') return <WaitingForMac />;
   return (
     <div className="office">
       <ResourceView res={res} what="the office">
@@ -43,11 +77,9 @@ export function OfficePage() {
               <div className="office-title">
                 <h1>{b.label}</h1>
                 <p>
-                  {room
-                    ? 'One department: its people, its work, and what you can change.'
-                    : 'Work comes in on the left, crosses the desks, is checked, and goes out on the right. Anything moving is live work.'}
+                  {room ? 'One department: its people, its work, and what you can change.' : SUBTITLE[view]}
                 </p>
-                {o.buildings.length > 1 && !room && (
+                {o.buildings.length > 1 && !room && view !== 'team' && view !== 'projects' && (
                   <label className="office-switch">
                     Business
                     <select value={b.team} onChange={(e) => setTeam(e.target.value)}>
@@ -74,9 +106,6 @@ export function OfficePage() {
                     ))}
                   </fieldset>
                 )}
-                <a className="office-roster" href="/team">
-                  Team roster
-                </a>
               </div>
               {room ? (
                 <Department
@@ -101,6 +130,14 @@ export function OfficePage() {
                 <CalendarView b={b} pick={pick} />
               ) : view === 'people' ? (
                 <PeopleView b={b} pick={pick} />
+              ) : view === 'team' ? (
+                <section className="office-embed" aria-label="Team">
+                  <TeamPage embedded />
+                </section>
+              ) : view === 'projects' ? (
+                <section className="office-embed" aria-label="Projects">
+                  <ProjectsPage base="/office" keep={{ view: 'projects' }} />
+                </section>
               ) : (
                 <Floor o={o} b={b} onOpen={(r, s = null) => pick(r, null, s)} />
               )}
@@ -108,6 +145,22 @@ export function OfficePage() {
           );
         }}
       </ResourceView>
+    </div>
+  );
+}
+
+/** Not an error: the read exists, the machine running FlowWeb has not sent it yet. */
+export function WaitingForMac() {
+  return (
+    <div className="office">
+      <div className="callout callout-row" role="status">
+        <p>
+          <strong>Waiting for {HOSTED ? 'your Mac' : 'fwd'}.</strong>{' '}
+          {HOSTED
+            ? 'The office appears once FlowWeb on your Mac has the latest update and the relay has copied it here. Pull the latest code, then restart fwd and the relay.'
+            : 'This fwd is older than this page. Pull the latest code and restart fwd.'}
+        </p>
+      </div>
     </div>
   );
 }

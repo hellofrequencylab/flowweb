@@ -19,7 +19,8 @@ const PAGES: Destination[] = [
         { to: '/apps/writers-block', name: 'Writers Block', icon: 'pencil' as const },
       ]
     : []),
-  { to: '/team', name: 'Your team', icon: 'sparkles' },
+  { to: '/office', name: 'The office', icon: 'sparkles' },
+  { to: '/office?view=team', name: 'Your team', icon: 'sparkles' },
   { to: '/hood', name: 'Under the hood', icon: 'logs' },
   { to: '/site', name: 'Your site', icon: 'external' },
   { to: '/projects', name: 'Projects', icon: 'file' },
