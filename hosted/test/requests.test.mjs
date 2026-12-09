@@ -461,3 +461,12 @@ test('an Office to-do rides team.edit to fwd and bad ones are refused (FW-C-228)
     assert.ok(requestOf('POST', route, { task }).error, JSON.stringify(task));
   assert.ok(requestOf('POST', route, { task: { name: 'x' }, enabled: true }).error);
 });
+
+test('who holds a seat rides team.edit on its own (FW-C-229)', () => {
+  const route = '/team/main/coo';
+  const request = requestOf('POST', route, { holder: 'remote' });
+  assert.equal(request.kind, 'team.edit');
+  assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { holder: 'remote' } });
+  assert.ok(requestOf('POST', route, { holder: 'robot' }).error);
+  assert.ok(requestOf('POST', route, { holder: 'person', enabled: true }).error);
+});

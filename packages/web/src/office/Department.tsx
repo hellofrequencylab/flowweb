@@ -6,13 +6,14 @@ import type {
   Office,
   OfficeBuilding,
   OfficeDepartment,
+  OfficeHolder,
   OfficeItem,
   OfficeMember,
   SupervisorDial,
 } from '../api/types';
 import { Button } from '../ui-kit/Button';
 import { clock } from '../ui-kit/time';
-import { busy, open, type Room, Station, seatOf, seatState } from './parts';
+import { busy, HOLDER_WORD, leadershipOf, open, type Room, Station, seatOf, seatState } from './parts';
 
 const COLUMNS: { key: string; title: string; note: string; has: (i: OfficeItem) => boolean }[] = [
   {
@@ -109,7 +110,8 @@ export function Department({
       </section>
     );
   }
-  const d = b.departments.find((x) => x.key === room) as OfficeDepartment;
+  const d =
+    room === 'leadership' ? leadershipOf(b) : (b.departments.find((x) => x.key === room) as OfficeDepartment);
   const picked = d.items.find((i) => i.id === item) ?? null;
   const person = picked ? null : (d.members.find((m) => m.id === seat) ?? null);
   const shown = seat && !picked ? d.items.filter((i) => seatOf(d, i) === seat) : d.items;
@@ -133,7 +135,8 @@ export function Department({
               <Station
                 label={m.name}
                 state={seatState(d, m)}
-                kind={m.level === 'exec' ? 'exec' : 'manager'}
+                kind={m.level === 'ceo' ? 'ceo' : m.level === 'exec' ? 'exec' : 'manager'}
+                holder={m.holder}
                 hue={d.key}
               />
               <span>
@@ -143,7 +146,7 @@ export function Department({
             </button>
           ))}
         </div>
-        <h3 className="dept-h">Project list</h3>
+        <h3 className="dept-h">{room === 'leadership' ? `With ${b.ceo.name}` : 'Project list'}</h3>
         <div className="dept-cols">
           {COLUMNS.map((c) => {
             const list = shown.filter(c.has);
@@ -281,7 +284,7 @@ function TaskPanel({
       </p>
       <h4>Held by</h4>
       <div className="dept-owners">
-        {b.departments
+        {[leadershipOf(b), ...b.departments]
           .flatMap((x) => x.members.filter((m) => m.enabled).map((m) => ({ m, x })))
           .map(({ m, x }) => (
             <button
@@ -479,7 +482,25 @@ function PersonPanel({
     <>
       <h3>{m.name}</h3>
       <p>{m.title}</p>
-      {m.enabled ? (
+      <h4>Who holds this seat</h4>
+      <fieldset className="segmented office-holder" aria-label="Who holds this seat">
+        {(Object.keys(HOLDER_WORD) as OfficeHolder[]).map((h) => (
+          <label key={h}>
+            <input
+              type="radio"
+              name={`holder-${m.id}`}
+              checked={(m.holder ?? 'agent') === h}
+              disabled={disabled}
+              onChange={() => act((q) => api.setTeamMember(b.team, m.id, { holder: h }, q))}
+            />
+            <span>{HOLDER_WORD[h]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="dept-note">
+        Changing who holds the seat never changes the job, its rules, caps or approvals.
+      </p>
+      {m.level === 'ceo' ? null : m.enabled ? (
         <Button
           variant="quiet"
           disabled={disabled}

@@ -5,7 +5,7 @@
 import type { CSSProperties } from 'react';
 import type { OfficeBuilding, OfficeDepartment, OfficeItem } from '../api/types';
 import { AddTodo } from './AddTodo';
-import { busy, open, type Room, seatOf } from './parts';
+import { busy, HOLDER_WORD, leadershipOf, open, type Room, seatOf } from './parts';
 
 export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team' | 'projects';
 export const VIEWS: { key: View; label: string }[] = [
@@ -35,7 +35,7 @@ export type Pick = (dept: Room, item: string | null, seat: string | null) => voi
 
 type Row = { i: OfficeItem; d: OfficeDepartment; owner: string };
 const rowsOf = (b: OfficeBuilding): Row[] =>
-  b.departments.flatMap((d) =>
+  [...b.departments, leadershipOf(b)].flatMap((d) =>
     d.items.map((i) => ({
       i,
       d,
@@ -190,7 +190,7 @@ export function CalendarView({ b, pick, now = new Date() }: { b: OfficeBuilding;
 }
 
 export function PeopleView({ b, pick }: { b: OfficeBuilding; pick: Pick }) {
-  const seats = b.departments
+  const seats = [leadershipOf(b), ...b.departments]
     .filter((d) => d.hired)
     .flatMap((d) => d.members.filter((m) => m.enabled).map((m) => ({ d, m })));
   return (
@@ -206,11 +206,14 @@ export function PeopleView({ b, pick }: { b: OfficeBuilding; pick: Pick }) {
             onClick={() => pick(d.key, null, m.id)}
           >
             <span className="person-top">
-              <i className={`st-fig${m.level === 'exec' ? ' k-exec' : ''}`} aria-hidden="true" />
+              <i
+                className={`st-fig${m.level === 'exec' ? ' k-exec' : m.level === 'ceo' ? ' k-ceo' : ''} h-${m.holder ?? 'agent'}`}
+                aria-hidden="true"
+              />
               <span>
                 <strong>{m.name}</strong>
                 <small>
-                  {m.title} · {d.label}
+                  {m.title} · {d.label} · {HOLDER_WORD[m.holder ?? 'agent']}
                 </small>
               </span>
               <b>{mine.length}</b>

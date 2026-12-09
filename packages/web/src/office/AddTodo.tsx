@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { OfficeBuilding } from '../api/types';
 import { Button } from '../ui-kit/Button';
+import { leadershipOf } from './parts';
 
 export function AddTodo({
   b,
@@ -15,7 +16,12 @@ export function AddTodo({
   onChanged: () => void;
   variant: 'direction' | 'list';
 }) {
-  const targets = b.departments.filter((d) => d.hired && d.lead);
+  // FW-C-229: the direction box can leave it with the CEO to decide; it waits in Leadership until handed on.
+  const ceo = { ...leadershipOf(b), label: `${b.ceo.name} decides` };
+  const targets = [
+    ...(variant === 'direction' ? [ceo] : []),
+    ...b.departments.filter((d) => d.hired && d.lead),
+  ];
   const [text, setText] = useState('');
   const [due, setDue] = useState('');
   const [to, setTo] = useState(targets[0]?.key ?? '');
@@ -33,7 +39,11 @@ export function AddTodo({
       await api.setTeamMember(b.team, lead.id, { task: { name, due: due || null } }, () =>
         setMsg('Queued for your FlowWeb daemon.'),
       );
-      setMsg(`Added to ${target.label}'s Up next, held by ${lead.name}.`);
+      setMsg(
+        target === ceo
+          ? `With ${lead.name} in Leadership until it goes to a department.`
+          : `Added to ${target.label}'s Up next, held by ${lead.name}.`,
+      );
       setText('');
       setDue('');
       onChanged();
@@ -83,9 +93,7 @@ export function AddTodo({
               checked={d.key === target.key}
               onChange={() => setTo(d.key)}
             />
-            <span>
-              {d.label} · {d.lead?.name}
-            </span>
+            <span>{d === ceo ? d.label : `${d.label} · ${d.lead?.name}`}</span>
           </label>
         ))}
       </fieldset>

@@ -1096,6 +1096,8 @@ export interface TeamSetupUpdate {
 export interface TeamMemberUpdate {
   setup?: TeamSetupUpdate;
   assign_flow?: string;
+  /** FW-C-229: who holds the seat. */
+  holder?: OfficeHolder;
   /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
   task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true };
   name?: string | null;
@@ -1146,6 +1148,8 @@ export interface OfficeItem {
   due?: string | null;
 }
 
+export type OfficeHolder = 'agent' | 'person' | 'remote' | 'firm';
+
 export interface OfficeMember {
   id: string;
   name: string;
@@ -1153,6 +1157,8 @@ export interface OfficeMember {
   level: 'ceo' | 'exec' | 'manager';
   enabled: boolean;
   reports_to: string | null;
+  /** FW-C-229: who holds the seat (default an AI agent). */
+  holder?: OfficeHolder;
 }
 
 export interface OfficeDepartment {
@@ -1177,6 +1183,8 @@ export interface OfficeBuilding {
   working_now: number;
   waiting_on_you: number;
   done_today: number;
+  /** FW-C-229: to-dos the CEO holds, shown in Leadership. */
+  ceo_items?: OfficeItem[];
 }
 
 /** GET /v1/office: who is working now, where, and what waits on the Owner. */

@@ -1,8 +1,15 @@
 // FW-C-223: pieces the Office floor and an opened department share.
 import type { CSSProperties } from 'react';
-import type { OfficeDepartment, OfficeDepartmentKey, OfficeItem, OfficeMember } from '../api/types';
+import type {
+  OfficeBuilding,
+  OfficeDepartment,
+  OfficeDepartmentKey,
+  OfficeHolder,
+  OfficeItem,
+  OfficeMember,
+} from '../api/types';
 
-export type Room = OfficeDepartmentKey | 'staff' | 'building';
+export type Room = OfficeDepartmentKey | 'staff' | 'building' | 'leadership';
 
 export const busy = (i: OfficeItem) => i.status === 'running' || i.status === 'checking';
 export const open = (i: OfficeItem) => i.status !== 'off' && i.status !== 'done';
@@ -12,6 +19,29 @@ export function seatOf(d: OfficeDepartment, i: OfficeItem): string | null {
   return i.owner && d.members.some((m) => m.id === i.owner) ? i.owner : (d.lead?.id ?? null);
 }
 
+/** FW-C-229: Leadership as a room: the CEO and the managers who report straight to them, and the CEO's to-dos. */
+export function leadershipOf(b: OfficeBuilding): OfficeDepartment {
+  const items = b.ceo_items ?? [];
+  return {
+    key: 'leadership' as OfficeDepartmentKey,
+    label: 'Leadership',
+    lead: b.ceo,
+    hired: true,
+    members: [b.ceo, ...b.leadership],
+    items,
+    working: 0,
+    waiting: 0,
+    done_today: items.reduce((n, i) => n + (i.done_today ?? 0), 0),
+  };
+}
+
+export const HOLDER_WORD: Record<OfficeHolder, string> = {
+  agent: 'AI',
+  person: 'In person',
+  remote: 'Remote',
+  firm: 'Firm',
+};
+
 export type SeatState = 'working' | 'waiting' | 'idle' | 'off';
 
 export function Station({
@@ -20,6 +50,7 @@ export function Station({
   marks = 0,
   kind,
   hue,
+  holder = 'agent',
   onClick,
 }: {
   label: string;
@@ -27,6 +58,7 @@ export function Station({
   marks?: number;
   kind: 'ceo' | 'exec' | 'manager' | 'person' | 'staff';
   hue?: string;
+  holder?: OfficeHolder;
   onClick?: () => void;
 }) {
   const body = (
@@ -35,11 +67,12 @@ export function Station({
       <span className="st-desk" aria-hidden="true">
         <i className="st-screen" />
       </span>
-      <span className={`st-fig k-${kind}`} aria-hidden="true" />
+      <span className={`st-fig k-${kind} h-${holder}`} aria-hidden="true" />
     </>
   );
   const cls = `station s-${state}${hue ? ` hue-${hue}` : ''}`;
-  const name = `${label}: ${state === 'off' ? 'not hired' : state}${marks ? `, ${marks} open` : ''}`;
+  const who = holder === 'agent' ? '' : `, ${HOLDER_WORD[holder].toLowerCase()}`;
+  const name = `${label}${who}: ${state === 'off' ? 'not hired' : state}${marks ? `, ${marks} open` : ''}`;
   return onClick ? (
     <button type="button" className={cls} aria-label={name} title={name} onClick={onClick}>
       {body}

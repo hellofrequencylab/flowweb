@@ -20,7 +20,8 @@
 .hue-build {
   --hue: var(--crew-builder);
 }
-.hue-ceo {
+.hue-ceo,
+.hue-leadership {
   --hue: var(--crew-host);
 }
 .hue-staff {
@@ -1087,4 +1088,49 @@ button.station:focus-visible {
 }
 .dept-add h4 {
   margin: 0;
+}
+
+/* FW-C-229: who holds a seat. Round = AI agent; square, solid ring = in person; square, dashed ring = remote;
+   dashed round = outside firm. Shape, not colour alone. */
+.st-fig.h-person,
+.st-fig.h-remote {
+  border-radius: 3px;
+}
+.st-fig.h-remote,
+.st-fig.h-firm {
+  outline: 1.5px dashed var(--hue, var(--text-secondary));
+  outline-offset: 2px;
+}
+.st-fig.h-firm {
+  border-radius: 50%;
+}
+.office-lead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.office-lead-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.office-room .office-hire {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+}
+.office-edit-msg {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+/* Four holder choices fit on one line in the seat panel. */
+.segmented.office-holder label {
+  padding: 0 var(--space-4);
 }

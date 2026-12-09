@@ -143,6 +143,12 @@ function teamPayload(p) {
       return { error: 'send one valid flow assignment' };
     payload.assign_flow = p.assign_flow;
   }
+  // FW-C-229: who holds the seat, on its own.
+  if ('holder' in p) {
+    if (Object.keys(payload).length !== 2 || !['agent', 'person', 'remote', 'firm'].includes(p.holder))
+      return { error: 'a seat is held by an agent, a person, a remote person or a firm' };
+    payload.holder = p.holder;
+  }
   // FW-C-228: a to-do for this seat (new: { name, due? }; edit: { id, name?, due?, done?, remove? }).
   if ('task' in p) {
     const t = p.task;
@@ -438,7 +444,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

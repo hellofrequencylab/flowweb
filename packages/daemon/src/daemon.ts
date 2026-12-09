@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import { setHolder } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
@@ -555,6 +556,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       setFunnelsLive: (live) => setFunnelsLive(writer, live),
       setTeamMember: (team, role, body) => {
         // FW-C-228: a to-do for this seat rides the same write.
+        if ('holder' in body) {
+          if (Object.keys(body).length !== 1)
+            throw new TeamError('INVALID', 'Send who holds the seat on its own');
+          if (
+            !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
+          )
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          return setHolder(writer, team, role, body.holder);
+        }
         if ('task' in body) {
           if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one to-do change');
           if (
