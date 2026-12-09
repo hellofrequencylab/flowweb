@@ -160,17 +160,19 @@ function teamPayload(p) {
       return { error: "send a seat's room (staff or null) and its apps" };
     payload.seat = s;
   }
-  // FW-C-228: a to-do for this seat (new: { name, due? }; edit: { id, name?, due?, done?, remove? }).
+  // FW-C-228: a to-do for this seat (new: { name, due?, run? }; edit: { id, name?, due?, done?, remove?, run? }).
   if ('task' in p) {
     const t = p.task;
     if (Object.keys(payload).length !== 2 || !t || typeof t !== 'object' || Array.isArray(t) ||
-        Object.keys(t).some((k) => !['id', 'name', 'due', 'done', 'remove'].includes(k)) ||
+        Object.keys(t).some((k) => !['id', 'name', 'due', 'done', 'remove', 'run'].includes(k)) ||
         ('id' in t && (typeof t.id !== 'string' || !/^t-[a-z0-9]{6,24}$/.test(t.id))) ||
         (!('id' in t) && typeof t.name !== 'string') ||
         ('name' in t && (typeof t.name !== 'string' || !t.name.trim() || t.name.trim().length > 200)) ||
         ('due' in t && t.due !== null && (typeof t.due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.due))) ||
         ('done' in t && typeof t.done !== 'boolean') ||
-        ('remove' in t && t.remove !== true))
+        ('remove' in t && t.remove !== true) ||
+        // FW-C-231: run it now, on the Owner's machine, with the seat's agent.
+        ('run' in t && (t.run !== true || t.remove === true || t.done === true)))
       return { error: 'send one valid to-do change' };
     payload.task = t;
   }

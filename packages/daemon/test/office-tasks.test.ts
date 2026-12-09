@@ -48,7 +48,9 @@ test('bad to-dos are refused in words', () => {
       expect(() => changeTask(w, 'main', 'coo', { name: '' }, now)).toThrow(TeamError);
       expect(() => changeTask(w, 'main', 'coo', { name: 'x', due: 'Friday' }, now)).toThrow(/YYYY-MM-DD/);
       expect(() => changeTask(w, 'main', 'coo', { id: 't-nothere1' }, now)).toThrow(/Unknown/);
-      expect(() => changeTask(w, 'main', 'coo', { name: 'x', run: true } as never, now)).toThrow(/supported/);
+      expect(() => changeTask(w, 'main', 'coo', { name: 'x', run: 'yes' } as never, now)).toThrow(
+        /run is true/,
+      );
     });
   } finally {
     home.cleanup();

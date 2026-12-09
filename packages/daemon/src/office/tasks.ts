@@ -2,7 +2,9 @@
 // to a seat on a team: a name, the role that holds it, an optional due date, and whether it is done. Tasks live in
 // settings('office_tasks'), like the team's own settings, so no schema change; every change appends a
 // system.config_changed event. They ride POST /v1/team/{team}/{role} { task }, so flowweb.app needs no new
-// request kind. Tasks never run anything: they are the to-do list the Office shows beside flows and runs.
+// request kind. FW-C-231: a to-do can also be run: { run: true } asks the seat's agent to do it once on this
+// machine (office/run.ts). The run's state rides on the task: running, then review (its result waits on the
+// Owner) or failed. A run only writes its result here; it never sends, posts, publishes or spends.
 import type { ActorKind, Reader, Writer } from '@fw/eventlog';
 import { ownerActor } from '@fw/ledger';
 import { TeamError } from '../team/index.ts';
@@ -22,7 +24,21 @@ export interface OfficeTask {
   done: boolean;
   created_at: string;
   done_at: string | null;
+  /** FW-C-231: the last time the seat's agent ran it, if it did. */
+  run?: TaskRun | null;
 }
+
+export interface TaskRun {
+  status: 'running' | 'review' | 'failed';
+  started_at: string;
+  finished_at: string | null;
+  /** What the agent wrote, for the Owner to read (review). */
+  result: string | null;
+  /** Why it did not finish, in words (failed). */
+  error: string | null;
+}
+
+export const MAX_RESULT = 12_000;
 
 /** What a change may carry: a new task (name), or an edit to one (id). */
 export interface TaskChange {
@@ -31,6 +47,7 @@ export interface TaskChange {
   due?: unknown;
   done?: unknown;
   remove?: unknown;
+  run?: unknown;
 }
 
 export function readTasks(r: Reader): OfficeTask[] {
@@ -69,8 +86,16 @@ export function changeTask(
   if (!change || typeof change !== 'object' || Array.isArray(change))
     throw new TeamError('INVALID', 'Send one to-do change');
   const keys = Object.keys(change);
-  if (keys.some((k) => !['id', 'name', 'due', 'done', 'remove'].includes(k)))
+  if (keys.some((k) => !['id', 'name', 'due', 'done', 'remove', 'run'].includes(k)))
     throw new TeamError('INVALID', 'Send a supported to-do change');
+  if (change.run !== undefined && change.run !== true) throw new TeamError('INVALID', 'run is true');
+  const start = (): TaskRun => ({
+    status: 'running',
+    started_at: now().toISOString(),
+    finished_at: null,
+    result: null,
+    error: null,
+  });
   return w.transaction((tx) => {
     const tasks = readTasks(tx);
     const stamp = now().toISOString();
@@ -90,6 +115,7 @@ export function changeTask(
         done: false,
         created_at: stamp,
         done_at: null,
+        ...(change.run === true ? { run: start() } : {}),
       };
       next = [...tasks, task];
     } else {
@@ -99,12 +125,17 @@ export function changeTask(
       if (at < 0) throw new TeamError('NOT_FOUND', 'Unknown to-do');
       if (change.remove === true) {
         if (keys.length !== 2) throw new TeamError('INVALID', 'Remove a to-do on its own');
+        if (tasks[at]?.run?.status === 'running')
+          throw new TeamError('INVALID', 'This to-do is running: wait for it to finish first');
         next = tasks.filter((_, i) => i !== at);
       } else {
         const cur = tasks[at] as OfficeTask;
         if (change.done !== undefined && typeof change.done !== 'boolean')
           throw new TeamError('INVALID', 'done is true or false');
         const done = typeof change.done === 'boolean' ? change.done : cur.done;
+        if (change.run === true && done) throw new TeamError('INVALID', 'Reopen the to-do before running it');
+        if (change.run === true && cur.run?.status === 'running')
+          throw new TeamError('INVALID', 'This to-do is already running');
         task = {
           ...cur,
           team,
@@ -113,6 +144,7 @@ export function changeTask(
           due: change.due === undefined ? cur.due : cleanDue(change.due),
           done,
           done_at: done ? (cur.done ? cur.done_at : stamp) : null,
+          ...(change.run === true ? { run: start() } : {}),
         };
         if (JSON.stringify(task) === JSON.stringify(cur)) return { changed: false, task: cur };
         next = tasks.map((t, i) => (i === at ? (task as OfficeTask) : t));
@@ -141,5 +173,45 @@ export function changeTask(
       payload: { setting: TASKS_KEY, version, team, role, task: String(change.id ?? task?.id ?? '') },
     });
     return { changed: true, task };
+  });
+}
+
+/** FW-C-231: a run ends: its result waits on the Owner, or it failed with a reason. No-op when it is not running. */
+export function settleRun(
+  w: Writer,
+  id: string,
+  outcome: { result: string } | { error: string },
+  now: () => Date = () => new Date(),
+): { changed: boolean } {
+  return w.transaction((tx) => {
+    const tasks = readTasks(tx);
+    const at = tasks.findIndex((t) => t.id === id);
+    const cur = tasks[at];
+    if (!cur || cur.run?.status !== 'running') return { changed: false };
+    const run: TaskRun = {
+      ...cur.run,
+      status: 'result' in outcome ? 'review' : 'failed',
+      finished_at: now().toISOString(),
+      result: 'result' in outcome ? outcome.result.slice(0, MAX_RESULT) : null,
+      error: 'error' in outcome ? outcome.error.slice(0, 300) : null,
+    };
+    const next = tasks.map((t, i) => (i === at ? { ...cur, run } : t));
+    tx.run(
+      `INSERT INTO settings(key, value, trust_tier, description, updated_by) VALUES (?, ?, 1, ?, 'fwd')
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, version = version + 1,
+         updated_by = excluded.updated_by, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+      [TASKS_KEY, JSON.stringify({ tasks: next }), "The Owner's to-dos in the Office"],
+    );
+    const version = tx.get<{ version: number }>('SELECT version FROM settings WHERE key = ?', [
+      TASKS_KEY,
+    ])!.version;
+    tx.appendEvent({
+      type: 'system.config_changed',
+      actor_kind: 'system',
+      actor_id: 'fwd',
+      idempotency_key: `${TASKS_KEY}:${version}`,
+      payload: { setting: TASKS_KEY, version, task: id, run: run.status },
+    });
+    return { changed: true };
   });
 }

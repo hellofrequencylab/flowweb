@@ -457,7 +457,7 @@ test('an Office to-do rides team.edit to fwd and bad ones are refused (FW-C-228)
     assert.equal(request.kind, 'team.edit');
     assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body });
   }
-  for (const task of [{}, { name: '' }, { id: '../x' }, { name: 'x', due: 'Friday' }, { name: 'x', run: true }, { id: 't-abc123', remove: false }])
+  for (const task of [{}, { name: '' }, { id: '../x' }, { name: 'x', due: 'Friday' }, { name: 'x', run: 'yes' }, { id: 't-abc123', remove: false }])
     assert.ok(requestOf('POST', route, { task }).error, JSON.stringify(task));
   assert.ok(requestOf('POST', route, { task: { name: 'x' }, enabled: true }).error);
 });
@@ -482,4 +482,15 @@ test("a seat's place in Shared Staff and its apps ride team.edit, with the seat'
   for (const seat of [{}, { room: 'roof' }, { apps: ['email'] }, { apps: 'writers-block' }, { color: 'red' }])
     assert.ok(requestOf('POST', route, { seat }).error, JSON.stringify(seat));
   assert.ok(requestOf('POST', route, { seat: { room: 'staff' }, holder: 'person' }).error);
+});
+
+test("a to-do can be run now by its seat's agent, on its own or as it is made (FW-C-231)", () => {
+  const route = '/team/frequency/writer';
+  for (const task of [{ name: 'Draft the winter newsletter', run: true }, { id: 't-abc123', run: true }]) {
+    const request = requestOf('POST', route, { task });
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { task } });
+  }
+  for (const task of [{ id: 't-abc123', run: false }, { id: 't-abc123', run: true, done: true }, { id: 't-abc123', run: true, remove: true }])
+    assert.ok(requestOf('POST', route, { task }).error, JSON.stringify(task));
 });

@@ -10,6 +10,7 @@ import { listDrafts } from '../overseer/drafts.ts';
 import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
+import { RUN_STALE_MS } from './run.ts';
 import { type Holder, readHolders, readSeatInfo } from './seats.ts';
 import { readTasks } from './tasks.ts';
 
@@ -61,6 +62,10 @@ export interface OfficeItem {
   started_at: string | null;
   /** FW-C-228: a to-do's due date (YYYY-MM-DD), else null. */
   due?: string | null;
+  /** FW-C-231: a to-do's last run: running, review (its result waits on the Owner), failed or stopped. */
+  run?: 'running' | 'review' | 'failed' | 'stopped' | null;
+  /** FW-C-231: what the seat's agent wrote, while it waits on the Owner. */
+  result?: string | null;
 }
 
 export interface OfficeMember {
@@ -346,6 +351,7 @@ export function officeView(d: OfficeDeps): OfficeView {
       });
   }
 
+  let reviews = 0;
   // FW-C-228: the Owner's to-dos, in the department of the seat that holds each one. Done ones show for the day.
   const dayStart = midnight.toISOString();
   for (const t of readTasks(reader)) {
@@ -361,24 +367,53 @@ export function officeView(d: OfficeDeps): OfficeView {
       : dept
         ? b.building.departments.find((x) => x.key === dept)?.items
         : b.building.ceo_items;
+    // FW-C-231: a run moves the to-do across the board: In progress, then Waiting on you with its result.
+    const seat = role ? (b.byId.get(role)?.name ?? role) : 'The seat';
+    const stale = t.run?.status === 'running' && now.getTime() - Date.parse(t.run.started_at) > RUN_STALE_MS;
+    const run = t.done || !t.run ? null : stale ? 'stopped' : t.run.status;
+    const status: ItemStatus = t.done
+      ? 'done'
+      : run === 'running'
+        ? 'running'
+        : run === 'review'
+          ? 'waiting'
+          : run === 'failed' || run === 'stopped'
+            ? 'held'
+            : 'next';
+    const reason = t.done
+      ? 'Done.'
+      : run === 'running'
+        ? `${seat} is on it.`
+        : run === 'review'
+          ? `${seat} finished it. Read it, then mark it done or run it again.`
+          : run === 'failed'
+            ? (t.run?.error ?? 'The run failed.')
+            : run === 'stopped'
+              ? 'The run stopped before it finished. Run it again.'
+              : t.due
+                ? `To do by ${t.due}.`
+                : 'To do.';
+    if (run === 'review') reviews++;
     list?.push({
       id: t.id,
       kind: 'task',
       name: t.name,
       owner: role,
-      status: t.done ? 'done' : 'next',
+      status,
       gate: null,
-      reason: t.done ? 'Done.' : t.due ? `To do by ${t.due}.` : 'To do.',
+      reason,
       dial: null,
-      running: 0,
+      running: run === 'running' ? 1 : 0,
       checking: 0,
       drafts_waiting: 0,
-      open_asks: 0,
+      open_asks: run === 'review' ? 1 : 0,
       done_today: t.done ? 1 : 0,
       failed_today: 0,
       schedule: null,
-      started_at: null,
+      started_at: run === 'running' ? (t.run?.started_at ?? null) : null,
       due: t.due,
+      run,
+      result: run === 'review' ? (t.run?.result ?? null) : null,
     });
   }
 
@@ -391,6 +426,12 @@ export function officeView(d: OfficeDeps): OfficeView {
       building.waiting_on_you += dep.waiting;
       building.done_today += dep.done_today;
     }
+    // FW-C-231: to-dos held in Leadership and Shared Staff count too, when they run or wait on the Owner.
+    for (const i of [...building.ceo_items, ...building.staff_items]) {
+      building.working_now += i.running;
+      building.waiting_on_you += i.open_asks;
+      building.done_today += i.done_today;
+    }
   }
   const pick = (level: string) =>
     ROLES.filter((r) => r.level === level).map((r) => ({ id: r.id, name: r.name, title: r.title }));
@@ -399,7 +440,7 @@ export function officeView(d: OfficeDeps): OfficeView {
     build_runs: runs.length,
     kill_switch: kill,
     paused: sup.paused,
-    waiting_on_you: cards + drafts,
+    waiting_on_you: cards + drafts + reviews,
     open_cards: cards,
     buildings: built.map((b) => b.building),
     pool: pick('staff'),

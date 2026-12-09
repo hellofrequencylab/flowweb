@@ -40,7 +40,8 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
-import { setHolder, setSeatInfo } from './office/seats.ts';
+import { runTask } from './office/run.ts';
+import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
@@ -587,7 +588,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
             !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
           )
             throw new TeamError('NOT_FOUND', 'Unknown team or role');
-          return changeTask(writer, team, role, body.task as TaskChange);
+          const change = body.task as TaskChange;
+          // FW-C-231: { run: true } asks the seat's agent to do the to-do now, on this machine, in the background.
+          if (change?.run === true && (readHolders(writer)[team]?.[role] ?? 'agent') !== 'agent')
+            throw new TeamError('INVALID', 'A person holds this seat, so no agent can run it');
+          const out = changeTask(writer, team, role, change);
+          if (change?.run === true && out.changed && out.task?.run?.status === 'running')
+            void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, out.task.id);
+          return out;
         }
         if (!('assign_flow' in body)) return setTeamMember(writer, team, role, body);
         const key = body.assign_flow;
