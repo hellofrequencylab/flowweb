@@ -1,6 +1,7 @@
 // FW-C-223: pieces the Office floor and an opened department share.
 import type { CSSProperties } from 'react';
 import type {
+  OfficeApp,
   OfficeBuilding,
   OfficeDepartment,
   OfficeDepartmentKey,
@@ -34,6 +35,28 @@ export function leadershipOf(b: OfficeBuilding): OfficeDepartment {
     done_today: items.reduce((n, i) => n + (i.done_today ?? 0), 0),
   };
 }
+
+/** FW-C-230: Shared Staff as a room: the seats the Owner added there, and the to-dos they hold. */
+export function staffOf(b: OfficeBuilding): OfficeDepartment {
+  const items = b.staff_items ?? [];
+  return {
+    key: 'staff' as OfficeDepartmentKey,
+    label: 'Shared staff',
+    lead: null,
+    hired: true,
+    members: b.staff ?? [],
+    items,
+    working: 0,
+    waiting: 0,
+    done_today: items.reduce((n, i) => n + (i.done_today ?? 0), 0),
+  };
+}
+
+/** Every seat's room, for pickers: Leadership, each department, then Shared Staff. */
+export const roomsOf = (b: OfficeBuilding) => [leadershipOf(b), ...b.departments, staffOf(b)];
+
+/** FW-C-230: the apps a seat's work can go to, by the name the Apps page shows. */
+export const APP_WORD: Record<OfficeApp, string> = { 'writers-block': "Writer's Block" };
 
 export const HOLDER_WORD: Record<OfficeHolder, string> = {
   agent: 'AI',

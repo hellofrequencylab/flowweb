@@ -470,3 +470,16 @@ test('who holds a seat rides team.edit on its own (FW-C-229)', () => {
   assert.ok(requestOf('POST', route, { holder: 'robot' }).error);
   assert.ok(requestOf('POST', route, { holder: 'person', enabled: true }).error);
 });
+
+test("a seat's place in Shared Staff and its apps ride team.edit, with the seat's creation if new (FW-C-230)", () => {
+  const route = '/team/frequency/writer';
+  const body = { title: 'Writer', enabled: true, reports_to: 'coo', seat: { room: 'staff', apps: ['writers-block'] } };
+  const request = requestOf('POST', route, body);
+  assert.equal(request.kind, 'team.edit');
+  assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body });
+  assert.ok(!requestOf('POST', route, { seat: { apps: [] } }).error);
+  assert.ok(!requestOf('POST', route, { seat: { room: null } }).error);
+  for (const seat of [{}, { room: 'roof' }, { apps: ['email'] }, { apps: 'writers-block' }, { color: 'red' }])
+    assert.ok(requestOf('POST', route, { seat }).error, JSON.stringify(seat));
+  assert.ok(requestOf('POST', route, { seat: { room: 'staff' }, holder: 'person' }).error);
+});

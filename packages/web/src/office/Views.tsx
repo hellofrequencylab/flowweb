@@ -5,7 +5,7 @@
 import type { CSSProperties } from 'react';
 import type { OfficeBuilding, OfficeDepartment, OfficeItem } from '../api/types';
 import { AddTodo } from './AddTodo';
-import { busy, HOLDER_WORD, leadershipOf, open, type Room, seatOf } from './parts';
+import { busy, HOLDER_WORD, open, type Room, roomsOf, seatOf } from './parts';
 
 export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team' | 'projects';
 export const VIEWS: { key: View; label: string }[] = [
@@ -35,7 +35,7 @@ export type Pick = (dept: Room, item: string | null, seat: string | null) => voi
 
 type Row = { i: OfficeItem; d: OfficeDepartment; owner: string };
 const rowsOf = (b: OfficeBuilding): Row[] =>
-  [...b.departments, leadershipOf(b)].flatMap((d) =>
+  roomsOf(b).flatMap((d) =>
     d.items.map((i) => ({
       i,
       d,
@@ -190,7 +190,7 @@ export function CalendarView({ b, pick, now = new Date() }: { b: OfficeBuilding;
 }
 
 export function PeopleView({ b, pick }: { b: OfficeBuilding; pick: Pick }) {
-  const seats = [leadershipOf(b), ...b.departments]
+  const seats = roomsOf(b)
     .filter((d) => d.hired)
     .flatMap((d) => d.members.filter((m) => m.enabled).map((m) => ({ d, m })));
   return (

@@ -1098,6 +1098,8 @@ export interface TeamMemberUpdate {
   assign_flow?: string;
   /** FW-C-229: who holds the seat. */
   holder?: OfficeHolder;
+  /** FW-C-230: put the seat in Shared Staff (or take it out) and choose the apps its work can go to. */
+  seat?: { room?: 'staff' | null; apps?: OfficeApp[] };
   /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
   task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true };
   name?: string | null;
@@ -1154,12 +1156,18 @@ export interface OfficeMember {
   id: string;
   name: string;
   title: string;
-  level: 'ceo' | 'exec' | 'manager';
+  /** FW-C-230: 'staff' is a seat the Owner added to Shared Staff. */
+  level: 'ceo' | 'exec' | 'manager' | 'staff';
   enabled: boolean;
   reports_to: string | null;
   /** FW-C-229: who holds the seat (default an AI agent). */
   holder?: OfficeHolder;
+  /** FW-C-230: the FlowWeb apps this seat's work can go to. */
+  apps?: OfficeApp[];
 }
+
+/** FW-C-230: the apps a seat's work can go to. */
+export type OfficeApp = 'writers-block';
 
 export interface OfficeDepartment {
   key: OfficeDepartmentKey;
@@ -1185,6 +1193,9 @@ export interface OfficeBuilding {
   done_today: number;
   /** FW-C-229: to-dos the CEO holds, shown in Leadership. */
   ceo_items?: OfficeItem[];
+  /** FW-C-230: seats the Owner added to Shared Staff, and their to-dos. */
+  staff?: OfficeMember[];
+  staff_items?: OfficeItem[];
 }
 
 /** GET /v1/office: who is working now, where, and what waits on the Owner. */

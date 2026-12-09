@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type {
   Office,
+  OfficeApp,
   OfficeBuilding,
   OfficeDepartment,
   OfficeHolder,
@@ -13,7 +14,19 @@ import type {
 } from '../api/types';
 import { Button } from '../ui-kit/Button';
 import { clock } from '../ui-kit/time';
-import { busy, HOLDER_WORD, leadershipOf, open, type Room, Station, seatOf, seatState } from './parts';
+import {
+  APP_WORD,
+  busy,
+  HOLDER_WORD,
+  leadershipOf,
+  open,
+  type Room,
+  roomsOf,
+  Station,
+  seatOf,
+  seatState,
+  staffOf,
+} from './parts';
 
 const COLUMNS: { key: string; title: string; note: string; has: (i: OfficeItem) => boolean }[] = [
   {
@@ -87,20 +100,18 @@ export function Department({
       Whole floor
     </Button>
   );
-  if (room === 'staff' || room === 'building') {
-    const people = room === 'staff' ? o.pool : o.building;
+  if (room === 'building') {
     return (
       <section className="office-dept">
         <div className="dept-main">
           {back}
-          <h2>{room === 'staff' ? 'Shared staff' : 'The building'}</h2>
+          <h2>The building</h2>
           <p className="lede">
-            {room === 'staff'
-              ? 'Small, careful helpers any office can call on, one item at a time. Runs are not tagged with their names yet, so they are not counted as working here.'
-              : 'Code, not agents: it keeps time, holds the gates, moves stuck work up and keeps the receipts. Nothing here is a seat.'}
+            Code, not agents: it keeps time, holds the gates, moves stuck work up and keeps the receipts.
+            Nothing here is a seat.
           </p>
           <ul className="dept-people">
-            {people.map((p) => (
+            {o.building.map((p) => (
               <li key={p.id}>
                 <strong>{p.name}</strong> <span>{p.title}</span>
               </li>
@@ -111,7 +122,11 @@ export function Department({
     );
   }
   const d =
-    room === 'leadership' ? leadershipOf(b) : (b.departments.find((x) => x.key === room) as OfficeDepartment);
+    room === 'leadership'
+      ? leadershipOf(b)
+      : room === 'staff'
+        ? staffOf(b)
+        : (b.departments.find((x) => x.key === room) as OfficeDepartment);
   const picked = d.items.find((i) => i.id === item) ?? null;
   const person = picked ? null : (d.members.find((m) => m.id === seat) ?? null);
   const shown = seat && !picked ? d.items.filter((i) => seatOf(d, i) === seat) : d.items;
@@ -120,6 +135,11 @@ export function Department({
       <div className="dept-main">
         {back}
         <h2 className="office-name">{d.label}</h2>
+        {room === 'staff' && (
+          <p className="lede">
+            Seats any office can call on. Helpers built in: {o.pool.map((p) => p.name).join(', ')}.
+          </p>
+        )}
         <div className="dept-people">
           {d.members.map((m) => (
             <button
@@ -135,7 +155,15 @@ export function Department({
               <Station
                 label={m.name}
                 state={seatState(d, m)}
-                kind={m.level === 'ceo' ? 'ceo' : m.level === 'exec' ? 'exec' : 'manager'}
+                kind={
+                  m.level === 'ceo'
+                    ? 'ceo'
+                    : m.level === 'exec'
+                      ? 'exec'
+                      : m.level === 'staff'
+                        ? 'staff'
+                        : 'manager'
+                }
                 holder={m.holder}
                 hue={d.key}
               />
@@ -198,11 +226,56 @@ export function Department({
           <>
             <Summary d={d} />
             {d.hired && <AddTask team={b.team} d={d} seat={seat} act={act} disabled={busyNow} />}
+            {room === 'staff' && <AddSeat team={b.team} act={act} disabled={busyNow} />}
           </>
         )}
         {msg && <p className="dept-msg">{msg}</p>}
       </aside>
     </section>
+  );
+}
+
+/** FW-C-230: add a seat to Shared Staff: it is created, switched on and placed in one press. */
+function AddSeat({ team, act, disabled }: { team: string; act: Act; disabled: boolean }) {
+  const [title, setTitle] = useState('');
+  const id = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return (
+    <form
+      className="dept-add"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!id) return;
+        act((q) =>
+          api.setTeamMember(
+            team,
+            id,
+            { title: title.trim(), enabled: true, reports_to: 'coo', seat: { room: 'staff' } },
+            q,
+          ),
+        );
+        setTitle('');
+      }}
+    >
+      <h4>Add a seat to Shared Staff</h4>
+      <label>
+        <span className="visually-hidden">Seat title</span>
+        <input
+          type="text"
+          value={title}
+          maxLength={80}
+          placeholder="For example, Writer"
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      <Button type="submit" disabled={disabled || !id}>
+        Add seat
+      </Button>
+    </form>
   );
 }
 
@@ -284,7 +357,7 @@ function TaskPanel({
       </p>
       <h4>Held by</h4>
       <div className="dept-owners">
-        {[leadershipOf(b), ...b.departments]
+        {roomsOf(b)
           .flatMap((x) => x.members.filter((m) => m.enabled).map((m) => ({ m, x })))
           .map(({ m, x }) => (
             <button
@@ -500,6 +573,31 @@ function PersonPanel({
       <p className="dept-note">
         Changing who holds the seat never changes the job, its rules, caps or approvals.
       </p>
+      {m.level !== 'ceo' && (
+        <>
+          <h4>Apps</h4>
+          <fieldset className="dept-apps" aria-label="Apps this seat's work can go to">
+            {(Object.keys(APP_WORD) as OfficeApp[]).map((a) => {
+              const has = (m.apps ?? []).includes(a);
+              const apps = has ? (m.apps ?? []).filter((x) => x !== a) : [...(m.apps ?? []), a];
+              return (
+                <label key={a}>
+                  <input
+                    type="checkbox"
+                    checked={has}
+                    disabled={disabled}
+                    onChange={() => act((q) => api.setTeamMember(b.team, m.id, { seat: { apps } }, q))}
+                  />{' '}
+                  {APP_WORD[a]}
+                </label>
+              );
+            })}
+          </fieldset>
+          <p className="dept-note">
+            An app is where this seat's finished work can open. It never sends or publishes.
+          </p>
+        </>
+      )}
       {m.level === 'ceo' ? null : m.enabled ? (
         <Button
           variant="quiet"

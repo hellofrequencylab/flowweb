@@ -149,6 +149,17 @@ function teamPayload(p) {
       return { error: 'a seat is held by an agent, a person, a remote person or a firm' };
     payload.holder = p.holder;
   }
+  // FW-C-230: where the seat sits (Shared Staff or not) and its apps, alone or with title, enabled, reports_to.
+  if ('seat' in p) {
+    const s = p.seat;
+    if (Object.keys(payload).some((k) => !['team', 'role', 'title', 'enabled', 'reports_to'].includes(k)) ||
+        !s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length ||
+        Object.keys(s).some((k) => k !== 'room' && k !== 'apps') ||
+        ('room' in s && s.room !== null && s.room !== 'staff') ||
+        ('apps' in s && (!Array.isArray(s.apps) || s.apps.length > 1 || s.apps.some((a) => a !== 'writers-block'))))
+      return { error: "send a seat's room (staff or null) and its apps" };
+    payload.seat = s;
+  }
   // FW-C-228: a to-do for this seat (new: { name, due? }; edit: { id, name?, due?, done?, remove? }).
   if ('task' in p) {
     const t = p.task;
@@ -444,7 +455,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {
