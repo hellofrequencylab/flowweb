@@ -101,7 +101,7 @@ export function setSeatInfo(w: Writer, team: string, role: string, seat: unknown
     const next: SeatInfo = { ...cur };
     if ('room' in s) {
       if (s.room === null) delete next.room;
-      else next.room = s.room as SeatInfo['room'];
+      else next.room = 'staff';
     }
     if ('apps' in s) {
       const apps = [...new Set(s.apps as SeatInfo['apps'])];
