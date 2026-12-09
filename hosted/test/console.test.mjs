@@ -150,3 +150,64 @@ test('standing instructions follow the rules, hide keys, and never widen what Ke
     ['/supervisor/flows/local-pulse/enable'],
   );
 });
+
+test('a direction for the office goes to its CEO, who proposes the seat, its app and its work in order (FW-C-232)', async () => {
+  const office = {
+    pool: [{ id: 'scout', name: 'The Scout' }],
+    buildings: [
+      {
+        team: 'frequency',
+        label: 'Frequency',
+        ceo: { id: 'ceo', name: 'Juniper', title: 'CEO', enabled: true },
+        leadership: [],
+        departments: [{ key: 'operations', label: 'Operations', hired: true, members: [{ id: 'coo', name: 'Diane', title: 'COO', enabled: true }], items: [] }],
+        staff: [],
+        staff_items: [],
+        ceo_items: [{ id: 't-abc123', kind: 'task', name: 'Create a writer', owner: 'ceo', status: 'next' }],
+      },
+    ],
+  };
+  const read = async (path) => (path === '/office' ? { data: office } : null);
+  const use = (id, summary, path, body) => ({ type: 'tool_use', id, name: 'propose_change', input: { summary, method: 'POST', path, body } });
+  let sent = null;
+  const fetchImpl = async (_url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'text', text: 'I will add a Writer to Shared Staff with Writer’s Block, then have them start.' },
+          use('a', 'Add a Writer seat to Shared Staff with Writer’s Block.', '/v1/team/frequency/writer', {
+            title: 'Writer', enabled: true, reports_to: 'coo', seat: { room: 'staff', apps: ['writers-block'] },
+          }),
+          use('b', 'Have the Writer draft a first piece now.', '/team/frequency/writer', { task: { name: 'Draft a welcome piece', run: true } }),
+          use('c', 'Send every draft now.', '/team/frequency/writer', { send: true }),
+        ],
+      }),
+      { status: 200 },
+    );
+  };
+  const env = { FW_ASSISTANT_ANTHROPIC_KEY: 'test-key-not-real' };
+  const r = await answerConsole(
+    { question: 'Create a writer in Shared Staff who has access to Writer’s Block', office: 'frequency' },
+    { env, fetchImpl, role: 'owner', read },
+  );
+  assert.equal(r.status, 200);
+  assert.match(sent.system, /You are Juniper now/);
+  assert.match(sent.system, /Shared Staff seats: none yet/);
+  assert.match(sent.system, /t-abc123 "Create a writer" held by ceo/);
+  assert.match(sent.system, /"seat":\{"room":"staff","apps":\["writers-block"\]\}/);
+  assert.deepEqual(
+    r.body.data.proposals.map((p) => [p.kind, p.path, p.body]),
+    [
+      ['team.edit', '/team/frequency/writer', { title: 'Writer', enabled: true, reports_to: 'coo', seat: { room: 'staff', apps: ['writers-block'] } }],
+      ['team.edit', '/team/frequency/writer', { task: { name: 'Draft a welcome piece', run: true } }],
+    ],
+  );
+  // Without the office, Kevin is not told he is the CEO, and the office lines are not added.
+  await answerConsole({ question: 'Hi' }, { env, fetchImpl, role: 'owner', read });
+  assert.doesNotMatch(sent.system, /You are Juniper now/);
+  // A viewer gets the answer and no proposals.
+  const viewer = await answerConsole({ question: 'Hi', office: 'frequency' }, { env, fetchImpl, role: 'viewer', read });
+  assert.deepEqual(viewer.body.data.proposals, []);
+});

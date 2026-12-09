@@ -1,0 +1,37 @@
+{
+  "id": "FW-C-232",
+  "title": "The CEO decides: a direction from Leadership comes back as the changes that do it, each one to confirm",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-231"
+  ],
+  "description": "Daniel, 2026-12-09: he typed 'I want to create a writer in Shared Staff who has access to the Writer's Block app' into Leadership and it only made a to-do. Now '<CEO> decides' still keeps the to-do with the CEO and also asks the CEO: the hosted console (POST /v1/assistant/console) takes { office: team } and answers as that team's CEO (Juniper for Frequency, Kevin on the main team), with the office from the mirror (seats, who holds them, their apps, open to-dos) and office lines it may propose: add a seat to Shared Staff or a department (with apps), hire, change a seat's apps, hand a seat a to-do and run it, run a to-do. Up to five proposals, each still kept only when requests.mjs accepts it (team.edit), so the CEO can never send, publish, spend or touch Autopilot, budgets or policy. Leadership shows the CEO's answer and one card per change; nothing changes until Make this change, which sends that card's own queued request. No schema change, no migration.",
+  "acceptance": [
+    "'<CEO> decides' posts the to-do to the CEO and asks POST /v1/assistant/console with { question, office: team }.",
+    "Leadership shows the CEO's answer with one card per change; Make this change sends that card's request and Not now leaves it.",
+    "A direction sent straight to a department does not ask the CEO.",
+    "The console in office mode keeps only proposals requests.mjs accepts; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-ceo",
+  "files_hint": [
+    "hosted/server/console.mjs",
+    "hosted/test/console.test.mjs",
+    "packages/web/src/office/AddTodo.tsx",
+    "packages/web/src/console/Console.tsx",
+    "packages/web/src/api/client.ts",
+    "packages/web/src/office/office.css",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-232.json",
+    "probes/ui/office-ceo.mjs",
+    "probes/ui/office-ceo.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-09: make the Office's agents do the work; the CEO acts on a direction"
+}

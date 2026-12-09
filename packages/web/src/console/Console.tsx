@@ -34,7 +34,7 @@ function troubleOf(e: unknown): string {
 }
 
 /** One proposed change: what will change, and the two buttons. Nothing is written until Make this change. */
-function ProposalCard({
+export function ProposalCard({
   p,
   canChange,
   onMake,
