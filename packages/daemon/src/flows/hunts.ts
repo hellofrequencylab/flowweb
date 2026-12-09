@@ -28,6 +28,16 @@ const DAY = 86_400_000;
 const TODAY_MS = 20 * 3_600_000;
 export const MAX_SENDS = 25;
 export const MAX_LINKS = 20;
+/**
+ * FW-C-226: the line a build hunt's note carries. Frequency makes the organizer a private draft of their
+ * event that only this link opens; nothing is public until they publish it, and it deletes itself in 30 days.
+ * Frequency's claim builder refuses a note that does not say it is private until they publish it.
+ */
+/** FW-C-226: the brief line a build hunt adds, so its private draft shows the event in the organizer's own words. */
+export const BUILD_DETAILS =
+  "For a hunt with build true, Frequency makes the organizer a private draft of their event that only they can see. Give each of its events what that draft shows, all from the event page itself: event.ends_at, event.location, event.description (a few sentences in the organizer's own words, no em or en dash), and event.images (up to four https addresses of photos on that page).";
+export const CLAIM_LINE =
+  "I made you a private draft of it on Frequency. It's only visible to you until you publish it, and it deletes itself after a month if you don't: {{claim_url}}";
 
 // FW-C-101: sites a hunt never fetches (platform terms). A handle seen in search results may still be a contact route.
 export const NEVER_FETCH = ['instagram.com', 'instagr.am', 'facebook.com', 'fb.com', 'fb.me'];
@@ -79,7 +89,17 @@ const SEND_VIA: Record<ContactVia, SendVia> = {
 };
 export type HuntLead = {
   hunt_id: string;
-  event: { title: string; starts_at: string | null; url: string; country: string | null };
+  event: {
+    title: string;
+    starts_at: string | null;
+    url: string;
+    country: string | null;
+    /** FW-C-226: what a build hunt's private draft shows, from the event's own page. Absent when unknown. */
+    ends_at?: string;
+    description?: string;
+    location?: string;
+    images?: string[];
+  };
   organizer: {
     name: string | null;
     email: string;
@@ -235,6 +255,34 @@ export function onDoNotContact(dnc: string[], email: string, urls: string[]): bo
   return byAddress || urls.some((u) => set.has(u.toLowerCase()));
 }
 
+/**
+ * FW-C-226: the private draft's details a build hunt gathers from the event page: an end time, a short
+ * description in the organizer's own words, the place, and up to four https photos from a page fwd may read.
+ * Only fields that are present are kept, so a lead without them is shaped exactly as before.
+ */
+function draftDetails(ev: Record<string, unknown>): {
+  ends_at?: string;
+  description?: string;
+  location?: string;
+  images?: string[];
+} {
+  const out: { ends_at?: string; description?: string; location?: string; images?: string[] } = {};
+  const ends = text(ev.ends_at);
+  if (ends && !Number.isNaN(Date.parse(ends))) out.ends_at = ends;
+  const description = noDashes(text(ev.description)).slice(0, 4000);
+  if (description) out.description = description;
+  const location = text(ev.location).slice(0, 300);
+  if (location) out.location = location;
+  const images = (Array.isArray(ev.images) ? ev.images : [])
+    .map((u) => text(u))
+    .filter(
+      (u, i, all) => u.length <= 500 && /^https:\/\/\S+$/i.test(u) && fetchAllowed(u) && all.indexOf(u) === i,
+    )
+    .slice(0, 4);
+  if (images.length > 0) out.images = images;
+  return out;
+}
+
 /** The leads the adapter answered, shaped; anything that is not a lead object is left out. */
 export function parseLeads(raw: unknown): HuntLead[] {
   const list = isObj(raw) && Array.isArray(raw.leads) ? raw.leads : [];
@@ -254,6 +302,7 @@ export function parseLeads(raw: unknown): HuntLead[] {
         starts_at: text(ev.starts_at) || null,
         url: text(ev.url),
         country: country(ev.country),
+        ...draftDetails(ev),
       },
       organizer: {
         name: text(org.name) || null,
@@ -310,7 +359,8 @@ export function composeBody(cfg: FlowConfig, h: Hunt, lead: HuntLead): string {
   const [signOff, local] = [signOffOf(cfg), localOf(cfg)];
   const found = lead.organizer.contact_via === 'email' ? 'your address' : 'how to reach you';
   const dm = routeOf(lead.organizer.contact_via) === 'dm';
-  const claim = `I set up a page for your event on Frequency. It is yours to claim: {{claim_url}}`;
+  // FW-C-226 (Owner 2026-12-09, consent first): a build hunt makes a PRIVATE draft, and the note says so.
+  const claim = CLAIM_LINE;
   // FW-C-084: no em or en dash survives the model's words.
   if (dm)
     return [
