@@ -483,7 +483,7 @@ function PersonPanel({
       <h3>{m.name}</h3>
       <p>{m.title}</p>
       <h4>Who holds this seat</h4>
-      <fieldset className="segmented" aria-label="Who holds this seat">
+      <fieldset className="segmented office-holder" aria-label="Who holds this seat">
         {(Object.keys(HOLDER_WORD) as OfficeHolder[]).map((h) => (
           <label key={h}>
             <input

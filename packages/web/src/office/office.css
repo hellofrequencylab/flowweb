@@ -1129,3 +1129,8 @@ button.station:focus-visible {
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
+
+/* Four holder choices fit on one line in the seat panel. */
+.segmented.office-holder label {
+  padding: 0 var(--space-4);
+}

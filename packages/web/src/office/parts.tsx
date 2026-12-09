@@ -31,7 +31,7 @@ export function leadershipOf(b: OfficeBuilding): OfficeDepartment {
     items,
     working: 0,
     waiting: 0,
-    done_today: items.reduce((n, i) => n + i.done_today, 0),
+    done_today: items.reduce((n, i) => n + (i.done_today ?? 0), 0),
   };
 }
 
