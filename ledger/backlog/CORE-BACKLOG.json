@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 221,
+    "row_count": 222,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7777,6 +7777,47 @@
         "ledger/backlog/CORE-BACKLOG.json",
         "ledger/rows/FW-C-222.json",
         "probes/ui/office-read.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-08/09: a 2D office view of the agent workforce (Claude Design handoff Flowweb Office.zip)"
+    },
+    {
+      "id": "FW-C-223",
+      "title": "The Office floor on flowweb.app: a top-down office per department that shows at a glance how many agents are working, where, and what waits on the Owner",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-222"
+      ],
+      "description": "A new page at /office, under the Team tab, drawn from Daniel's Claude Design handoff (Flowweb Office, 2026-12-09) in the app's own tokens. A header leads with working now, run seats in use, done today and waiting on you, with the time of the data. The stage is a floor plan: Leadership across the top (the Owner and the CEO, saffron when anything waits), four offices above a hall and four below (Marketing, Sales, Operations, Customers; Finance, Shared staff, Build, The building). Each office is lit in its department hue while work is live, dim when idle, dark when not hired, with a desk per seat (screen lit while working, saffron while waiting, marks for open items) and a flow line In, Check, You, Out with tokens that move only for live work. A business switcher shows each team's building. The kill switch draws a shutter over the floor; calm mode and reduced motion stop all motion. Reads GET /v1/office only (FW-C-222).",
+      "acceptance": [
+        "/office is a page under the Team tab and the Team page links to it.",
+        "The header shows working now, run seats in use and what waits on the Owner from GET /v1/office.",
+        "Every department is drawn as an office with an honest status (working, waiting, Idle, Not hired), plus the shared staff and the building.",
+        "The kill switch shows a shutter over the floor; motion stops in calm mode and reduced motion; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office",
+      "files_hint": [
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/parts.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/ui-kit/tokens.css",
+        "packages/web/src/api/types.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/console/console-model.ts",
+        "packages/web/src/team/TeamPage.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-223.json",
+        "probes/ui/office.mjs",
+        "probes/ui/office.spec.tsx",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-08/09: a 2D office view of the agent workforce (Claude Design handoff Flowweb Office.zip)"

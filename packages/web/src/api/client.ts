@@ -1008,6 +1008,12 @@ export const api = {
   setSupervisorPaused: (paused: boolean, onQueued?: () => void) =>
     ownerWrite<unknown>('POST', `/supervisor/${paused ? 'pause' : 'resume'}`, {}, onQueued),
 
+  /** FW-C-222: the Office, who is working now and where. */
+  async office(): Promise<V.Office> {
+    const e = await get<Omit<V.Office, 'data_as_of'>>('/office');
+    return { data_as_of: e.as_of, ...e.data };
+  },
+
   async supervisor(): Promise<V.Supervisor> {
     const e = await get<Omit<V.Supervisor, 'data_as_of'>>('/supervisor');
     return { data_as_of: e.as_of, ...e.data };
