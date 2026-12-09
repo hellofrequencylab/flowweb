@@ -91,7 +91,7 @@ describe('hunts', () => {
     expect(composeBody(cfg, hunt({ build: true }), lead(hunt(), 'a@example.com'))).toContain('{{claim_url}}');
   });
 
-  test('FW-C-223: a build note says the draft is private until they publish it, never that we put it up', () => {
+  test('FW-C-226: a build note says the draft is private until they publish it, never that we put it up', () => {
     const body = composeBody(cfg, hunt({ build: true }), lead(hunt(), 'a@example.com'));
     expect(body).toContain(
       "I made you a private draft of it on Frequency. It's only visible to you until you publish it",
@@ -99,7 +99,7 @@ describe('hunts', () => {
     expect(body).not.toMatch(/yours to claim|set up a page for your event/);
   });
 
-  test('FW-C-223: a lead keeps the private draft details, https photos only, at most four', () => {
+  test('FW-C-226: a lead keeps the private draft details, https photos only, at most four', () => {
     const [l] = parseLeads({
       leads: [
         {

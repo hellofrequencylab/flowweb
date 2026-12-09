@@ -1,4 +1,4 @@
-// Probe for FW-C-223 (a build hunt offers the organizer a private draft, and gathers what it shows):
+// Probe for FW-C-226 (a build hunt offers the organizer a private draft, and gathers what it shows):
 // `pnpm probe flows/private-drafts`. Tier 0.
 // Surfaces: composeBody, parseLeads and newHunt in packages/daemon/src/flows/hunts.ts with the shipped
 // flows/neighborhood-activation/config.json, brief in packages/daemon/src/overseer/cycle.ts, and checkDraft in
@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { check, probe, root } from '../c0/_lib.mjs';
 
 const NAME = 'flows/private-drafts';
-const ROW = 'FW-C-223';
+const ROW = 'FW-C-226';
 const CONFIG = join(root, 'flows', 'neighborhood-activation', 'config.json');
 const url = (p) => JSON.stringify(pathToFileURL(join(root, p)).href);
 
