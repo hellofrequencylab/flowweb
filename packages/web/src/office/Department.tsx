@@ -1,0 +1,375 @@
+// FW-C-223: one opened department of the Office: its people, its work in four columns, and the controls
+// the Owner already has (mode, owner, run now, on/off, hire), each through an existing fwd write.
+import { useState } from 'react';
+import { api } from '../api/client';
+import type {
+  Office,
+  OfficeBuilding,
+  OfficeDepartment,
+  OfficeItem,
+  OfficeMember,
+  SupervisorDial,
+} from '../api/types';
+import { Button } from '../ui-kit/Button';
+import { clock } from '../ui-kit/time';
+import { busy, open, type Room, Station, seatOf, seatState } from './parts';
+
+const COLUMNS: { key: string; title: string; note: string; has: (i: OfficeItem) => boolean }[] = [
+  {
+    key: 'next',
+    title: 'Up next',
+    note: 'Due, held or off',
+    has: (i) => ['next', 'held', 'off'].includes(i.status),
+  },
+  { key: 'busy', title: 'In progress', note: 'Running or being checked', has: busy },
+  {
+    key: 'waiting',
+    title: 'Waiting on you',
+    note: 'Drafts or questions',
+    has: (i) => i.status === 'waiting',
+  },
+  { key: 'done', title: 'Done today', note: 'Finished cycles', has: (i) => i.done_today > 0 },
+];
+const DIALS: { stop: SupervisorDial; label: string; note: string }[] = [
+  { stop: 'draft', label: 'Draft', note: 'Writes drafts; you send.' },
+  { stop: 'copilot', label: 'Copilot', note: 'Does the safe steps; asks before anything goes out.' },
+  { stop: 'autopilot', label: 'Autopilot', note: 'Runs inside the caps you confirmed.' },
+];
+const WORD: Record<OfficeItem['status'], string> = {
+  running: 'In progress',
+  checking: 'Being checked',
+  waiting: 'Waiting on you',
+  next: 'Up next',
+  held: 'Held',
+  off: 'Off',
+};
+
+export function Department({
+  o,
+  b,
+  room,
+  seat,
+  onSeat,
+  onBack,
+  onChanged,
+}: {
+  o: Office;
+  b: OfficeBuilding;
+  room: Room;
+  seat: string | null;
+  onSeat: (id: string | null) => void;
+  onBack: () => void;
+  onChanged: () => void;
+}) {
+  const [item, setItem] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busyNow, setBusy] = useState(false);
+  async function act(fn: (queued: () => void) => Promise<unknown>) {
+    if (busyNow) return;
+    setBusy(true);
+    setMsg('Saving…');
+    try {
+      await fn(() => setMsg('Queued for your FlowWeb daemon.'));
+      setMsg(`Saved ${clock(new Date().toISOString())}.`);
+      onChanged();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const back = (
+    <Button variant="quiet" onClick={onBack}>
+      Whole floor
+    </Button>
+  );
+  if (room === 'staff' || room === 'building') {
+    const people = room === 'staff' ? o.pool : o.building;
+    return (
+      <section className="office-dept">
+        <div className="dept-main">
+          {back}
+          <h2>{room === 'staff' ? 'Shared staff' : 'The building'}</h2>
+          <p className="lede">
+            {room === 'staff'
+              ? 'Small, careful helpers any office can call on, one item at a time. Runs are not tagged with their names yet, so they are not counted as working here.'
+              : 'Code, not agents: it keeps time, holds the gates, moves stuck work up and keeps the receipts. Nothing here is a seat.'}
+          </p>
+          <ul className="dept-people">
+            {people.map((p) => (
+              <li key={p.id}>
+                <strong>{p.name}</strong> <span>{p.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+  const d = b.departments.find((x) => x.key === room) as OfficeDepartment;
+  const picked = d.items.find((i) => i.id === item) ?? null;
+  const person = picked ? null : (d.members.find((m) => m.id === seat) ?? null);
+  const shown = seat && !picked ? d.items.filter((i) => seatOf(d, i) === seat) : d.items;
+  return (
+    <section className={`office-dept hue-${d.key}`}>
+      <div className="dept-main">
+        {back}
+        <h2 className="office-name">{d.label}</h2>
+        <div className="dept-people">
+          {d.members.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`dept-chip${seat === m.id && !picked ? ' on' : ''}`}
+              aria-pressed={seat === m.id && !picked}
+              onClick={() => {
+                setItem(null);
+                onSeat(seat === m.id ? null : m.id);
+              }}
+            >
+              <Station
+                label={m.name}
+                state={seatState(d, m)}
+                kind={m.level === 'exec' ? 'exec' : 'manager'}
+                hue={d.key}
+              />
+              <span>
+                <strong>{m.name}</strong>
+                <small>{m.enabled ? m.title : `${m.title}, not hired`}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+        <h3 className="dept-h">Project list</h3>
+        <div className="dept-cols">
+          {COLUMNS.map((c) => {
+            const list = shown.filter(c.has);
+            return (
+              <div
+                key={c.key}
+                className={`dept-col c-${c.key}${c.key === 'waiting' && list.length ? ' lit' : ''}`}
+              >
+                <div className="dept-col-h">
+                  <strong>{c.title}</strong> <span>{list.length}</span>
+                  <small>{c.note}</small>
+                </div>
+                {list.length === 0 && <p className="dept-empty">Nothing here.</p>}
+                {list.map((i) => (
+                  <button
+                    key={i.id}
+                    type="button"
+                    className={`dept-card${item === i.id ? ' on' : ''}`}
+                    aria-pressed={item === i.id}
+                    onClick={() => setItem(item === i.id ? null : i.id)}
+                  >
+                    <i className={`mark m-${c.key === 'done' ? 'done' : i.status}`} aria-hidden="true" />
+                    <span>
+                      <strong>{i.name}</strong>
+                      <small>
+                        {c.key === 'done' ? `${i.done_today} done today` : WORD[i.status]}
+                        {' · '}
+                        {nameOf(d, seatOf(d, i))}
+                        {i.schedule?.time && c.key === 'next' ? ` · ${i.schedule.time}` : ''}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <aside className="dept-panel" aria-live="polite">
+        {picked ? (
+          <ItemPanel b={b} d={d} i={picked} act={act} disabled={busyNow} />
+        ) : person ? (
+          <PersonPanel b={b} m={person} act={act} disabled={busyNow} />
+        ) : (
+          <Summary d={d} />
+        )}
+        {msg && <p className="dept-msg">{msg}</p>}
+      </aside>
+    </section>
+  );
+}
+
+const nameOf = (d: OfficeDepartment, id: string | null) =>
+  d.members.find((m) => m.id === id)?.name ?? 'No owner yet';
+
+type Act = (fn: (queued: () => void) => Promise<unknown>) => void;
+
+function Summary({ d }: { d: OfficeDepartment }) {
+  return (
+    <>
+      <h3>{d.label}</h3>
+      <dl className="dept-facts">
+        <dt>Working now</dt>
+        <dd>{d.working}</dd>
+        <dt>Waiting on you</dt>
+        <dd>{d.waiting}</dd>
+        <dt>Done today</dt>
+        <dd>{d.done_today}</dd>
+        <dt>Open work</dt>
+        <dd>{d.items.filter(open).length}</dd>
+      </dl>
+      <p className="dept-note">
+        {d.hired
+          ? 'Tap a person or a piece of work to change it.'
+          : `Nobody is hired here yet. Tap ${d.lead?.title ?? 'the chief'} to hire.`}
+      </p>
+    </>
+  );
+}
+
+function ItemPanel({
+  b,
+  d,
+  i,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  d: OfficeDepartment;
+  i: OfficeItem;
+  act: Act;
+  disabled: boolean;
+}) {
+  if (i.kind === 'run')
+    return (
+      <>
+        <h3>{i.name}</h3>
+        <p>
+          {WORD[i.status]}
+          {i.started_at ? `, started ${clock(i.started_at)}` : ''}.
+        </p>
+        <a href={`/runs/${encodeURIComponent(i.id)}`}>Open the run</a>
+      </>
+    );
+  const owner = seatOf(d, i);
+  const dial = DIALS.find((x) => x.stop === i.dial);
+  return (
+    <>
+      <h3>{i.name}</h3>
+      <p className="dept-reason">
+        <i className={`mark m-${i.status}`} aria-hidden="true" /> {WORD[i.status]}. {i.reason}
+      </p>
+      <h4>How much it does alone</h4>
+      <fieldset className="segmented" aria-label="How much it does alone">
+        {DIALS.map((x) =>
+          x.stop === 'autopilot' && i.dial !== 'autopilot' ? (
+            <a
+              key={x.stop}
+              className="dept-dial-link"
+              href={`/flows/${encodeURIComponent(i.id)}`}
+              title="Autopilot needs you to confirm its caps on the flow's page"
+            >
+              {x.label}
+            </a>
+          ) : (
+            <label key={x.stop}>
+              <input
+                type="radio"
+                name={`dial-${i.id}`}
+                checked={i.dial === x.stop}
+                disabled={disabled}
+                onChange={() => act((q) => api.setDial(i.id, x.stop, undefined, q))}
+              />
+              {x.label}
+            </label>
+          ),
+        )}
+      </fieldset>
+      {dial && <p className="dept-note">{dial.note}</p>}
+      <h4>Owner</h4>
+      <div className="dept-owners">
+        {d.members
+          .filter((m) => m.enabled)
+          .map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={owner === m.id}
+              disabled={disabled}
+              onClick={() =>
+                owner !== m.id && act((q) => api.setTeamMember(b.team, m.id, { assign_flow: i.id }, q))
+              }
+            >
+              {m.name}
+            </button>
+          ))}
+        {d.members.every((m) => !m.enabled) && (
+          <p className="dept-note">Hire someone here to give them this work.</p>
+        )}
+      </div>
+      <div className="dept-actions">
+        {i.status === 'off' ? (
+          <Button
+            variant="primary"
+            disabled={disabled}
+            onClick={() => act((q) => api.flowControl(i.id, 'enable', q))}
+          >
+            Turn on
+          </Button>
+        ) : (
+          <>
+            {!busy(i) && (
+              <Button disabled={disabled} onClick={() => act((q) => api.flowControl(i.id, 'run', q))}>
+                Run now
+              </Button>
+            )}
+            <Button
+              variant="quiet"
+              disabled={disabled}
+              onClick={() => act((q) => api.flowControl(i.id, 'disable', q))}
+            >
+              Turn off
+            </Button>
+          </>
+        )}
+        {i.drafts_waiting + i.open_asks > 0 && <a href="/inbox">Review what waits on you</a>}
+      </div>
+    </>
+  );
+}
+
+function PersonPanel({
+  b,
+  m,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  m: OfficeMember;
+  act: Act;
+  disabled: boolean;
+}) {
+  return (
+    <>
+      <h3>{m.name}</h3>
+      <p>{m.title}</p>
+      {m.enabled ? (
+        <Button
+          variant="quiet"
+          disabled={disabled}
+          onClick={() => act((q) => api.setTeamMember(b.team, m.id, { enabled: false }, q))}
+        >
+          Switch off
+        </Button>
+      ) : (
+        <Button
+          variant="primary"
+          disabled={disabled}
+          onClick={() => act((q) => api.setTeamMember(b.team, m.id, { enabled: true }, q))}
+        >
+          Hire
+        </Button>
+      )}
+      <p className="dept-note">
+        {m.enabled
+          ? 'Switching off holds the flows this seat owns until someone else owns them.'
+          : 'Hiring turns the seat on. It never changes the job, its rules, caps or approvals.'}
+      </p>
+      <a href="/team">Name, voice and reporting line on the Team page</a>
+    </>
+  );
+}

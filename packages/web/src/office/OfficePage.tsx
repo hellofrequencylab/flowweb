@@ -9,6 +9,7 @@ import { useResource } from '../api/resource';
 import type { Office, OfficeBuilding, OfficeDepartment } from '../api/types';
 import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
+import { Department } from './Department';
 import { busy, open, type Room, Station, seatOf, seatState } from './parts';
 import './office.css';
 
@@ -19,6 +20,8 @@ const BOTTOM: Room[] = ['finance', 'staff', 'build', 'building'];
 export function OfficePage() {
   const res = useResource('office', () => api.office(), ['runs', 'status', 'cards']);
   const [team, setTeam] = useState<string | null>(null);
+  const [room, setRoom] = useState<Room | null>(null);
+  const [seat, setSeat] = useState<string | null>(null);
   return (
     <div className="office">
       <ResourceView res={res} what="the office">
@@ -32,10 +35,11 @@ export function OfficePage() {
               <div className="office-title">
                 <h1>{b.label}</h1>
                 <p>
-                  Work comes in on the left, crosses the desks, is checked, and goes out on the right.
-                  Anything moving is live work.
+                  {room
+                    ? 'One department: its people, its work, and what you can change.'
+                    : 'Work comes in on the left, crosses the desks, is checked, and goes out on the right. Anything moving is live work.'}
                 </p>
-                {o.buildings.length > 1 && (
+                {o.buildings.length > 1 && !room && (
                   <label className="office-switch">
                     Business
                     <select value={b.team} onChange={(e) => setTeam(e.target.value)}>
@@ -51,7 +55,29 @@ export function OfficePage() {
                   Team roster
                 </a>
               </div>
-              <Floor o={o} b={b} />
+              {room ? (
+                <Department
+                  o={o}
+                  b={b}
+                  room={room}
+                  seat={seat}
+                  onSeat={setSeat}
+                  onBack={() => {
+                    setRoom(null);
+                    setSeat(null);
+                  }}
+                  onChanged={res.reload}
+                />
+              ) : (
+                <Floor
+                  o={o}
+                  b={b}
+                  onOpen={(r, s = null) => {
+                    setRoom(r);
+                    setSeat(s);
+                  }}
+                />
+              )}
             </>
           );
         }}

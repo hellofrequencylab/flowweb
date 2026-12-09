@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 222,
+    "row_count": 223,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -7821,6 +7821,40 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-08/09: a 2D office view of the agent workforce (Claude Design handoff Flowweb Office.zip)"
+    },
+    {
+      "id": "FW-C-224",
+      "title": "Office departments: open a room on the Office floor to see its work in columns and steer each flow from there",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-223"
+      ],
+      "description": "Clicking an office on /office opens that department: columns Up next, In progress, Waiting on you and Done today, built from GET /v1/office. Picking an item opens a side panel with its state, gate and reason, a Draft / Copilot / Autopilot dial, the owner chips (assign to a chief or manager), Run now and Turn on / Turn off, and a link to the inbox when drafts wait. Picking a person opens their seat with Hire or Switch off. Every write goes through the existing owner routes (flow control, dial, team membership) and is queued for the daemon on flowweb.app. The shared staff and the building open read-only.",
+      "acceptance": [
+        "An office on /office opens its department with Up next, In progress, Waiting on you and Done today columns.",
+        "An item panel shows the dial, owner, Run now and Turn on/off, each calling the existing owner routes.",
+        "A person panel can hire or switch off a chief or manager; shared staff and the building have no controls.",
+        "Back returns to the floor; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-department",
+      "files_hint": [
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/office.css",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-224.json",
+        "probes/ui/office-department.mjs",
+        "probes/ui/office-department.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09: build the Claude Design handoff Flowweb Office.zip into flowweb.app"
     }
   ]
 }
