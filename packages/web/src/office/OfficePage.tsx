@@ -10,6 +10,7 @@ import type { Office, OfficeBuilding, OfficeDepartment } from '../api/types';
 import { HOSTED } from '../hosted/auth';
 import { ProjectsPage } from '../projects/ProjectsPage';
 import { TeamPage } from '../team/TeamPage';
+import { Button } from '../ui-kit/Button';
 import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
 import { AddTodo } from './AddTodo';
@@ -50,6 +51,8 @@ export function OfficePage() {
   const [seat, setSeat] = useState<string | null>(null);
   const [item, setItem] = useState<string | null>(null);
   const [view, setViewState] = useState<View>(viewFromUrl);
+  const [editing, setEditing] = useState(false);
+  const [editMsg, setEditMsg] = useState('');
   const setView = (v: View) => {
     setViewState(v);
     writeView(v);
@@ -107,6 +110,16 @@ export function OfficePage() {
                     ))}
                   </fieldset>
                 )}
+                {!room && view === 'office' && (
+                  <Button variant={editing ? 'primary' : 'quiet'} onClick={() => setEditing(!editing)}>
+                    {editing ? 'Done editing' : 'Edit office'}
+                  </Button>
+                )}
+                {editMsg && !room && view === 'office' && (
+                  <span className="office-edit-msg" role="status">
+                    {editMsg}
+                  </span>
+                )}
               </div>
               {room ? (
                 <Department
@@ -140,7 +153,28 @@ export function OfficePage() {
                   <ProjectsPage base="/office" keep={{ view: 'projects' }} />
                 </section>
               ) : (
-                <Floor o={o} b={b} onOpen={(r, s = null) => pick(r, null, s)} onChanged={res.reload} />
+                <Floor
+                  o={o}
+                  b={b}
+                  onOpen={(r, s = null) => pick(r, null, s)}
+                  onChanged={res.reload}
+                  onHire={
+                    editing
+                      ? async (role) => {
+                          setEditMsg('Saving…');
+                          try {
+                            await api.setTeamMember(b.team, role, { enabled: true }, () =>
+                              setEditMsg('Queued for your FlowWeb daemon.'),
+                            );
+                            setEditMsg(`Saved ${clock(new Date().toISOString())}.`);
+                            res.reload();
+                          } catch (e) {
+                            setEditMsg(e instanceof Error ? e.message : String(e));
+                          }
+                        }
+                      : undefined
+                  }
+                />
               )}
             </>
           );
@@ -195,11 +229,14 @@ function Floor({
   b,
   onOpen,
   onChanged,
+  onHire,
 }: {
   o: Office;
   b: OfficeBuilding;
   onOpen?: (r: Room, seat?: string | null) => void;
   onChanged?: () => void;
+  /** FW-C-229: Edit office mode: hire the chief of an office that is not hired yet. */
+  onHire?: (role: string) => void;
 }) {
   const dept = (k: Room) => b.departments.find((d) => d.key === k);
   const working = b.departments.filter((d) => d.working > 0);
@@ -208,10 +245,10 @@ function Floor({
       className={`office-stage${o.kill_switch ? ' is-stopped' : ''}`}
       aria-label={`${b.label} office floor`}
     >
-      <Leadership o={o} b={b} onChanged={onChanged} />
+      <Leadership o={o} b={b} onChanged={onChanged} onOpen={onOpen && (() => onOpen('leadership'))} />
       <div className="office-row">
         {TOP.map((k) => (
-          <Office1 key={k} room={k} d={dept(k)} o={o} onOpen={onOpen} door="down" />
+          <Office1 key={k} room={k} d={dept(k)} o={o} onOpen={onOpen} onHire={onHire} door="down" />
         ))}
       </div>
       <div className="office-hall" aria-hidden="true">
@@ -221,7 +258,7 @@ function Floor({
       </div>
       <div className="office-row">
         {BOTTOM.map((k) => (
-          <Office1 key={k} room={k} d={dept(k)} o={o} onOpen={onOpen} door="up" />
+          <Office1 key={k} room={k} d={dept(k)} o={o} onOpen={onOpen} onHire={onHire} door="up" />
         ))}
       </div>
       {o.kill_switch && (
@@ -236,7 +273,18 @@ function Floor({
   );
 }
 
-function Leadership({ o, b, onChanged }: { o: Office; b: OfficeBuilding; onChanged?: () => void }) {
+function Leadership({
+  o,
+  b,
+  onChanged,
+  onOpen,
+}: {
+  o: Office;
+  b: OfficeBuilding;
+  onChanged?: () => void;
+  onOpen?: () => void;
+}) {
+  const withCeo = (b.ceo_items ?? []).filter(open).length;
   const waiting = o.waiting_on_you;
   return (
     <div className={`office-lead${waiting > 0 ? ' is-waiting' : ''}`}>
@@ -249,16 +297,35 @@ function Leadership({ o, b, onChanged }: { o: Office; b: OfficeBuilding; onChang
           state={waiting > 0 ? 'waiting' : 'idle'}
           kind="person"
         />
-        <Station label={b.ceo.name} state="idle" kind="ceo" />
+        <Station
+          label={b.ceo.name}
+          state="idle"
+          kind="ceo"
+          holder={b.ceo.holder}
+          marks={Math.min(5, (b.ceo_items ?? []).filter(open).length)}
+        />
         {b.leadership.map((m) => (
-          <Station key={m.id} label={m.name} state={m.enabled ? 'idle' : 'off'} kind="manager" />
+          <Station
+            key={m.id}
+            label={m.name}
+            state={m.enabled ? 'idle' : 'off'}
+            kind="manager"
+            holder={m.holder}
+          />
         ))}
       </div>
-      {waiting > 0 && (
-        <a className="office-lead-link" href="/inbox">
-          Open what waits on you
-        </a>
-      )}
+      <div className="office-lead-actions">
+        {waiting > 0 && (
+          <a className="office-lead-link" href="/inbox">
+            Open what waits on you
+          </a>
+        )}
+        {onOpen && (
+          <button type="button" className="office-lead-open" onClick={onOpen}>
+            {withCeo ? `${withCeo} with ${b.ceo.name}` : `Open Leadership`}
+          </button>
+        )}
+      </div>
       {onChanged && <AddTodo b={b} onChanged={onChanged} variant="direction" />}
     </div>
   );
@@ -269,12 +336,14 @@ function Office1({
   d,
   o,
   onOpen,
+  onHire,
   door,
 }: {
   room: Room;
   d: OfficeDepartment | undefined;
   o: Office;
   onOpen?: (r: Room, seat?: string | null) => void;
+  onHire?: (role: string) => void;
   door: 'up' | 'down';
 }) {
   if (room === 'staff' || room === 'building') {
@@ -318,6 +387,11 @@ function Office1({
       <Hit label={name} onClick={onOpen && (() => onOpen(d.key))} />
       <div className="office-name">{d.label}</div>
       <div className="office-sub">{line}</div>
+      {onHire && !d.hired && d.lead && (
+        <Button className="office-hire" variant="primary" onClick={() => d.lead && onHire(d.lead.id)}>
+          Hire {d.lead.title}
+        </Button>
+      )}
       <div className="office-desks">
         {d.members.map((m) => (
           <Station
@@ -325,6 +399,7 @@ function Office1({
             label={m.name}
             hue={d.key}
             kind={m.level === 'exec' ? 'exec' : 'manager'}
+            holder={m.holder}
             state={seatState(d, m)}
             marks={d.items.filter((i) => open(i) && seatOf(d, i) === m.id).length}
             onClick={onOpen && (() => onOpen(d.key, m.id))}

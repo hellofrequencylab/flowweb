@@ -10,6 +10,7 @@ import { listDrafts } from '../overseer/drafts.ts';
 import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
+import { type Holder, readHolders } from './seats.ts';
 import { readTasks } from './tasks.ts';
 
 export const DEPARTMENTS: readonly Department[] = [
@@ -69,6 +70,8 @@ export interface OfficeMember {
   level: 'ceo' | 'exec' | 'manager';
   enabled: boolean;
   reports_to: string | null;
+  /** FW-C-229: who holds the seat. */
+  holder: Holder;
 }
 
 export interface OfficeDepartment {
@@ -91,6 +94,8 @@ export interface OfficeBuilding {
   /** Managers who report straight to the CEO. */
   leadership: OfficeMember[];
   departments: OfficeDepartment[];
+  /** FW-C-229: to-dos the CEO holds ("the CEO decides"), shown in Leadership. */
+  ceo_items: OfficeItem[];
   working_now: number;
   waiting_on_you: number;
   done_today: number;
@@ -143,6 +148,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const teams = membershipView(reader).teams;
   const teamKeys = new Set(teams.map((t) => t.key));
   const labels = setting(reader, 'project_labels');
+  const holders = readHolders(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -183,6 +189,7 @@ export function officeView(d: OfficeDeps): OfficeView {
         level: m.id === 'ceo' ? 'ceo' : m.id in CHIEF ? 'exec' : 'manager',
         enabled: m.enabled !== false,
         reports_to: m.reports_to ?? (m.id === 'ceo' ? null : 'ceo'),
+        holder: holders[t.key]?.[m.id] ?? 'agent',
       };
     };
     const members = t.members.map(member);
@@ -224,9 +231,11 @@ export function officeView(d: OfficeDeps): OfficeView {
           level: 'ceo',
           enabled: true,
           reports_to: null,
+          holder: 'agent',
         },
         leadership: members.filter((m) => m.level === 'manager' && deptOf(m.id) === null),
         departments,
+        ceo_items: [],
         working_now: 0,
         waiting_on_you: 0,
         done_today: 0,
@@ -324,28 +333,28 @@ export function officeView(d: OfficeDeps): OfficeView {
     const b = built.find((x) => x.t.key === t.team);
     if (!b) continue;
     const role = b.byId.has(t.role) ? t.role : null;
-    const dept = (role ? b.deptOf(role) : null) ?? 'operations';
-    b.building.departments
-      .find((x) => x.key === dept)
-      ?.items.push({
-        id: t.id,
-        kind: 'task',
-        name: t.name,
-        owner: role,
-        status: t.done ? 'done' : 'next',
-        gate: null,
-        reason: t.done ? 'Done.' : t.due ? `To do by ${t.due}.` : 'To do.',
-        dial: null,
-        running: 0,
-        checking: 0,
-        drafts_waiting: 0,
-        open_asks: 0,
-        done_today: t.done ? 1 : 0,
-        failed_today: 0,
-        schedule: null,
-        started_at: null,
-        due: t.due,
-      });
+    const dept = role ? b.deptOf(role) : null;
+    // The CEO's own to-dos, and any held by a seat with no department, sit with Leadership.
+    const list = dept ? b.building.departments.find((x) => x.key === dept)?.items : b.building.ceo_items;
+    list?.push({
+      id: t.id,
+      kind: 'task',
+      name: t.name,
+      owner: role,
+      status: t.done ? 'done' : 'next',
+      gate: null,
+      reason: t.done ? 'Done.' : t.due ? `To do by ${t.due}.` : 'To do.',
+      dial: null,
+      running: 0,
+      checking: 0,
+      drafts_waiting: 0,
+      open_asks: 0,
+      done_today: t.done ? 1 : 0,
+      failed_today: 0,
+      schedule: null,
+      started_at: null,
+      due: t.due,
+    });
   }
 
   for (const { building } of built) {

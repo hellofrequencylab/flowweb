@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 227,
+    "row_count": 228,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8009,6 +8009,50 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-09: the Office has the to-dos, as in the design handoff"
+    },
+    {
+      "id": "FW-C-229",
+      "title": "Who holds each seat, a CEO-decides choice for Leadership's direction, and an Edit office mode to hire empty offices",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-228"
+      ],
+      "description": "Daniel, 2026-12-09: build the rest of the design handoff's open items. fwd keeps who holds each seat in settings('office_seats') (no schema change; each change appends system.config_changed): agent (default), person, remote or firm. It rides POST /v1/team/{team}/{role} { holder } (holder must be the only change), so flowweb.app carries it as team.edit with no new request kind or migration. GET /v1/office gives each member its holder and lists to-dos held by the CEO or a chief with no department under building.ceo_items. The web Office shows Leadership as a room with the CEO and chiefs; a seat panel has Who holds this seat (AI, In person, Remote, Firm) and says changing it never changes the job, rules, caps or approvals; Leadership's direction box defaults to '<CEO> decides', which keeps the to-do with the CEO until it is sent to a department; Edit office shows Hire on every office that is not hired yet, which switches its chief on. People cards say who holds the seat. Every colour is a token.",
+      "acceptance": [
+        "A seat panel posts { holder } to POST /v1/team/{team}/{role} and shows AI, In person, Remote and Firm.",
+        "Leadership's direction box offers '<CEO> decides', which posts the to-do to the CEO, and Leadership opens as a room listing it.",
+        "Edit office shows Hire on unhired offices, and Hire posts { enabled: true } for that office's chief.",
+        "People cards show who holds each seat; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-seats",
+      "files_hint": [
+        "packages/daemon/src/office/seats.ts",
+        "packages/daemon/src/office/index.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/test/office-seats.test.ts",
+        "hosted/server/requests.mjs",
+        "hosted/test/requests.test.mjs",
+        "packages/web/src/office/AddTodo.tsx",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/Views.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/parts.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/api/types.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-229.json",
+        "probes/ui/office-seats.mjs",
+        "probes/ui/office-seats.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-09: build all of it (seat holder, CEO decides, Edit office), as in the design handoff"
     }
   ]
 }
