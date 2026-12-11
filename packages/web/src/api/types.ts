@@ -1106,6 +1106,8 @@ export interface TeamMemberUpdate {
   duty?: { name?: string; time?: string; on?: boolean; notes?: string | null } | { remove: true };
   /** FW-C-235: the morning brief, on the CEO's seat: chiefs report at chiefs_at, the CEO writes one page at ceo_at. */
   rollup?: { on?: boolean; chiefs_at?: string; ceo_at?: string };
+  /** FW-C-236: the CEO hands a direction to seats, then reviews every part before the Owner reads one answer. */
+  dispatch?: { direction: string; work: { role: string; task: string }[] };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1216,6 +1218,23 @@ export interface OfficeBuilding {
   staff_items?: OfficeItem[];
   /** FW-C-235: the morning brief, or null when it was never set. */
   rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
+  /** FW-C-236: work the CEO handed out: open jobs, and those answered or failed today. */
+  jobs?: OfficeJob[];
+}
+
+export interface OfficeJob {
+  id: string;
+  direction: string;
+  status: 'working' | 'reviewing' | 'answered' | 'failed';
+  created_at: string;
+  sent_back: boolean;
+  parts: {
+    role: string;
+    seat: string;
+    task: string;
+    status: 'running' | 'review' | 'failed' | 'done' | 'next';
+  }[];
+  review: string | null;
 }
 
 /** GET /v1/office: who is working now, where, and what waits on the Owner. */
