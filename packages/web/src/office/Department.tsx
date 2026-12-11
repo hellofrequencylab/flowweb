@@ -16,6 +16,7 @@ import type {
 import { HOSTED } from '../hosted/auth';
 import { Button } from '../ui-kit/Button';
 import { clock } from '../ui-kit/time';
+import { PersonaCard } from './PersonaCard';
 import {
   APP_WORD,
   busy,
@@ -71,6 +72,7 @@ export function Department({
   onSeat,
   onBack,
   onChanged,
+  onCraft,
 }: {
   o: Office;
   b: OfficeBuilding;
@@ -80,6 +82,8 @@ export function Department({
   onSeat: (id: string | null) => void;
   onBack: () => void;
   onChanged: () => void;
+  /** FW-C-243: open the hire flow for this seat (hire with an interview, onboard, or re-craft). */
+  onCraft?: (m: OfficeMember) => void;
 }) {
   const [item, setItem] = useState<string | null>(initialItem);
   const [msg, setMsg] = useState('');
@@ -224,7 +228,13 @@ export function Department({
             <ItemPanel b={b} d={d} i={picked} act={act} disabled={busyNow} />
           )
         ) : person ? (
-          <PersonPanel b={b} m={person} act={act} disabled={busyNow} />
+          <PersonPanel
+            b={b}
+            m={person}
+            act={act}
+            disabled={busyNow}
+            onCraft={onCraft && (() => onCraft(person))}
+          />
         ) : (
           <>
             <Summary d={d} />
@@ -614,17 +624,20 @@ function PersonPanel({
   m,
   act,
   disabled,
+  onCraft,
 }: {
   b: OfficeBuilding;
   m: OfficeMember;
   act: Act;
   disabled: boolean;
+  onCraft?: (() => void) | undefined;
 }) {
   return (
     <>
       <h3>{m.name}</h3>
       <p>{m.title}</p>
       {m.enabled && <Rename key={`${b.team}-${m.id}-${m.name}`} b={b} m={m} act={act} disabled={disabled} />}
+      {m.enabled && <PersonaCard m={m} {...(onCraft ? { onCraft } : {})} />}
       <h4>Who holds this seat</h4>
       <fieldset className="segmented office-holder" aria-label="Who holds this seat">
         {(Object.keys(HOLDER_WORD) as OfficeHolder[]).map((h) => (
@@ -691,13 +704,20 @@ function PersonPanel({
           Switch off
         </Button>
       ) : (
-        <Button
-          variant="primary"
-          disabled={disabled}
-          onClick={() => act((q) => api.setTeamMember(b.team, m.id, { enabled: true }, q))}
-        >
-          Hire
-        </Button>
+        <div className="dept-actions">
+          {onCraft && (
+            <Button variant="primary" disabled={disabled} onClick={onCraft}>
+              Hire with an interview
+            </Button>
+          )}
+          <Button
+            variant={onCraft ? 'quiet' : 'primary'}
+            disabled={disabled}
+            onClick={() => act((q) => api.setTeamMember(b.team, m.id, { enabled: true }, q))}
+          >
+            Hire
+          </Button>
+        </div>
       )}
       <p className="dept-note">
         {m.enabled
