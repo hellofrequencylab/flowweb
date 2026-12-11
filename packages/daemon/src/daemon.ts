@@ -41,6 +41,7 @@ import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-b
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
 import { setDuty, startDuties } from './office/duties.ts';
+import { advanceJobs, dispatch } from './office/jobs.ts';
 import { setRollup, startRollups } from './office/rollup.ts';
 import { runTask } from './office/run.ts';
 import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
@@ -354,7 +355,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       // FW-C-235: the morning brief: chiefs report up, then the CEO writes one page.
       const brief = startRollups(writer);
       const failed = [...duties.failed, ...brief.failed];
-      const started = [...duties.started, ...brief.started];
+      // FW-C-236: work the CEO handed out goes to its review once every part is done (or stopped).
+      const started = [...duties.started, ...brief.started, ...advanceJobs(writer).started];
       for (const why of failed) log(`office duty: not started today: ${why}`);
       for (const id of started) {
         log(`office duty: started to-do ${id}`);
@@ -629,6 +631,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           const out = setRollup(writer, team, role, body.rollup);
           if (out.changed) dutiesNow();
           return out;
+        }
+        // FW-C-236: the CEO hands a direction to seats; each part runs now, then the CEO reviews them.
+        if ('dispatch' in body) {
+          if (Object.keys(body).length !== 1)
+            throw new TeamError('INVALID', 'Send one piece of work to hand out');
+          const out = dispatch(writer, team, role, body.dispatch);
+          for (const id of out.started)
+            void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+          return { changed: out.changed };
         }
         if ('task' in body) {
           if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one to-do change');

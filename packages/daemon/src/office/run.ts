@@ -20,6 +20,7 @@ import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { membershipView } from '../team/index.ts';
 import { briefing } from './briefing.ts';
+import { advanceJobs, afterJobRun, isJobReview } from './jobs.ts';
 import { afterRollupRun } from './rollup.ts';
 import { readHolders, readSeatInfo } from './seats.ts';
 import { MAX_RESULT, readTasks, settleRun } from './tasks.ts';
@@ -51,8 +52,24 @@ function goal(task: string, seat: { name: string; title: string }, apps: string[
   ].join('\n');
 }
 
-/** Runs one to-do once and settles it. Never throws: every failure is written on the task in words. */
+/**
+ * Runs one to-do once and settles it, then hands on what follows (FW-C-236: a finished part may start the CEO's
+ * review; a review may send parts back). Never throws: every failure is written on the task in words.
+ */
 export async function runTask(d: CycleDeps, id: string): Promise<void> {
+  const sendBack = await runOnce(d, id);
+  let next: string[] = [];
+  try {
+    afterRollupRun(d.writer, id);
+    next = [...afterJobRun(d.writer, id, sendBack), ...advanceJobs(d.writer).started];
+  } catch (e) {
+    d.log?.(`office run ${id}: follow-up failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  for (const n of next) void runTask(d, n);
+}
+
+/** One run. Answers what a job review wrote in send_back.json, if anything. */
+async function runOnce(d: CycleDeps, id: string): Promise<unknown> {
   const fail = (why: string) => settleRun(d.writer, id, { error: why });
   try {
     const task = readTasks(d.writer).find((t) => t.id === id);
@@ -68,6 +85,7 @@ export async function runTask(d: CycleDeps, id: string): Promise<void> {
     if (!member) return void fail('That seat no longer exists.');
     const seat = { name: String(member.name ?? member.title), title: String(member.title) };
     const apps = [...(readSeatInfo(d.writer)[task.team]?.[task.role]?.apps ?? [])];
+    const review = isJobReview(d.writer, id);
 
     const stamp = new Date()
       .toISOString()
@@ -118,7 +136,10 @@ export async function runTask(d: CycleDeps, id: string): Promise<void> {
       base_commit: '0'.repeat(40),
       goal: goal(task.name, seat, apps),
       context_links: ['task.json', 'briefing.json'],
-      scope: { touches: ['result.md'], forbidden: ['task.json', 'briefing.json', '.git/**'] },
+      scope: {
+        touches: review ? ['result.md', 'send_back.json'] : ['result.md'],
+        forbidden: ['task.json', 'briefing.json', '.git/**'],
+      },
       constraints: {
         max_diff_lines: 0,
         notes: ['This is an Office to-do: write result.md only, and commit nothing.'],
@@ -198,7 +219,13 @@ export async function runTask(d: CycleDeps, id: string): Promise<void> {
       return void fail(redactLiterals(why, creds.literals));
     }
     settleRun(d.writer, id, { result: redactLiterals(noDashes(text), creds.literals).slice(0, MAX_RESULT) });
-    afterRollupRun(d.writer, id);
+    const back = join(dir, 'send_back.json');
+    if (review && existsSync(back))
+      try {
+        return JSON.parse(readFileSync(back, 'utf8'));
+      } catch {
+        return null;
+      }
   } catch (e) {
     d.log?.(`office run ${id} failed: ${e instanceof Error ? e.message : String(e)}`);
     try {

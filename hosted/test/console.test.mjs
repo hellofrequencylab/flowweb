@@ -269,3 +269,9 @@ test('the CEO may propose the morning brief, on its own seat (FW-C-235)', () => 
   assert.match(p, /POST \/team\/TEAM\/ceo \{"rollup":\{"on":true,"chiefs_at":"08:00","ceo_at":"08:30"\}\}/);
   assert.match(p, /what got done, what is stuck, what needs them/);
 });
+
+test('the CEO may hand work out and review it (FW-C-236)', () => {
+  const p = officePrompt('main', 'Kevin');
+  assert.match(p, /POST \/team\/TEAM\/ceo \{"dispatch":\{"direction","work":\[\{"role","task"\}\]\}\}/);
+  assert.match(p, /may send a weak part back once/);
+});
