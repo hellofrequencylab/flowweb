@@ -189,6 +189,20 @@ function teamPayload(p) {
       return { error: 'send one valid duty change' };
     payload.duty = d;
   }
+  // FW-C-241: the seat's personality, on its own (null clears it). fwd checks the archetype list and screens text.
+  if ('persona' in p) {
+    const v = p.persona;
+    const text = { catchphrase: 80, pet_peeve: 120, focus: 300, avoid: 300, success: 300 };
+    if (Object.keys(payload).length !== 2 ||
+        (v !== null && (!v || typeof v !== 'object' || Array.isArray(v) || !Object.keys(v).length ||
+          Object.keys(v).some((k) => !['archetype', 'dial', 'hired', ...Object.keys(text)].includes(k)) ||
+          ('archetype' in v && (typeof v.archetype !== 'string' || !/^[a-z]{3,12}$/.test(v.archetype))) ||
+          ('dial' in v && !['straight', 'house', 'theatrical'].includes(v.dial)) ||
+          ('hired' in v && v.hired !== true) ||
+          Object.entries(text).some(([k, max]) => k in v && v[k] !== null && (typeof v[k] !== 'string' || v[k].trim().length > max)))))
+      return { error: 'send one valid personality change' };
+    payload.persona = v;
+  }
   // FW-C-235: the morning brief, on the CEO's seat only ({ on, chiefs_at, ceo_at }).
   if ('rollup' in p) {
     const r = p.rollup;
@@ -495,7 +509,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty', 'rollup', 'dispatch']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty', 'rollup', 'dispatch', 'persona']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {
