@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import { setDuty, startDuties } from './office/duties.ts';
 import { runTask } from './office/run.ts';
 import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
@@ -61,6 +62,7 @@ import {
   setIntensity,
   setPaused,
   setSchedule,
+  supervisorView,
 } from './overseer/index.ts';
 import { extractWithEngine } from './overseer/intake-engine.ts';
 import { engineIntent } from './overseer/reply-engine.ts';
@@ -340,6 +342,27 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_SITE_SENSE_CHECK_MS) || 15 * 60_000,
   );
   senseTimer.unref();
+  // ---- daily duties (FW-C-233) ------------------------------------------------------------------
+  // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
+  // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
+  const dutiesNow = (): void => {
+    try {
+      const sup = supervisorView({ reader: writer, repoRoot: REPO_ROOT, fwHome });
+      if (sup.kill_switch || sup.paused) return;
+      const { started, failed } = startDuties(writer);
+      for (const why of failed) log(`office duty: not started today: ${why}`);
+      for (const id of started) {
+        log(`office duty: started to-do ${id}`);
+        void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+      }
+    } catch (e) {
+      log(`office duty: check failed: ${(e as Error)?.message ?? e}`);
+    }
+  };
+  const firstDuties = setTimeout(dutiesNow, 10_000);
+  firstDuties.unref();
+  const dutiesTimer = setInterval(dutiesNow, Number(process.env.FW_OFFICE_DUTY_CHECK_MS) || 5 * 60_000);
+  dutiesTimer.unref();
   /** FW-C-166: the saturation flow's live copies; an unreadable settings row reads as none. */
   const naCopies = (): string[] => {
     try {
@@ -582,6 +605,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           const placed = setSeatInfo(writer, team, role, seat);
           return { changed: made.changed || placed.changed };
         }
+        // FW-C-233: the seat's daily duty, on its own.
+        if ('duty' in body) {
+          if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one duty change');
+          if (
+            !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
+          )
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          const out = setDuty(writer, team, role, body.duty);
+          if (out.changed) dutiesNow();
+          return out;
+        }
         if ('task' in body) {
           if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one to-do change');
           if (
@@ -743,6 +777,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(decisionTimer);
     clearInterval(adsTimer);
     clearInterval(senseTimer);
+    clearInterval(dutiesTimer);
     clearInterval(pullTimer);
     clearTimeout(firstPull);
     clearTimeout(firstReview);
@@ -874,6 +909,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(decisionTimer);
     clearInterval(adsTimer);
     clearInterval(senseTimer);
+    clearInterval(dutiesTimer);
     clearInterval(pullTimer);
     clearTimeout(firstPull);
     clearTimeout(firstReview);

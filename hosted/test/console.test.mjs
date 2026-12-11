@@ -211,3 +211,55 @@ test('a direction for the office goes to its CEO, who proposes the seat, its app
   const viewer = await answerConsole({ question: 'Hi', office: 'frequency' }, { env, fetchImpl, role: 'viewer', read });
   assert.deepEqual(viewer.body.data.proposals, []);
 });
+
+test('a standing direction becomes a daily duty the CEO proposes, kept only when valid (FW-C-233)', async () => {
+  const office = {
+    pool: [],
+    buildings: [
+      {
+        team: 'main',
+        label: 'Your team',
+        ceo: { id: 'ceo', name: 'Kevin', title: 'CEO', enabled: true },
+        leadership: [],
+        departments: [
+          {
+            key: 'finance',
+            label: 'Finance',
+            hired: true,
+            members: [{ id: 'cfo', name: 'Martin', title: 'CFO', enabled: true, duty: { name: 'Spend check', time: '07:30', on: false } }],
+            items: [],
+          },
+        ],
+        staff: [],
+        staff_items: [],
+        ceo_items: [],
+      },
+    ],
+  };
+  const read = async (path) => (path === '/office' ? { data: office } : null);
+  const use = (id, body) => ({ type: 'tool_use', id, name: 'propose_change', input: { summary: id, method: 'POST', path: '/team/main/cfo', body } });
+  let sent = null;
+  const fetchImpl = async (_url, init) => {
+    sent = JSON.parse(init.body);
+    return new Response(
+      JSON.stringify({
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'text', text: 'Martin will check AI spend every morning.' },
+          use('a', { duty: { name: 'Check AI spend and subscriptions', time: '07:30', on: true, notes: 'Claude plan monthly' } }),
+          use('b', { duty: { name: 'x', time: '7am' } }),
+        ],
+      }),
+      { status: 200 },
+    );
+  };
+  const env = { FW_ASSISTANT_ANTHROPIC_KEY: 'test-key-not-real' };
+  const r = await answerConsole({ question: 'Track our AI spend every day', office: 'main' }, { env, fetchImpl, role: 'owner', read });
+  assert.equal(r.status, 200);
+  assert.match(sent.system, /"duty":\{"name","time":"HH:MM","on":true,"notes"\}/);
+  assert.match(sent.system, /daily duty "Spend check" at 07:30 \(paused\)/);
+  assert.deepEqual(
+    r.body.data.proposals.map((p) => [p.kind, p.body]),
+    [['team.edit', { duty: { name: 'Check AI spend and subscriptions', time: '07:30', on: true, notes: 'Claude plan monthly' } }]],
+  );
+});

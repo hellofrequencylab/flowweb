@@ -1102,6 +1102,8 @@ export interface TeamMemberUpdate {
   seat?: { room?: 'staff' | null; apps?: OfficeApp[] };
   /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
   task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true; run?: true };
+  /** FW-C-233: set, pause or remove the seat's daily duty. */
+  duty?: { name?: string; time?: string; on?: boolean; notes?: string | null } | { remove: true };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1167,6 +1169,17 @@ export interface OfficeMember {
   holder?: OfficeHolder;
   /** FW-C-230: the FlowWeb apps this seat's work can go to. */
   apps?: OfficeApp[];
+  /** FW-C-233: the work this seat does every day on its own. */
+  duty?: OfficeDuty | null;
+}
+
+/** FW-C-233: a seat's daily duty: at `time` each day its agent does `name` and the result waits on the Owner. */
+export interface OfficeDuty {
+  name: string;
+  time: string;
+  on: boolean;
+  notes: string | null;
+  last_day: string | null;
 }
 
 /** FW-C-230: the apps a seat's work can go to. */

@@ -1176,3 +1176,26 @@ button.station:focus-visible {
 .office-plan h4 {
   margin: 0;
 }
+
+/* FW-C-233: a seat's daily duty. */
+.office-duty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.office-duty label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+.office-duty input,
+.office-duty textarea {
+  width: 100%;
+}
+.office-duty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
