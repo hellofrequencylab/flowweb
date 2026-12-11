@@ -514,6 +514,20 @@ test("the morning brief rides team.edit on the CEO's seat only (FW-C-235)", () =
   assert.ok(requestOf('POST', route, { rollup: { on: true }, enabled: true }).error);
 });
 
+test('the CEO hands out work through team.edit, on its own seat only (FW-C-236)', () => {
+  const route = '/team/main/ceo';
+  const dispatch = { direction: 'Plan the winter push', work: [{ role: 'writer', task: 'Draft the post' }, { role: 'scout', task: 'Find venues' }] };
+  const request = requestOf('POST', route, { dispatch });
+  assert.equal(request.kind, 'team.edit');
+  assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { dispatch } });
+  const part = { role: 'writer', task: 'x' };
+  for (const bad of [{}, { direction: '', work: [part] }, { direction: 'x', work: [] }, { direction: 'x', work: Array(6).fill(part) },
+    { direction: 'x', work: [{ role: 'ceo', task: 'x' }] }, { direction: 'x', work: [{ role: 'writer', task: '' }] },
+    { direction: 'x', work: [{ ...part, send: true }] }, { direction: 'x'.repeat(501), work: [part] }])
+    assert.ok(requestOf('POST', route, { dispatch: bad }).error, JSON.stringify(bad));
+  assert.ok(requestOf('POST', '/team/main/cmo', { dispatch }).error);
+});
+
 test("a to-do can be run now by its seat's agent, on its own or as it is made (FW-C-231)", () => {
   const route = '/team/frequency/writer';
   for (const task of [{ name: 'Draft the winter newsletter', run: true }, { id: 't-abc123', run: true }]) {

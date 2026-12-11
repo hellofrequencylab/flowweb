@@ -11,6 +11,7 @@ import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
 import { type Duty, readDuties } from './duties.ts';
+import { readJobs } from './jobs.ts';
 import { readRollups } from './rollup.ts';
 import { RUN_STALE_MS } from './run.ts';
 import { type Holder, readHolders, readSeatInfo } from './seats.ts';
@@ -116,6 +117,23 @@ export interface OfficeBuilding {
   done_today: number;
   /** FW-C-235: the morning brief: chiefs report at chiefs_at, the CEO writes one page at ceo_at. Null when never set. */
   rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
+  /** FW-C-236: work the CEO handed out: open jobs, and those answered or failed today. */
+  jobs?: OfficeJob[];
+}
+
+export interface OfficeJob {
+  id: string;
+  direction: string;
+  status: 'working' | 'reviewing' | 'answered' | 'failed';
+  created_at: string;
+  sent_back: boolean;
+  parts: {
+    role: string;
+    seat: string;
+    task: string;
+    status: 'running' | 'review' | 'failed' | 'done' | 'next';
+  }[];
+  review: string | null;
 }
 
 export interface OfficeView {
@@ -169,6 +187,8 @@ export function officeView(d: OfficeDeps): OfficeView {
   const seatInfo = readSeatInfo(reader);
   const duties = readDuties(reader);
   const rollups = readRollups(reader);
+  const allTasks = readTasks(reader);
+  const jobs = readJobs(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -287,6 +307,29 @@ export function officeView(d: OfficeDeps): OfficeView {
               last_day: rollups[t.key]!.day,
             }
           : null,
+        jobs: jobs
+          .filter(
+            (j) =>
+              j.team === t.key &&
+              (j.status === 'working' || j.status === 'reviewing' || j.created_at >= midnight.toISOString()),
+          )
+          .map((j) => ({
+            id: j.id,
+            direction: j.direction,
+            status: j.status,
+            created_at: j.created_at,
+            sent_back: j.sent_back,
+            review: j.review,
+            parts: j.parts.map((p) => {
+              const task = allTasks.find((x) => x.id === p.task);
+              return {
+                role: p.role,
+                seat: byId.get(p.role)?.name ?? p.role,
+                task: task?.name ?? p.task,
+                status: task?.done ? 'done' : (task?.run?.status ?? 'next'),
+              };
+            }),
+          })),
       } satisfies OfficeBuilding,
     };
   });

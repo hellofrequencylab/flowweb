@@ -345,3 +345,4 @@ a71d93627f8a7a67d07aa5bb45ffd9e73f6121d5a7e555c82b98d39edfd85023  probes/ui/offi
 f8902e52d6663c4fc741ed10ec882b00c77098d42c6450b5bbb3c95b04f29f1d  probes/ui/office-rename.spec.tsx
 1a4e470e4cf08c4b2c10721c92133cbaec20a9c897bc74d65656c2f344549bad  probes/ui/office-rollup.mjs
 bfca820629b742723e9027afa4e5ca38c8504f3ca4c42a3b3aa13f39105fca9b  probes/ui/office-rollup.spec.tsx
+bc817c7ff00b90c139ace40d68de3a342f9a924f1452c76c44580fdaa0b4cd92  probes/office/dispatch.test.ts

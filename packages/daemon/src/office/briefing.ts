@@ -10,6 +10,7 @@ import { supervisorView } from '../overseer/index.ts';
 import { meterView } from '../overseer/meter.ts';
 import { spendRollup } from '../spend.ts';
 import { readDuties } from './duties.ts';
+import { jobBriefing } from './jobs.ts';
 import { rollupBriefing } from './rollup.ts';
 import { type OfficeTask, readTasks } from './tasks.ts';
 
@@ -82,7 +83,8 @@ export function briefing(
     // FW-C-235: a chief's department report reads its people's results; the CEO's brief reads the chiefs' reports.
     ...(() => {
       try {
-        return rollupBriefing(d, task, now) ?? {};
+        // FW-C-236: a part of work the CEO handed out reads the direction; the CEO's review reads every part.
+        return { ...(rollupBriefing(d, task, now) ?? {}), ...(jobBriefing(d.reader, task) ?? {}) };
       } catch (e) {
         return { reports_unavailable: e instanceof Error ? e.message : String(e) };
       }
