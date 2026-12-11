@@ -545,6 +545,21 @@ test('the CEO hands out work through team.edit, on its own seat only (FW-C-236)'
   assert.ok(requestOf('POST', '/team/main/cmo', { dispatch }).error);
 });
 
+test("a seat's standing goal: start, verdict, stop and wake through team.edit (FW-C-239)", () => {
+  const route = '/team/frequency/usability-analyst';
+  for (const goal of [{ goal: 'Keep cutting signup drop-off' }, { id: 'g-abc123', verdict: 'approve' },
+    { id: 'g-abc123', verdict: 'reject', reason: 'Too vague' }, { id: 'g-abc123', stop: true }, { id: 'g-abc123', wake: true }]) {
+    const request = requestOf('POST', route, { goal });
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { goal } });
+  }
+  for (const bad of [{}, { goal: '' }, { goal: 'x'.repeat(301) }, { goal: 'x', send: true }, { id: 'nope', stop: true },
+    { id: 'g-abc123', verdict: 'maybe' }, { id: 'g-abc123', stop: false }, { id: 'g-abc123', stop: true, wake: true },
+    { id: 'g-abc123', verdict: 'reject', reason: 'x'.repeat(501) }])
+    assert.ok(requestOf('POST', route, { goal: bad }).error, JSON.stringify(bad));
+  assert.ok(requestOf('POST', route, { goal: { goal: 'x' }, title: 'y' }).error);
+});
+
 test("a to-do can be run now by its seat's agent, on its own or as it is made (FW-C-231)", () => {
   const route = '/team/frequency/writer';
   for (const task of [{ name: 'Draft the winter newsletter', run: true }, { id: 't-abc123', run: true }]) {

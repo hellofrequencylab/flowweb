@@ -228,6 +228,23 @@ function teamPayload(p) {
       return { error: 'send one valid piece of work to hand out' };
     payload.dispatch = d;
   }
+  // FW-C-239: a seat's standing goal: start one, the Owner's verdict on its proposal, or stop or wake it.
+  if ('goal' in p) {
+    const g = p.goal;
+    const keys = g && typeof g === 'object' && !Array.isArray(g) ? Object.keys(g) : null;
+    const idOk = keys?.includes('id') && typeof g.id === 'string' && /^g-[a-z0-9]{1,40}$/.test(g.id);
+    const ok =
+      keys &&
+      (keys.length === 1 && keys[0] === 'goal'
+        ? typeof g.goal === 'string' && g.goal.trim() && g.goal.trim().length <= 300
+        : idOk &&
+          ((keys.length === 2 && (g.stop === true || g.wake === true)) ||
+            (keys.every((k) => ['id', 'verdict', 'reason'].includes(k)) &&
+              (g.verdict === 'approve' || g.verdict === 'reject') &&
+              (!('reason' in g) || g.reason === null || (typeof g.reason === 'string' && g.reason.length <= 500)))));
+    if (Object.keys(payload).length !== 2 || !ok) return { error: 'send one valid goal change' };
+    payload.goal = g;
+  }
   if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
@@ -509,7 +526,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty', 'rollup', 'dispatch', 'persona']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty', 'rollup', 'dispatch', 'persona', 'goal']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {
