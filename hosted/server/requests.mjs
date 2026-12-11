@@ -189,6 +189,17 @@ function teamPayload(p) {
       return { error: 'send one valid duty change' };
     payload.duty = d;
   }
+  // FW-C-235: the morning brief, on the CEO's seat only ({ on, chiefs_at, ceo_at }).
+  if ('rollup' in p) {
+    const r = p.rollup;
+    const hhmm = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+    if (Object.keys(payload).length !== 2 || p.role !== 'ceo' || !r || typeof r !== 'object' || Array.isArray(r) ||
+        !Object.keys(r).length || Object.keys(r).some((k) => !['on', 'chiefs_at', 'ceo_at'].includes(k)) ||
+        ('on' in r && typeof r.on !== 'boolean') ||
+        ('chiefs_at' in r && !hhmm(r.chiefs_at)) || ('ceo_at' in r && !hhmm(r.ceo_at)))
+      return { error: 'send one valid morning brief change' };
+    payload.rollup = r;
+  }
   if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
@@ -470,7 +481,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty', 'rollup']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {

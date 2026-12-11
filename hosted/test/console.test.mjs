@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ASSISTANT_MODEL } from '../server/assistant.mjs';
-import { answerConsole, buildRequestOf, CONSOLE_PROMPT, keepProposals } from '../server/console.mjs';
+import { answerConsole, buildRequestOf, CONSOLE_PROMPT, keepProposals, officePrompt } from '../server/console.mjs';
 
 const block = (body) => ({
   type: 'tool_use',
@@ -262,4 +262,10 @@ test('a standing direction becomes a daily duty the CEO proposes, kept only when
     r.body.data.proposals.map((p) => [p.kind, p.body]),
     [['team.edit', { duty: { name: 'Check AI spend and subscriptions', time: '07:30', on: true, notes: 'Claude plan monthly' } }]],
   );
+});
+
+test('the CEO may propose the morning brief, on its own seat (FW-C-235)', () => {
+  const p = officePrompt('main', 'Kevin');
+  assert.match(p, /POST \/team\/TEAM\/ceo \{"rollup":\{"on":true,"chiefs_at":"08:00","ceo_at":"08:30"\}\}/);
+  assert.match(p, /what got done, what is stuck, what needs them/);
 });

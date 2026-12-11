@@ -1104,6 +1104,8 @@ export interface TeamMemberUpdate {
   task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true; run?: true };
   /** FW-C-233: set, pause or remove the seat's daily duty. */
   duty?: { name?: string; time?: string; on?: boolean; notes?: string | null } | { remove: true };
+  /** FW-C-235: the morning brief, on the CEO's seat: chiefs report at chiefs_at, the CEO writes one page at ceo_at. */
+  rollup?: { on?: boolean; chiefs_at?: string; ceo_at?: string };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1212,6 +1214,8 @@ export interface OfficeBuilding {
   /** FW-C-230: seats the Owner added to Shared Staff, and their to-dos. */
   staff?: OfficeMember[];
   staff_items?: OfficeItem[];
+  /** FW-C-235: the morning brief, or null when it was never set. */
+  rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
 }
 
 /** GET /v1/office: who is working now, where, and what waits on the Owner. */

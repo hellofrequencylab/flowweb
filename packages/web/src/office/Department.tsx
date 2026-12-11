@@ -668,6 +668,15 @@ function PersonPanel({
         </>
       )}
       {(m.holder ?? 'agent') === 'agent' && <DutyEditor b={b} m={m} act={act} disabled={disabled} />}
+      {m.level === 'ceo' && (m.holder ?? 'agent') === 'agent' && (
+        <MorningBrief
+          key={`${b.team}-${JSON.stringify(b.rollup)}`}
+          b={b}
+          m={m}
+          act={act}
+          disabled={disabled}
+        />
+      )}
       {m.level === 'ceo' ? null : m.enabled ? (
         <Button
           variant="quiet"
@@ -771,6 +780,62 @@ function DutyEditor({
             onClick={() => act((q) => api.setTeamMember(b.team, m.id, { duty: { remove: true } }, q))}
           >
             Remove
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** FW-C-235: the morning brief: the chiefs report on their departments, then the CEO writes the Owner one page. */
+function MorningBrief({
+  b,
+  m,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  m: OfficeMember;
+  act: Act;
+  disabled: boolean;
+}) {
+  const r = b.rollup ?? null;
+  const [chiefs, setChiefs] = useState(r?.chiefs_at ?? '08:00');
+  const [ceo, setCeo] = useState(r?.ceo_at ?? '08:30');
+  const on = r?.on === true;
+  const moved = !r || chiefs !== r.chiefs_at || ceo !== r.ceo_at;
+  const send = (rollup: { on?: boolean; chiefs_at?: string; ceo_at?: string }) =>
+    act((q) => api.setTeamMember(b.team, m.id, { rollup }, q));
+  return (
+    <section className="office-duty" aria-label="Morning brief">
+      <h4>Morning brief</h4>
+      <p className="dept-note">
+        {on
+          ? `Every morning at ${r.chiefs_at} your chiefs report on their departments, and at ${r.ceo_at} ${m.name} reads their reports and writes you one page. Their reports close once the brief is written.${r.last_day ? ` Last brief ${r.last_day}.` : ''}`
+          : `Hear from the whole office in one page. Each chief reports on what their people did, then ${m.name} sums it up: what got done, what is stuck, what needs you. Nothing is sent or spent.`}
+      </p>
+      <label>
+        Chiefs report at
+        <input type="time" value={chiefs} disabled={disabled} onChange={(e) => setChiefs(e.target.value)} />
+      </label>
+      <label>
+        {m.name} writes the brief at
+        <input type="time" value={ceo} disabled={disabled} onChange={(e) => setCeo(e.target.value)} />
+      </label>
+      {ceo <= chiefs && <p className="dept-note">The brief comes after the chiefs report.</p>}
+      <div className="office-duty-actions">
+        {(!on || moved) && (
+          <Button
+            variant="primary"
+            disabled={disabled || ceo <= chiefs}
+            onClick={() => send({ on: true, chiefs_at: chiefs, ceo_at: ceo })}
+          >
+            {on ? 'Save times' : 'Start the morning brief'}
+          </Button>
+        )}
+        {on && (
+          <Button variant="quiet" disabled={disabled} onClick={() => send({ on: false })}>
+            Stop the morning brief
           </Button>
         )}
       </div>

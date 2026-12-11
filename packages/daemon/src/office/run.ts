@@ -20,6 +20,7 @@ import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { membershipView } from '../team/index.ts';
 import { briefing } from './briefing.ts';
+import { afterRollupRun } from './rollup.ts';
 import { readHolders, readSeatInfo } from './seats.ts';
 import { MAX_RESULT, readTasks, settleRun } from './tasks.ts';
 
@@ -197,6 +198,7 @@ export async function runTask(d: CycleDeps, id: string): Promise<void> {
       return void fail(redactLiterals(why, creds.literals));
     }
     settleRun(d.writer, id, { result: redactLiterals(noDashes(text), creds.literals).slice(0, MAX_RESULT) });
+    afterRollupRun(d.writer, id);
   } catch (e) {
     d.log?.(`office run ${id} failed: ${e instanceof Error ? e.message : String(e)}`);
     try {

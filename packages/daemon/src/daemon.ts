@@ -41,6 +41,7 @@ import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-b
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
 import { setDuty, startDuties } from './office/duties.ts';
+import { setRollup, startRollups } from './office/rollup.ts';
 import { runTask } from './office/run.ts';
 import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
@@ -349,7 +350,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     try {
       const sup = supervisorView({ reader: writer, repoRoot: REPO_ROOT, fwHome });
       if (sup.kill_switch || sup.paused) return;
-      const { started, failed } = startDuties(writer);
+      const duties = startDuties(writer);
+      // FW-C-235: the morning brief: chiefs report up, then the CEO writes one page.
+      const brief = startRollups(writer);
+      const failed = [...duties.failed, ...brief.failed];
+      const started = [...duties.started, ...brief.started];
       for (const why of failed) log(`office duty: not started today: ${why}`);
       for (const id of started) {
         log(`office duty: started to-do ${id}`);
@@ -613,6 +618,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           )
             throw new TeamError('NOT_FOUND', 'Unknown team or role');
           const out = setDuty(writer, team, role, body.duty);
+          if (out.changed) dutiesNow();
+          return out;
+        }
+        // FW-C-235: the morning brief, on the CEO's seat only.
+        if ('rollup' in body) {
+          if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one morning brief change');
+          if (!membershipView(writer).teams.some((t) => t.key === team))
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          const out = setRollup(writer, team, role, body.rollup);
           if (out.changed) dutiesNow();
           return out;
         }

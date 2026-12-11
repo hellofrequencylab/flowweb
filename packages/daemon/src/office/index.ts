@@ -11,6 +11,7 @@ import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
 import { type Duty, readDuties } from './duties.ts';
+import { readRollups } from './rollup.ts';
 import { RUN_STALE_MS } from './run.ts';
 import { type Holder, readHolders, readSeatInfo } from './seats.ts';
 import { readTasks } from './tasks.ts';
@@ -113,6 +114,8 @@ export interface OfficeBuilding {
   working_now: number;
   waiting_on_you: number;
   done_today: number;
+  /** FW-C-235: the morning brief: chiefs report at chiefs_at, the CEO writes one page at ceo_at. Null when never set. */
+  rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
 }
 
 export interface OfficeView {
@@ -165,6 +168,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const holders = readHolders(reader);
   const seatInfo = readSeatInfo(reader);
   const duties = readDuties(reader);
+  const rollups = readRollups(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -275,6 +279,14 @@ export function officeView(d: OfficeDeps): OfficeView {
         working_now: 0,
         waiting_on_you: 0,
         done_today: 0,
+        rollup: rollups[t.key]
+          ? {
+              on: rollups[t.key]!.on,
+              chiefs_at: rollups[t.key]!.chiefs_at,
+              ceo_at: rollups[t.key]!.ceo_at,
+              last_day: rollups[t.key]!.day,
+            }
+          : null,
       } satisfies OfficeBuilding,
     };
   });

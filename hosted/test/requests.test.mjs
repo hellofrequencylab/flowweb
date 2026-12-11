@@ -501,6 +501,19 @@ test("a seat's daily duty rides team.edit on its own (FW-C-233)", () => {
   assert.ok(requestOf('POST', route, { duty: { on: true }, enabled: true }).error);
 });
 
+test("the morning brief rides team.edit on the CEO's seat only (FW-C-235)", () => {
+  const route = '/team/main/ceo';
+  for (const rollup of [{ on: true }, { on: true, chiefs_at: '07:45', ceo_at: '08:15' }, { on: false }]) {
+    const request = requestOf('POST', route, { rollup });
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { rollup } });
+  }
+  for (const rollup of [{}, { on: 'yes' }, { chiefs_at: '8:00' }, { ceo_at: '25:00' }, { send: true }, []])
+    assert.ok(requestOf('POST', route, { rollup }).error, JSON.stringify(rollup));
+  assert.ok(requestOf('POST', '/team/main/cmo', { rollup: { on: true } }).error);
+  assert.ok(requestOf('POST', route, { rollup: { on: true }, enabled: true }).error);
+});
+
 test("a to-do can be run now by its seat's agent, on its own or as it is made (FW-C-231)", () => {
   const route = '/team/frequency/writer';
   for (const task of [{ name: 'Draft the winter newsletter', run: true }, { id: 't-abc123', run: true }]) {
