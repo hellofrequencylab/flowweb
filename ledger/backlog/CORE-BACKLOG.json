@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 233,
+    "row_count": 234,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8254,6 +8254,49 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-11: rename employees in the Office"
+    },
+    {
+      "id": "FW-C-235",
+      "title": "Have the chiefs report up each morning and the CEO write the Owner one brief from their reports",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-233"
+      ],
+      "description": "Daniel, 2026-12-11: move the Office toward StarNet's management structure (doc https://claude.ai/artifact/KTJBHsVL1rDVxeDJ5KBRL4, step 1 of 6). Today every seat's result goes straight to the Owner, so the Owner is the review queue for the whole company. The morning brief makes work flow up the chart: at chiefs_at each enabled chief held by an agent, with seats under it or flows its people own, gets the to-do 'Department report for the CEO' and runs it (FW-C-231); its briefing adds your_department: the seats under it, every to-do result of theirs from the last 24 hours, and the flows they own. At ceo_at, once no chief is still writing (or an hour later), the CEO gets 'Morning brief for the Owner'; its briefing adds chief_reports. The brief waits on the Owner like any result, and once it is written the chiefs' reports it read are marked done; the seats' own results still reach the Owner. It is per business in settings('office_rollup') {on, chiefs_at, ceo_at} through POST /v1/team/{team}/ceo { rollup } (team.edit, no schema change, no migration); fwd checks it with the daily duties, and not while the kill switch or a pause is on. The CEO's panel has Morning brief, and the CEO console may propose it. Nothing sends, posts, publishes or spends.",
+      "acceptance": [
+        "POST /v1/team/{team}/ceo { rollup: { on, chiefs_at, ceo_at } } turns the brief on or off; a seat other than the CEO, a bad time, or a brief before the chiefs is refused in words.",
+        "At chiefs_at each chief with people or flows gets one report to-do that day and runs it; a chief a person holds, or with no one under it, does not.",
+        "At ceo_at the CEO's brief waits for chiefs still writing, up to an hour, then runs once with the chiefs' reports; once written, the reports it read are done.",
+        "The CEO's panel shows Morning brief with Start and Stop, each one write; a chief, or a CEO seat a person holds, has none; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-rollup",
+      "files_hint": [
+        "packages/daemon/src/office/rollup.ts",
+        "packages/daemon/src/office/briefing.ts",
+        "packages/daemon/src/office/run.ts",
+        "packages/daemon/src/office/index.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/test/office-rollup.test.ts",
+        "hosted/server/requests.mjs",
+        "hosted/server/console.mjs",
+        "hosted/test/requests.test.mjs",
+        "hosted/test/console.test.mjs",
+        "packages/web/src/api/types.ts",
+        "packages/web/src/office/Department.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-235.json",
+        "probes/ui/office-rollup.mjs",
+        "probes/ui/office-rollup.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-11: make the Office follow StarNet's overseer structure; do steps 1 and 2 now"
     }
   ]
 }
