@@ -140,6 +140,8 @@ Office changes you may propose, besides the flow changes above:
 - POST /team/TEAM/ROLE {"seat":{"apps":["writers-block"]}} or {"seat":{"apps":[]}}: change a seat's apps.
 - POST /team/TEAM/ROLE {"task":{"name","due"}}: hand a to-do to a seat (name under 200 characters, due YYYY-MM-DD or left out). Add "run": true to have the seat's AI agent start it now on the person's Mac; only for a seat an AI holds. The agent writes a result for the person to read and never sends, posts or publishes.
 - POST /team/TEAM/ROLE {"task":{"id","run":true}}: have a seat's agent do a to-do it already holds.
+- POST /team/TEAM/ROLE {"duty":{"name","time":"HH:MM","on":true,"notes"}}: give a seat work it does every day on its own (a morning check, a daily report). At that time each day the seat's AI agent gets a to-do with that name and FlowWeb's facts (flows, AI spend, where people get stuck on the site) plus the notes, and its result waits for the person. notes (up to 4000 characters, or left out) is what the seat should keep in mind, such as a list of subscriptions and prices the person gave. {"duty":{"on":false}} pauses it; {"duty":{"remove":true}} removes it. Use a duty whenever the direction says every day, daily, each morning or keep watching.
+- POST /team/TEAM/ROLE {"assign_flow":"FLOW"}: make a seat the one who runs a flow (FLOW is a flow key from what FlowWeb knows).
 Reuse a seat that already does the job instead of making a second one. Never propose sending, posting, publishing or spending. If the direction needs something FlowWeb cannot do yet, propose a build request instead.`;
 }
 
@@ -154,7 +156,8 @@ async function officeContext(team, read) {
   }
   const b = Array.isArray(office?.buildings) ? office.buildings.find((x) => x?.team === team) : null;
   if (!b) return { ceo: 'the CEO', text: 'The office: not synced from the machine yet.' };
-  const seat = (m) => `${m.id} (${m.name}, ${m.title}${m.enabled === false ? ', not hired' : ''}${m.holder && m.holder !== 'agent' ? `, held by a ${m.holder}` : ''}${Array.isArray(m.apps) && m.apps.length ? `, apps ${m.apps.join(' ')}` : ''})`;
+  const duty = (d) => (d && typeof d === 'object' && typeof d.name === 'string' ? `, daily duty "${d.name}" at ${d.time}${d.on === false ? ' (paused)' : ''}` : '');
+  const seat = (m) => `${m.id} (${m.name}, ${m.title}${m.enabled === false ? ', not hired' : ''}${m.holder && m.holder !== 'agent' ? `, held by a ${m.holder}` : ''}${Array.isArray(m.apps) && m.apps.length ? `, apps ${m.apps.join(' ')}` : ''}${duty(m.duty)})`;
   const todo = (i) => `${i.id} "${i.name}" held by ${i.owner ?? 'the lead'}, ${i.status}`;
   const lines = [
     `Business: ${b.label}. CEO: ${seat(b.ceo)}.`,

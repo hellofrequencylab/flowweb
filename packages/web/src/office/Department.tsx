@@ -666,6 +666,7 @@ function PersonPanel({
           </p>
         </>
       )}
+      {(m.holder ?? 'agent') === 'agent' && <DutyEditor b={b} m={m} act={act} disabled={disabled} />}
       {m.level === 'ceo' ? null : m.enabled ? (
         <Button
           variant="quiet"
@@ -690,5 +691,88 @@ function PersonPanel({
       </p>
       <a href="/office?view=team">Name, voice and reporting line in the Team view</a>
     </>
+  );
+}
+
+/** FW-C-233: the seat's daily duty: what it does every day, when, and what to keep in mind. */
+function DutyEditor({
+  b,
+  m,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  m: OfficeMember;
+  act: Act;
+  disabled: boolean;
+}) {
+  const d = m.duty ?? null;
+  const [name, setName] = useState(d?.name ?? '');
+  const [time, setTime] = useState(d?.time ?? '07:30');
+  const [notes, setNotes] = useState(d?.notes ?? '');
+  const changed = !d || name.trim() !== d.name || time !== d.time || notes.trim() !== (d.notes ?? '');
+  const save = () =>
+    act((q) =>
+      api.setTeamMember(b.team, m.id, { duty: { name: name.trim(), time, notes: notes.trim() || null } }, q),
+    );
+  return (
+    <section className="office-duty" aria-label="Daily duty">
+      <h4>Daily duty</h4>
+      <p className="dept-note">
+        {d
+          ? d.on
+            ? `Every day at ${d.time}, ${m.name} does this and the result waits on you.${d.last_day ? ` Last done ${d.last_day}.` : ''}`
+            : 'Paused. Nothing runs until you resume it.'
+          : `Give ${m.name} work to do every day on its own. It reads your flows, AI spend and where people get stuck on the site, and never sends or spends.`}
+      </p>
+      <label>
+        What to do each day
+        <input
+          value={name}
+          maxLength={200}
+          disabled={disabled}
+          placeholder="For example, Check AI spend and subscriptions"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label>
+        At
+        <input type="time" value={time} disabled={disabled} onChange={(e) => setTime(e.target.value)} />
+      </label>
+      <label>
+        Notes to keep in mind
+        <textarea
+          value={notes}
+          maxLength={4000}
+          rows={4}
+          disabled={disabled}
+          placeholder="For example, our subscriptions and what each costs a month"
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </label>
+      <div className="office-duty-actions">
+        <Button variant="primary" disabled={disabled || !name.trim() || !changed} onClick={save}>
+          {d ? 'Save duty' : 'Start this duty'}
+        </Button>
+        {d && (
+          <Button
+            variant="quiet"
+            disabled={disabled}
+            onClick={() => act((q) => api.setTeamMember(b.team, m.id, { duty: { on: !d.on } }, q))}
+          >
+            {d.on ? 'Pause' : 'Resume'}
+          </Button>
+        )}
+        {d && (
+          <Button
+            variant="quiet"
+            disabled={disabled}
+            onClick={() => act((q) => api.setTeamMember(b.team, m.id, { duty: { remove: true } }, q))}
+          >
+            Remove
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }

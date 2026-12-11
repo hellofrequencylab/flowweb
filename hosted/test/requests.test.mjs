@@ -484,6 +484,23 @@ test("a seat's place in Shared Staff and its apps ride team.edit, with the seat'
   assert.ok(requestOf('POST', route, { seat: { room: 'staff' }, holder: 'person' }).error);
 });
 
+test("a seat's daily duty rides team.edit on its own (FW-C-233)", () => {
+  const route = '/team/main/cfo';
+  for (const duty of [
+    { name: 'Check AI spend and subscriptions', time: '07:30', notes: 'Claude plan, monthly' },
+    { on: false },
+    { notes: null },
+    { remove: true },
+  ]) {
+    const request = requestOf('POST', route, { duty });
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { duty } });
+  }
+  for (const duty of [{}, { name: '' }, { time: '7:30' }, { time: '24:00' }, { on: 'yes' }, { remove: true, on: false }, { notes: 'x'.repeat(4001) }, { send: true }])
+    assert.ok(requestOf('POST', route, { duty }).error, JSON.stringify(duty));
+  assert.ok(requestOf('POST', route, { duty: { on: true }, enabled: true }).error);
+});
+
 test("a to-do can be run now by its seat's agent, on its own or as it is made (FW-C-231)", () => {
   const route = '/team/frequency/writer';
   for (const task of [{ name: 'Draft the winter newsletter', run: true }, { id: 't-abc123', run: true }]) {

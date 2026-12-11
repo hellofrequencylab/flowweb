@@ -10,6 +10,7 @@ import { listDrafts } from '../overseer/drafts.ts';
 import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
+import { type Duty, readDuties } from './duties.ts';
 import { RUN_STALE_MS } from './run.ts';
 import { type Holder, readHolders, readSeatInfo } from './seats.ts';
 import { readTasks } from './tasks.ts';
@@ -80,6 +81,8 @@ export interface OfficeMember {
   holder: Holder;
   /** FW-C-230: the FlowWeb apps this seat's work can go to. */
   apps: string[];
+  /** FW-C-233: the work this seat does every day on its own, or null. */
+  duty?: Omit<Duty, 'last_task'> | null;
 }
 
 export interface OfficeDepartment {
@@ -161,6 +164,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const labels = setting(reader, 'project_labels');
   const holders = readHolders(reader);
   const seatInfo = readSeatInfo(reader);
+  const duties = readDuties(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -212,6 +216,12 @@ export function officeView(d: OfficeDeps): OfficeView {
         reports_to: m.reports_to ?? (m.id === 'ceo' ? null : 'ceo'),
         holder: holders[t.key]?.[m.id] ?? 'agent',
         apps: [...(info.apps ?? [])],
+        duty: (() => {
+          const duty = duties[t.key]?.[m.id];
+          if (!duty) return null;
+          const { last_task: _, ...shown } = duty;
+          return shown;
+        })(),
       };
     };
     const members = t.members.map(member);

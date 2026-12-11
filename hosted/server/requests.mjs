@@ -176,6 +176,19 @@ function teamPayload(p) {
       return { error: 'send one valid to-do change' };
     payload.task = t;
   }
+  // FW-C-233: the seat's daily duty, on its own ({ name, time, on, notes } or { remove: true }).
+  if ('duty' in p) {
+    const d = p.duty;
+    if (Object.keys(payload).length !== 2 || !d || typeof d !== 'object' || Array.isArray(d) ||
+        !Object.keys(d).length || Object.keys(d).some((k) => !['name', 'time', 'on', 'notes', 'remove'].includes(k)) ||
+        ('remove' in d && (d.remove !== true || Object.keys(d).length !== 1)) ||
+        ('name' in d && (typeof d.name !== 'string' || !d.name.trim() || d.name.trim().length > 200)) ||
+        ('time' in d && (typeof d.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))) ||
+        ('on' in d && typeof d.on !== 'boolean') ||
+        ('notes' in d && d.notes !== null && (typeof d.notes !== 'string' || d.notes.length > 4000)))
+      return { error: 'send one valid duty change' };
+    payload.duty = d;
+  }
   if (Object.keys(payload).length === 2) return { error: 'send a member update' };
   return { payload };
 }
@@ -457,7 +470,7 @@ export function requestOf(method, path, body) {
   const team = /^\/team\/([^/]+)\/([^/]+)$/.exec(path);
   if (team) {
     if (method !== 'POST') return null;
-    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat']) });
+    const t = teamPayload({ team: team[1], role: team[2], ...pick(b, ['name', 'voice', 'settings', 'enabled', 'reports_to', 'title', 'assign_flow', 'setup', 'task', 'holder', 'seat', 'duty']) });
     return t.error ? t : { kind: 'team.edit', flow: 'all', draft_id: null, payload: t.payload };
   }
   if (path === '/connections/email') {
