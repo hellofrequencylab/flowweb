@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 239,
+    "row_count": 240,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8478,6 +8478,42 @@
         "ledger/rows/FW-C-242.json",
         "probes/ui/office-persona-card.mjs",
         "probes/ui/office-persona-card.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
+    },
+    {
+      "id": "FW-C-243",
+      "title": "Hire an Office seat through a short interview that crafts its personality",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-242"
+      ],
+      "description": "Daniel, 2026-12-11: 'Create a meaningful hiring / onboarding process where we craft the personality of each employee', with every control visible on the Office floor. Builds on FW-C-241 (the persona in fwd) and FW-C-242 (the personality card). A New hire button sits on the floor next to Edit office (no edit mode needed). The hire flow walks five steps: the seat (an open chief seat or a new Shared Staff seat), the job (three interview questions: what to get right, what never to do, how the Owner will know it works), the name (Keep, Shuffle three classic office names not on the team, or Type; slurs and real public figures are refused as they type), the personality (12 archetype tiles starting at the roster's suggestion, the Straight / House / Theatrical dial, optional catchphrase and pet peeve, and a live three-line preview), and a first-day brief with an optional first-day note the seat's agent writes now. Hire sends, in order, the seat (enabled, or created in Shared Staff), the name, the persona with hired, and the first-day to-do with run. The personality card in a hired seat's panel gains Re-craft personality, or Onboard when it has none; a seat not hired offers Hire with an interview beside the quick Hire. A personality never changes the job, rules, caps or approvals, and only the Owner hears it. No schema change, no migration.",
+      "acceptance": [
+        "New hire is on the floor; the flow walks seat, job, name, personality and first day, and Hire sends enabled, name, persona with hired, and a running first-day to-do in order.",
+        "A new Shared Staff seat is created, named and crafted in one hire.",
+        "A hired seat's panel offers Re-craft personality, which saves only the persona.",
+        "A seat with no personality offers Onboard; a seat not hired offers Hire with an interview; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-hire",
+      "files_hint": [
+        "packages/web/src/office/Hire.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/PersonaCard.tsx",
+        "packages/web/src/office/office.css",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-243.json",
+        "probes/ui/office-hire.mjs",
+        "probes/ui/office-hire.spec.tsx",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
