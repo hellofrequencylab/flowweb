@@ -13,6 +13,7 @@ import { type SupervisorDeps, supervisorView } from '../overseer/index.ts';
 import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
 import { type Duty, readDuties } from './duties.ts';
+import { readGoals } from './goals.ts';
 import { readJobs } from './jobs.ts';
 import { readPersonas } from './persona.ts';
 import { readRollups } from './rollup.ts';
@@ -126,6 +127,25 @@ export interface OfficeBuilding {
   rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
   /** FW-C-236: work the CEO handed out: open jobs, and those answered or failed today. */
   jobs?: OfficeJob[];
+  /** FW-C-239: standing goals the business's seats keep, and the proposal each has waiting on the Owner. */
+  goals?: OfficeGoal[];
+}
+
+export interface OfficeGoal {
+  id: string;
+  role: string;
+  seat: string;
+  goal: string;
+  status: 'active' | 'waiting' | 'dormant' | 'stopped';
+  pass: number;
+  /** Empty or failed passes in a row. */
+  empty: number;
+  /** The proposal waiting on the Owner (status waiting). */
+  proposal: string | null;
+  /** Running: a pass is on it now. */
+  running: boolean;
+  next_at: string | null;
+  last_verdict: { pass: number; verdict: 'approved' | 'rejected'; reason: string | null } | null;
 }
 
 export interface OfficeJob {
@@ -197,6 +217,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const rollups = readRollups(reader);
   const allTasks = readTasks(reader);
   const jobs = readJobs(reader);
+  const goals = readGoals(reader);
   const owners = setting(reader, 'team_flow_ownership') as Record<string, { team?: unknown; role?: unknown }>;
 
   const midnight = new Date(now);
@@ -344,6 +365,26 @@ export function officeView(d: OfficeDeps): OfficeView {
               };
             }),
           })),
+        goals: goals
+          .filter((g) => g.team === t.key)
+          .slice(-10)
+          .map((g) => {
+            const task = g.task ? allTasks.find((x) => x.id === g.task) : undefined;
+            const v = g.verdicts.at(-1);
+            return {
+              id: g.id,
+              role: g.role,
+              seat: byId.get(g.role)?.name ?? g.role,
+              goal: g.goal,
+              status: g.status,
+              pass: g.pass,
+              empty: g.empty,
+              proposal: g.status === 'waiting' ? (task?.run?.result ?? null) : null,
+              running: task?.run?.status === 'running',
+              next_at: g.next_at,
+              last_verdict: v ? { pass: v.pass, verdict: v.verdict, reason: v.reason } : null,
+            };
+          }),
       } satisfies OfficeBuilding,
     };
   });
