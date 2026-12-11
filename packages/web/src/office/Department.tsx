@@ -623,6 +623,7 @@ function PersonPanel({
     <>
       <h3>{m.name}</h3>
       <p>{m.title}</p>
+      {m.enabled && <Rename key={`${b.team}-${m.id}-${m.name}`} b={b} m={m} act={act} disabled={disabled} />}
       <h4>Who holds this seat</h4>
       <fieldset className="segmented office-holder" aria-label="Who holds this seat">
         {(Object.keys(HOLDER_WORD) as OfficeHolder[]).map((h) => (
@@ -774,5 +775,40 @@ function DutyEditor({
         )}
       </div>
     </section>
+  );
+}
+
+/** FW-C-234: rename a seat right where it is. An empty name goes back to the default; the job never changes. */
+function Rename({
+  b,
+  m,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  m: OfficeMember;
+  act: Act;
+  disabled: boolean;
+}) {
+  const [name, setName] = useState(m.name);
+  const next = name.trim();
+  return (
+    <form
+      className="office-rename"
+      aria-label={`Rename ${m.name}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (next === m.name) return;
+        act((q) => api.setTeamMember(b.team, m.id, { settings: { name: next || null } }, q));
+      }}
+    >
+      <label>
+        Name
+        <input value={name} maxLength={40} disabled={disabled} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <Button type="submit" variant="quiet" disabled={disabled || next === m.name}>
+        Rename
+      </Button>
+    </form>
   );
 }

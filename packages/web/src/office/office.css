@@ -1199,3 +1199,18 @@ button.station:focus-visible {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* FW-C-234: rename a seat in its panel. */
+.office-rename {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.office-rename label {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
