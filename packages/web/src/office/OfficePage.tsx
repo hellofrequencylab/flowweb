@@ -16,6 +16,7 @@ import { clock } from '../ui-kit/time';
 import { AddTodo } from './AddTodo';
 import { CeoBar } from './CeoBar';
 import { Department } from './Department';
+import { HireFlow, type HireTarget } from './Hire';
 import { busy, open, type Room, Station, seatOf, seatState, staffOf } from './parts';
 import {
   BoardView,
@@ -54,6 +55,8 @@ export function OfficePage() {
   const [view, setViewState] = useState<View>(viewFromUrl);
   const [editing, setEditing] = useState(false);
   const [editMsg, setEditMsg] = useState('');
+  // FW-C-243: the hire flow: undefined is closed, null starts by picking the seat.
+  const [hire, setHire] = useState<HireTarget | null | undefined>(undefined);
   const setView = (v: View) => {
     setViewState(v);
     writeView(v);
@@ -114,6 +117,11 @@ export function OfficePage() {
                   </fieldset>
                 )}
                 {!room && view === 'office' && (
+                  <Button variant="primary" onClick={() => setHire(null)}>
+                    New hire
+                  </Button>
+                )}
+                {!room && view === 'office' && (
                   <Button variant={editing ? 'primary' : 'quiet'} onClick={() => setEditing(!editing)}>
                     {editing ? 'Done editing' : 'Edit office'}
                   </Button>
@@ -132,6 +140,7 @@ export function OfficePage() {
                   seat={seat}
                   initialItem={item}
                   onSeat={setSeat}
+                  onCraft={(m) => setHire({ member: m })}
                   onBack={() => {
                     setRoom(null);
                     setSeat(null);
@@ -177,6 +186,18 @@ export function OfficePage() {
                         }
                       : undefined
                   }
+                />
+              )}
+              {hire !== undefined && (
+                <HireFlow
+                  key={hire?.member?.id ?? 'pick'}
+                  b={b}
+                  target={hire}
+                  onClose={() => setHire(undefined)}
+                  onDone={() => {
+                    setHire(undefined);
+                    res.reload();
+                  }}
                 />
               )}
             </>
