@@ -1108,6 +1108,12 @@ export interface TeamMemberUpdate {
   rollup?: { on?: boolean; chiefs_at?: string; ceo_at?: string };
   /** FW-C-236: the CEO hands a direction to seats, then reviews every part before the Owner reads one answer. */
   dispatch?: { direction: string; work: { role: string; task: string }[] };
+  /** FW-C-239: a seat's standing goal: start one, the Owner's verdict, stop or wake. */
+  goal?:
+    | { goal: string }
+    | { id: string; verdict: 'approve' | 'reject'; reason?: string | null }
+    | { id: string; stop: true }
+    | { id: string; wake: true };
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1220,6 +1226,22 @@ export interface OfficeBuilding {
   rollup?: { on: boolean; chiefs_at: string; ceo_at: string; last_day: string | null } | null;
   /** FW-C-236: work the CEO handed out: open jobs, and those answered or failed today. */
   jobs?: OfficeJob[];
+  /** FW-C-239: standing goals the business's seats keep. */
+  goals?: OfficeGoal[];
+}
+
+export interface OfficeGoal {
+  id: string;
+  role: string;
+  seat: string;
+  goal: string;
+  status: 'active' | 'waiting' | 'dormant' | 'stopped';
+  pass: number;
+  empty: number;
+  proposal: string | null;
+  running: boolean;
+  next_at: string | null;
+  last_verdict: { pass: number; verdict: 'approved' | 'rejected'; reason: string | null } | null;
 }
 
 export interface OfficeJob {

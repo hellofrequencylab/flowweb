@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 238,
+    "row_count": 239,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 120
+    "new_core_rows": 121
   },
   "rows": [
     {
@@ -8441,6 +8441,43 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-11: get StarNet's flow elements going (locked plan step 3)"
+    },
+    {
+      "id": "FW-C-240",
+      "title": "Start, approve, reject, stop and wake standing goals from the Leadership bar",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "L",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-239"
+      ],
+      "description": "Daniel, 2026-12-11: step 3 of the locked StarNet plan, with every control on the Office floor. The site accepts { goal } on POST /v1/team/{team}/{role} (team.edit): { goal } to start, { id, verdict: approve|reject, reason? }, { id, stop: true }, { id, wake: true }, and nothing else. The Leadership bar gets a Goals button (its label counts proposals waiting on the Owner) that opens Standing goals in place: each goal with its seat, state in words, last verdict and, when one waits, the proposal with Approve, Reject and a reason that goes into the next proposal; Wake it for a sleeping or stopped goal, Stop it otherwise; and Start a goal, offering only seats that are on, held by an agent and keep no goal yet. Goals stay on the bar when a person holds the CEO seat. Words follow the voice rules; every colour is a token.",
+      "acceptance": [
+        "The site accepts only the four goal shapes and refuses anything else.",
+        "Goals on the Leadership bar starts a goal in one write; the button counts proposals waiting on the Owner.",
+        "A waiting proposal shows with Approve and Reject; the reason rides the verdict; Wake and Stop are one press each.",
+        "Goals stay on the bar when a person holds the CEO seat; seats that keep a goal are not offered; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-goals",
+      "files_hint": [
+        "hosted/server/requests.mjs",
+        "hosted/test/requests.test.mjs",
+        "packages/web/src/api/types.ts",
+        "packages/web/src/office/Goals.tsx",
+        "packages/web/src/office/CeoBar.tsx",
+        "packages/web/src/office/office.css",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-240.json",
+        "probes/ui/office-goals.mjs",
+        "probes/ui/office-goals.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-11: get StarNet's flow elements going (locked plan step 3), controls visible on the floor"
     }
   ]
 }
