@@ -501,6 +501,23 @@ test("a seat's daily duty rides team.edit on its own (FW-C-233)", () => {
   assert.ok(requestOf('POST', route, { duty: { on: true }, enabled: true }).error);
 });
 
+test("a seat's personality rides team.edit on its own (FW-C-241)", () => {
+  const route = '/team/frequency/cmo';
+  for (const persona of [
+    { archetype: 'creator', dial: 'house', catchphrase: 'Make it sing.', pet_peeve: 'stock photos', hired: true },
+    { focus: 'Hosts first', avoid: 'Never promise dates', success: 'Five new hosts a month' },
+    { dial: 'theatrical', catchphrase: null },
+    null,
+  ]) {
+    const request = requestOf('POST', route, { persona });
+    assert.equal(request.kind, 'team.edit');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: route, body: { persona } });
+  }
+  for (const persona of [{}, { dial: 'loud' }, { archetype: 'The Sage' }, { hired: false }, { catchphrase: 'x'.repeat(81) }, { focus: 7 }, { voice: 'calm' }, []])
+    assert.ok(requestOf('POST', route, { persona }).error, JSON.stringify(persona));
+  assert.ok(requestOf('POST', route, { persona: { dial: 'house' }, enabled: true }).error);
+});
+
 test("the morning brief rides team.edit on the CEO's seat only (FW-C-235)", () => {
   const route = '/team/main/ceo';
   for (const rollup of [{ on: true }, { on: true, chiefs_at: '07:45', ceo_at: '08:15' }, { on: false }]) {

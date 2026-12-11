@@ -1,0 +1,35 @@
+{
+  "id": "FW-C-242",
+  "title": "Show each seat's personality in its Office panel",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-241"
+  ],
+  "description": "Daniel, 2026-12-11: 'Create a meaningful hiring / onboarding process where we craft the personality of each employee', with every control visible in the Office. The first web part of FW-C-241: a hired seat's panel shows its personality card, the archetype and dial the Owner chose, a three-line preview of how it talks to the Owner (a morning check-in, a finished job, something that needs the Owner) with its catchphrase and pet peeve woven in, and what the Owner told it at hire (get right, never, working when). A hired seat with no personality says it is not onboarded yet; a seat not hired shows no card. The preview copy for 12 archetypes at three dials lives in packages/web/src/office/persona-lines.ts; the catalog itself comes from @fw/contracts/persona. The hire flow that writes the personality is the next row. Owner-facing only; nothing about the job, rules, caps or approvals changes. No schema change, no migration.",
+  "acceptance": [
+    "A hired seat with a personality shows archetype, dial, a three-line preview with its catchphrase and pet peeve, and the interview answers.",
+    "A hired seat with none says it is not onboarded yet.",
+    "A seat that is not hired shows no card; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-persona-card",
+  "files_hint": [
+    "packages/web/src/office/PersonaCard.tsx",
+    "packages/web/src/office/persona-lines.ts",
+    "packages/web/src/office/Department.tsx",
+    "packages/web/src/office/office.css",
+    "packages/web/src/api/types.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-242.json",
+    "probes/ui/office-persona-card.mjs",
+    "probes/ui/office-persona-card.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
+}

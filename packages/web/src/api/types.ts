@@ -12,6 +12,8 @@
  * database). The UI never shows a value without knowing its age.
  */
 
+import type { ArchetypeKey, Persona } from '@fw/contracts/persona';
+
 export type Iso = string; // RFC 3339 timestamp
 export type Sha256 = string;
 export type GitSha = string;
@@ -1114,6 +1116,8 @@ export interface TeamMemberUpdate {
     | { id: string; verdict: 'approve' | 'reject'; reason?: string | null }
     | { id: string; stop: true }
     | { id: string; wake: true };
+  /** FW-C-241: the seat's personality, crafted at hire; null clears it. */
+  persona?: PersonaChange | null;
   name?: string | null;
   voice?: string | null;
   enabled?: boolean;
@@ -1181,7 +1185,14 @@ export interface OfficeMember {
   apps?: OfficeApp[];
   /** FW-C-233: the work this seat does every day on its own. */
   duty?: OfficeDuty | null;
+  /** FW-C-241: the personality the Owner crafted at hire, or null; owner-facing only. */
+  persona?: Persona | null;
+  /** FW-C-241: the archetype the roster suggests, where the hire flow starts. */
+  suggested?: ArchetypeKey | null;
 }
+
+/** FW-C-241: a change to a seat's personality: a first one needs archetype and dial; { hired: true } stamps the hire. */
+export type PersonaChange = Partial<Omit<Persona, 'hired_at'>> & { hired?: true };
 
 /** FW-C-233: a seat's daily duty: at `time` each day its agent does `name` and the result waits on the Owner. */
 export interface OfficeDuty {

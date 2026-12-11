@@ -3,6 +3,8 @@
 // fixed code (roles.ts); settings('team') keeps only the Owner's renames and voices, per team.
 // A member is working while one of its flows is on, a chief while one of its managers is, the CEO
 // and COO always; everyone else is on the bench until their department opens.
+
+import { SCREEN_WORDS, screenName, screenText } from '@fw/contracts/screen';
 import type { ActorKind, Reader, Writer } from '@fw/eventlog';
 import { ownerActor } from '@fw/ledger';
 import { CEO_PRESETS, PERSONAL, ROLES, type Role } from './roles.ts';
@@ -12,6 +14,12 @@ export { ROLES } from './roles.ts';
 export const TEAM_SETTINGS_KEY = 'team';
 export const MAX_NAME = 40;
 export const MAX_VOICE = 200;
+
+/** FW-C-241: a seat's name may not be a slur or a real public figure; its voice and title may not hold a slur. */
+function screen(field: string, value: string) {
+  const hit = field === 'name' ? screenName(value) : screenText(value);
+  if (hit) throw new TeamError('INVALID', SCREEN_WORDS[hit]);
+}
 
 type Override = { name?: string; voice?: string };
 export interface TeamSettings {
@@ -163,8 +171,10 @@ function setLegacyMember(w: Writer, team: string, role: string, body: Record<str
     if (!(f in body)) continue;
     const v = body[f];
     if (v === null) change[f] = null;
-    else if (typeof v === 'string' && v.trim() && v.trim().length <= max) change[f] = v.trim();
-    else throw new TeamError('INVALID', `${f} must be text of 1 to ${max} characters, or null`);
+    else if (typeof v === 'string' && v.trim() && v.trim().length <= max) {
+      screen(f, v.trim());
+      change[f] = v.trim();
+    } else throw new TeamError('INVALID', `${f} must be text of 1 to ${max} characters, or null`);
   }
   if (!Object.keys(change).length) throw new TeamError('INVALID', 'send name or voice');
 
@@ -361,6 +371,7 @@ function updateMembership(w: Writer, team: string, role: string, body: Record<st
     )
       throw new TeamError('INVALID', 'Choose a role on this team or no manager');
 
+    if (typeof body.title === 'string') screen('title', body.title.trim());
     const next: Membership = { ...previous };
     if (typeof body.title === 'string') next.title = body.title.trim();
     if (typeof body.enabled === 'boolean') next.enabled = body.enabled;
@@ -387,6 +398,7 @@ function updateMembership(w: Writer, team: string, role: string, body: Record<st
         const value = settings[field];
         if (value !== null && (typeof value !== 'string' || !value.trim() || value.trim().length > limit))
           throw new TeamError('INVALID', `${field} must be text of 1 to ${limit} characters, or null`);
+        if (typeof value === 'string') screen(field, value.trim());
         if (field === 'theme') next.theme = typeof value === 'string' ? value.trim() : null;
         else if (typeof value === 'string') profile[field] = value.trim();
         else delete profile[field];
