@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./persona": "./src/persona.ts",
+    "./screen": "./src/screen.ts"
   },
   "dependencies": {
     "ajv": "8.20.0"

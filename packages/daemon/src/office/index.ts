@@ -3,6 +3,8 @@
 // flows, seats and live cycles (overseer/), the drafts waiting per flow, today's cycle reports and the
 // ledger runs in flight. Nothing here is stored or invented: a flow with no owner sits in the department
 // its catalog role belongs to (Operations when none), on the team of its project's brand.
+
+import { type ArchetypeKey, archetypeFromLabel, type Persona } from '@fw/contracts/persona';
 import type { Reader } from '@fw/eventlog';
 import { flowRef } from '../overseer/copies.ts';
 import { flowStream } from '../overseer/cycle.ts';
@@ -12,6 +14,7 @@ import { membershipView, teamKeyOf } from '../team/index.ts';
 import { CEO_PRESETS, type Department, ROLES } from '../team/roles.ts';
 import { type Duty, readDuties } from './duties.ts';
 import { readJobs } from './jobs.ts';
+import { readPersonas } from './persona.ts';
 import { readRollups } from './rollup.ts';
 import { RUN_STALE_MS } from './run.ts';
 import { type Holder, readHolders, readSeatInfo } from './seats.ts';
@@ -78,6 +81,10 @@ export interface OfficeMember {
   /** FW-C-230: 'staff' is a seat the Owner put in Shared Staff. */
   level: 'ceo' | 'exec' | 'manager' | 'staff';
   enabled: boolean;
+  /** FW-C-241: the personality the Owner gave this seat at hire, or null; owner-facing only. */
+  persona?: Persona | null;
+  /** FW-C-241: the archetype the roster suggests for this seat, the hire flow's starting point. */
+  suggested?: ArchetypeKey | null;
   reports_to: string | null;
   /** FW-C-229: who holds the seat. */
   holder: Holder;
@@ -186,6 +193,7 @@ export function officeView(d: OfficeDeps): OfficeView {
   const holders = readHolders(reader);
   const seatInfo = readSeatInfo(reader);
   const duties = readDuties(reader);
+  const personas = readPersonas(reader);
   const rollups = readRollups(reader);
   const allTasks = readTasks(reader);
   const jobs = readJobs(reader);
@@ -241,6 +249,12 @@ export function officeView(d: OfficeDeps): OfficeView {
         reports_to: m.reports_to ?? (m.id === 'ceo' ? null : 'ceo'),
         holder: holders[t.key]?.[m.id] ?? 'agent',
         apps: [...(info.apps ?? [])],
+        persona: personas[t.key]?.[m.id] ?? null,
+        suggested: archetypeFromLabel(
+          m.id === 'ceo' && t.brand
+            ? (CEO_PRESETS[t.key]?.archetype ?? null)
+            : ROLES.find((r) => r.id === m.id)?.archetype,
+        ),
         duty: (() => {
           const duty = duties[t.key]?.[m.id];
           if (!duty) return null;

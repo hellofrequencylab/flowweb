@@ -42,6 +42,7 @@ import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
 import { setDuty, startDuties } from './office/duties.ts';
 import { advanceJobs, dispatch } from './office/jobs.ts';
+import { setPersona } from './office/persona.ts';
 import { setRollup, startRollups } from './office/rollup.ts';
 import { runTask } from './office/run.ts';
 import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
@@ -622,6 +623,15 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           const out = setDuty(writer, team, role, body.duty);
           if (out.changed) dutiesNow();
           return out;
+        }
+        // FW-C-241: the seat's personality (archetype, dial, catchphrase, pet peeve, hiring interview), on its own.
+        if ('persona' in body) {
+          if (Object.keys(body).length !== 1) throw new TeamError('INVALID', 'Send one personality change');
+          if (
+            !membershipView(writer).teams.some((t) => t.key === team && t.members.some((m) => m.id === role))
+          )
+            throw new TeamError('NOT_FOUND', 'Unknown team or role');
+          return setPersona(writer, team, role, body.persona);
         }
         // FW-C-235: the morning brief, on the CEO's seat only.
         if ('rollup' in body) {

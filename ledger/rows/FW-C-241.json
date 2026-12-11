@@ -1,0 +1,40 @@
+{
+  "id": "FW-C-241",
+  "title": "Give each Office seat a personality the Owner crafts when they hire it",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "L",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-234"
+  ],
+  "description": "Daniel, 2026-12-11: 'Create a meaningful hiring / onboarding process where we craft the personality of each employee.' The rules agreed on 2026-11-11 (crew cast): personality is one of 12 archetypes, a Straight / House / Theatrical dial, an optional catchphrase and pet peeve; names are screened for slurs and real public figures; renaming never changes the job, rules, caps or approvals; personas are owner-facing only. fwd side: a seat's persona (archetype, dial, catchphrase, pet peeve and a three-question hiring interview: what to get right, what never to do, how the Owner will know it works) lives in settings('office_personas') and rides POST /v1/team/{team}/{role} { persona } (null clears it; the site's request rules accept it as team.edit). The office view shows each seat's persona and the archetype the roster suggests. A seat's name is screened (no slurs, no real public figures) on every rename path, and persona text is screened for slurs. An office run tells the seat's agent its personality and the interview, for the note to the Owner only: customer text keeps the brand voice and a personality never changes the rules. The catalog and the screen live in @fw/contracts so the web hire flow (next row) shares them. No schema change, no migration.",
+  "acceptance": [
+    "A first persona needs one of the 12 archetypes and a dial; text is limited and screened; changes merge; null clears it.",
+    "A seat's name may not be a slur or a real public figure.",
+    "The office view shows the persona and a suggested archetype, and a persona changes nothing else about the seat.",
+    "A run's agent is told its personality for the Owner's note only, with the interview; a seat with none gets none of it."
+  ],
+  "verify_probe": "pnpm probe office/persona",
+  "files_hint": [
+    "packages/contracts/src/persona.ts",
+    "packages/contracts/src/screen.ts",
+    "packages/contracts/package.json",
+    "packages/daemon/src/office/persona.ts",
+    "packages/daemon/src/office/index.ts",
+    "packages/daemon/src/office/run.ts",
+    "packages/daemon/src/team/index.ts",
+    "packages/daemon/src/daemon.ts",
+    "hosted/server/requests.mjs",
+    "hosted/test/requests.test.mjs",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-241.json",
+    "probes/office/persona.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
+}
