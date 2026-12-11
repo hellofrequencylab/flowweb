@@ -16,6 +16,7 @@ import type {
 import { HOSTED } from '../hosted/auth';
 import { Button } from '../ui-kit/Button';
 import { clock } from '../ui-kit/time';
+import { PersonaCard } from './PersonaCard';
 import {
   APP_WORD,
   busy,
@@ -625,6 +626,7 @@ function PersonPanel({
       <h3>{m.name}</h3>
       <p>{m.title}</p>
       {m.enabled && <Rename key={`${b.team}-${m.id}-${m.name}`} b={b} m={m} act={act} disabled={disabled} />}
+      {m.enabled && <PersonaCard m={m} />}
       <h4>Who holds this seat</h4>
       <fieldset className="segmented office-holder" aria-label="Who holds this seat">
         {(Object.keys(HOLDER_WORD) as OfficeHolder[]).map((h) => (

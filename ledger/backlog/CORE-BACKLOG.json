@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 238,
+    "row_count": 239,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8443,6 +8443,41 @@
         "ledger/backlog/CORE-BACKLOG.json",
         "ledger/rows/FW-C-241.json",
         "probes/office/persona.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
+    },
+    {
+      "id": "FW-C-242",
+      "title": "Show each seat's personality in its Office panel",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-241"
+      ],
+      "description": "Daniel, 2026-12-11: 'Create a meaningful hiring / onboarding process where we craft the personality of each employee', with every control visible in the Office. The first web part of FW-C-241: a hired seat's panel shows its personality card, the archetype and dial the Owner chose, a three-line preview of how it talks to the Owner (a morning check-in, a finished job, something that needs the Owner) with its catchphrase and pet peeve woven in, and what the Owner told it at hire (get right, never, working when). A hired seat with no personality says it is not onboarded yet; a seat not hired shows no card. The preview copy for 12 archetypes at three dials lives in packages/web/src/office/persona-lines.ts; the catalog itself comes from @fw/contracts/persona. The hire flow that writes the personality is the next row. Owner-facing only; nothing about the job, rules, caps or approvals changes. No schema change, no migration.",
+      "acceptance": [
+        "A hired seat with a personality shows archetype, dial, a three-line preview with its catchphrase and pet peeve, and the interview answers.",
+        "A hired seat with none says it is not onboarded yet.",
+        "A seat that is not hired shows no card; every colour is a token."
+      ],
+      "verify_probe": "pnpm probe ui/office-persona-card",
+      "files_hint": [
+        "packages/web/src/office/PersonaCard.tsx",
+        "packages/web/src/office/persona-lines.ts",
+        "packages/web/src/office/Department.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/api/types.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-242.json",
+        "probes/ui/office-persona-card.mjs",
+        "probes/ui/office-persona-card.spec.tsx",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-11: a meaningful hiring and onboarding process that crafts each employee's personality"
