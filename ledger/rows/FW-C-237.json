@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-237",
+  "title": "Hand out work from the CEO's panel and see where each part is",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-236"
+  ],
+  "description": "Daniel, 2026-12-11: step 2 of the StarNet plan (doc https://claude.ai/artifact/KTJBHsVL1rDVxeDJ5KBRL4), split from FW-C-236 to stay under the size cap. The CEO's panel in the Office gets Hand out work: a direction and one to five parts, each a seat (only seats that are on and held by an agent) and its to-do, sent as one write, POST /v1/team/{team}/ceo { dispatch }. Below it, Work handed out lists the business's open jobs and today's finished ones from building.jobs: the direction, whether the seats are on it, the CEO is reviewing or the answer waits on the Owner, whether a part was sent back, and each part's seat, to-do and state. A CEO seat a person holds cannot hand out work. Words follow the voice rules; every colour is a token.",
+  "acceptance": [
+    "Hand out work sends { dispatch: { direction, work: [{ role, task }] } } in one write and clears the form.",
+    "Hand it out waits for a direction and a to-do on every part; at most five parts; person-held or unhired seats are not offered.",
+    "Work handed out shows each job's state, a send-back, and each part's seat, to-do and state.",
+    "A CEO seat a person holds has no Hand out work; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-dispatch",
+  "files_hint": [
+    "packages/web/src/api/types.ts",
+    "packages/web/src/office/Department.tsx",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-237.json",
+    "probes/ui/office-dispatch.mjs",
+    "probes/ui/office-dispatch.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-11: make the Office follow StarNet's overseer structure; do steps 1 and 2 now"
+}

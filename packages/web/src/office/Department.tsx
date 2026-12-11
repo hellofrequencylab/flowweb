@@ -9,6 +9,7 @@ import type {
   OfficeDepartment,
   OfficeHolder,
   OfficeItem,
+  OfficeJob,
   OfficeMember,
   SupervisorDial,
 } from '../api/types';
@@ -677,6 +678,10 @@ function PersonPanel({
           disabled={disabled}
         />
       )}
+      {m.level === 'ceo' && (m.holder ?? 'agent') === 'agent' && (
+        <HandOut b={b} m={m} act={act} disabled={disabled} />
+      )}
+      {m.level === 'ceo' && (b.jobs ?? []).length > 0 && <Jobs b={b} m={m} />}
       {m.level === 'ceo' ? null : m.enabled ? (
         <Button
           variant="quiet"
@@ -839,6 +844,135 @@ function MorningBrief({
           </Button>
         )}
       </div>
+    </section>
+  );
+}
+
+const JOB_WORD: Record<OfficeJob['status'], string> = {
+  working: 'The seats are on it.',
+  reviewing: 'Reviewing every part.',
+  answered: 'Answered. The answer waits on you in Leadership.',
+  failed: 'The review failed. Each part waits on you as it is.',
+};
+const PART_WORD: Record<OfficeJob['parts'][number]['status'], string> = {
+  next: 'to do',
+  running: 'working',
+  review: 'finished',
+  failed: 'failed',
+  done: 'read by the CEO',
+};
+
+/** FW-C-236: the CEO hands a direction to seats, then reviews every part before you read one answer. */
+function HandOut({
+  b,
+  m,
+  act,
+  disabled,
+}: {
+  b: OfficeBuilding;
+  m: OfficeMember;
+  act: Act;
+  disabled: boolean;
+}) {
+  const seats = [...b.leadership, ...b.departments.flatMap((d) => d.members), ...(b.staff ?? [])].filter(
+    (x, i, all) =>
+      x.enabled && (x.holder ?? 'agent') === 'agent' && all.findIndex((y) => y.id === x.id) === i,
+  );
+  const blank = () => ({ role: seats[0]?.id ?? '', task: '' });
+  const [direction, setDirection] = useState('');
+  const [work, setWork] = useState([blank()]);
+  const set = (i: number, patch: Partial<{ role: string; task: string }>) =>
+    setWork(work.map((w, j) => (j === i ? { ...w, ...patch } : w)));
+  const ready = direction.trim() && work.every((w) => w.role && w.task.trim());
+  if (!seats.length) return null;
+  return (
+    <section className="office-duty" aria-label="Hand out work">
+      <h4>Hand out work</h4>
+      <p className="dept-note">
+        {m.name} gives each seat its part. When every part is back, {m.name} reviews them, may send a weak one
+        back once, and writes you one answer. Nothing is sent or spent.
+      </p>
+      <label>
+        Direction
+        <textarea
+          value={direction}
+          maxLength={500}
+          rows={2}
+          disabled={disabled}
+          placeholder="For example, Plan the winter push"
+          onChange={(e) => setDirection(e.target.value)}
+        />
+      </label>
+      {work.map((w, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: parts have no id until they are handed out
+        <fieldset key={i} className="office-duty-actions" aria-label={`Part ${i + 1}`}>
+          <select
+            aria-label="Seat"
+            value={w.role}
+            disabled={disabled}
+            onChange={(e) => set(i, { role: e.target.value })}
+          >
+            {seats.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}, {x.title}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Their to-do"
+            value={w.task}
+            maxLength={200}
+            disabled={disabled}
+            onChange={(e) => set(i, { task: e.target.value })}
+          />
+        </fieldset>
+      ))}
+      <div className="office-duty-actions">
+        {work.length < 5 && (
+          <Button variant="quiet" disabled={disabled} onClick={() => setWork([...work, blank()])}>
+            Add a part
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          disabled={disabled || !ready}
+          onClick={() => {
+            const dispatch = {
+              direction: direction.trim(),
+              work: work.map((w) => ({ role: w.role, task: w.task.trim() })),
+            };
+            act((q) => api.setTeamMember(b.team, m.id, { dispatch }, q));
+            setDirection('');
+            setWork([blank()]);
+          }}
+        >
+          Hand it out
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** FW-C-236: what the CEO handed out, where each part is, and whether the answer is ready. */
+function Jobs({ b, m }: { b: OfficeBuilding; m: OfficeMember }) {
+  return (
+    <section className="office-duty" aria-label="Work handed out">
+      <h4>Work {m.name} handed out</h4>
+      <ul>
+        {(b.jobs ?? []).map((j) => (
+          <li key={j.id}>
+            <strong>{j.direction}</strong> {JOB_WORD[j.status]}
+            {j.sent_back && ' One part was sent back once.'}
+            <ul>
+              {j.parts.map((p) => (
+                <li key={`${j.id}-${p.role}`}>
+                  {p.seat}: {p.task} ({PART_WORD[p.status]})
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
