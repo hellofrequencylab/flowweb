@@ -14,6 +14,7 @@ import { Button } from '../ui-kit/Button';
 import { ResourceView } from '../ui-kit/honest';
 import { clock } from '../ui-kit/time';
 import { AddTodo } from './AddTodo';
+import { CeoBar } from './CeoBar';
 import { Department } from './Department';
 import { busy, open, type Room, Station, seatOf, seatState, staffOf } from './parts';
 import {
@@ -72,8 +73,10 @@ export function OfficePage() {
     <div className="office">
       <ResourceView res={res} what="the office">
         {(o) => {
-          const b =
-            o.buildings.find((x) => x.team === team) ?? o.buildings.find((x) => x.brand) ?? o.buildings[0];
+          // FW-C-238: once a business has its own office, the Office shows business offices only (the Owner's
+          // own main team stays in fwd and keeps running; it is just not a floor here).
+          const shown = o.buildings.some((x) => x.brand) ? o.buildings.filter((x) => x.brand) : o.buildings;
+          const b = shown.find((x) => x.team === team) ?? shown[0];
           if (!b) return <p className="lede">No business yet. The office opens when your first team does.</p>;
           return (
             <>
@@ -83,11 +86,11 @@ export function OfficePage() {
                 <p>
                   {room ? 'One department: its people, its work, and what you can change.' : SUBTITLE[view]}
                 </p>
-                {o.buildings.length > 1 && !room && view !== 'team' && view !== 'projects' && (
+                {shown.length > 1 && !room && view !== 'team' && view !== 'projects' && (
                   <label className="office-switch">
                     Business
                     <select value={b.team} onChange={(e) => setTeam(e.target.value)}>
-                      {o.buildings.map((x) => (
+                      {shown.map((x) => (
                         <option key={x.team} value={x.team}>
                           {x.label}
                         </option>
@@ -327,6 +330,7 @@ function Leadership({
         )}
       </div>
       {onChanged && <AddTodo b={b} onChanged={onChanged} variant="direction" />}
+      {onChanged && <CeoBar b={b} onChanged={onChanged} />}
     </div>
   );
 }

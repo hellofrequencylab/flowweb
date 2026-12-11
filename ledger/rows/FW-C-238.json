@@ -1,0 +1,35 @@
+{
+  "id": "FW-C-238",
+  "title": "Put the CEO's morning brief and hand out work on the Leadership bar, and show only business offices",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-237"
+  ],
+  "description": "Daniel, 2026-12-11, after opening Frequency's office: \"I just want the Frequency office.\" He could not find the morning brief or Hand out work, which lived only inside the CEO's seat panel, and Juniper's seat was held by a person, which hides both. The Leadership bar on the floor gets the CEO's controls: Morning brief and Hand out work buttons that open the same sections in place (with the work handed out under Hand out work). When a person holds the CEO seat, the bar says both are off and offers one press, Give <CEO>'s seat back to AI, which sends { holder: 'agent' }. Once any business office exists, the Office shows business offices only: the Owner's main team keeps running in fwd but is not a floor or a Business choice. No daemon or hosted change. Words follow the voice rules; every colour is a token.",
+  "acceptance": [
+    "The Leadership bar has Hand out work and Morning brief; each opens in place and sends the same write as the seat panel.",
+    "A person-held CEO seat shows why both are off and gives the seat back to AI in one write { holder: 'agent' }.",
+    "With a branded office present, the Office shows branded offices only; the main team is not a floor or a Business choice.",
+    "Every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-ceo-bar",
+  "files_hint": [
+    "packages/web/src/office/CeoBar.tsx",
+    "packages/web/src/office/OfficePage.tsx",
+    "packages/web/src/office/Department.tsx",
+    "packages/web/src/office/office.css",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-238.json",
+    "probes/ui/office-ceo-bar.mjs",
+    "probes/ui/office-ceo-bar.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-11: \"I just want the Frequency office\""
+}

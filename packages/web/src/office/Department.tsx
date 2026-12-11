@@ -473,7 +473,7 @@ function ToWritersBlock({ i }: { i: OfficeItem }) {
 const nameOf = (d: OfficeDepartment, id: string | null) =>
   d.members.find((m) => m.id === id)?.name ?? 'No owner yet';
 
-type Act = (fn: (queued: () => void) => Promise<unknown>) => void;
+export type Act = (fn: (queued: () => void) => Promise<unknown>) => void;
 
 function Summary({ d }: { d: OfficeDepartment }) {
   return (
@@ -793,7 +793,7 @@ function DutyEditor({
 }
 
 /** FW-C-235: the morning brief: the chiefs report on their departments, then the CEO writes the Owner one page. */
-function MorningBrief({
+export function MorningBrief({
   b,
   m,
   act,
@@ -863,7 +863,7 @@ const PART_WORD: Record<OfficeJob['parts'][number]['status'], string> = {
 };
 
 /** FW-C-236: the CEO hands a direction to seats, then reviews every part before you read one answer. */
-function HandOut({
+export function HandOut({
   b,
   m,
   act,
@@ -954,7 +954,7 @@ function HandOut({
 }
 
 /** FW-C-236: what the CEO handed out, where each part is, and whether the answer is ready. */
-function Jobs({ b, m }: { b: OfficeBuilding; m: OfficeMember }) {
+export function Jobs({ b, m }: { b: OfficeBuilding; m: OfficeMember }) {
   return (
     <section className="office-duty" aria-label="Work handed out">
       <h4>Work {m.name} handed out</h4>

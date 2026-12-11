@@ -1200,6 +1200,15 @@ button.station:focus-visible {
   gap: var(--space-2);
 }
 
+/* FW-C-238: the CEO's morning brief and hand out work on the Leadership bar. */
+.office-ceo-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  max-width: 640px;
+}
+
 /* FW-C-234: rename a seat in its panel. */
 .office-rename {
   display: flex;
