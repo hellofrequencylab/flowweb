@@ -197,7 +197,8 @@ export function officeView(d: OfficeDeps): OfficeView {
     const member = (m: (typeof t.members)[number]): OfficeMember => {
       const named = str((profiles as Record<string, Record<string, unknown>>)[m.id]?.name);
       const preset = m.id === 'ceo' ? (t.brand ? CEO_PRESETS[t.key]?.name : 'Kevin') : undefined;
-      const name = named || (m.name !== m.title ? m.name : (preset ?? m.name));
+      // FW-C-234: a name the Owner gave the seat wins over the setup profile and the preset.
+      const name = m.name !== m.title ? m.name : named || (preset ?? m.name);
       const info = seatInfo[t.key]?.[m.id] ?? {};
       const core = m.id === 'ceo' || m.id in CHIEF;
       return {

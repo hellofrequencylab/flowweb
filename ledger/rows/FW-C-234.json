@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-234",
+  "title": "Rename an Office seat right in its panel",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "S",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-233"
+  ],
+  "description": "Daniel, 2026-12-11: 'I need to be able to re name employees.' The seat panel in the Office only linked to the Team view, so he typed 'Change Juniper's name to Kevin' as a to-do instead. Now a hired seat's panel (the CEO included) has a Name box and Rename, one write: POST /v1/team/{team}/{role} { settings: { name } } (an empty name sends null, back to the default), which the site's request rules already accept as team.edit. In the office view a name the Owner gave the seat now wins over the setup profile and the preset. Renaming never changes the job, its rules, caps or approvals. No schema change, no migration.",
+  "acceptance": [
+    "A hired seat's panel has Name and Rename; Rename sends { settings: { name } } once.",
+    "The CEO can be renamed; an empty name sends null.",
+    "A seat that is not hired has no rename; every colour is a token."
+  ],
+  "verify_probe": "pnpm probe ui/office-rename",
+  "files_hint": [
+    "packages/web/src/office/Department.tsx",
+    "packages/web/src/office/office.css",
+    "packages/daemon/src/office/index.ts",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-234.json",
+    "probes/ui/office-rename.mjs",
+    "probes/ui/office-rename.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-11: rename employees in the Office"
+}
