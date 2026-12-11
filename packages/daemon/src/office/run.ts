@@ -20,6 +20,7 @@ import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { membershipView } from '../team/index.ts';
 import { briefing } from './briefing.ts';
+import { advanceGoals, afterGoalRun } from './goals.ts';
 import { advanceJobs, afterJobRun, isJobReview } from './jobs.ts';
 import { afterRollupRun } from './rollup.ts';
 import { readHolders, readSeatInfo } from './seats.ts';
@@ -61,7 +62,13 @@ export async function runTask(d: CycleDeps, id: string): Promise<void> {
   let next: string[] = [];
   try {
     afterRollupRun(d.writer, id);
-    next = [...afterJobRun(d.writer, id, sendBack), ...advanceJobs(d.writer).started];
+    // FW-C-239: a goal's pass waits on the Owner, or is put away when it found nothing.
+    afterGoalRun(d.writer, id);
+    next = [
+      ...afterJobRun(d.writer, id, sendBack),
+      ...advanceJobs(d.writer).started,
+      ...advanceGoals(d.writer).started,
+    ];
   } catch (e) {
     d.log?.(`office run ${id}: follow-up failed: ${e instanceof Error ? e.message : String(e)}`);
   }
