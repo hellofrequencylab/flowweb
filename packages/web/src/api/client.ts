@@ -4,7 +4,14 @@
  * the view models the screens use (types.ts). Screens never see wire shapes,
  * so when FW-C-018 generates the typed client only this file changes.
  */
-import { accessToken, chosenAccount, HOSTED, signOutHosted, UNREACHABLE } from '../hosted/auth';
+import {
+  accessToken,
+  chosenAccount,
+  HOSTED,
+  renewAfterRejection,
+  signOutHosted,
+  UNREACHABLE,
+} from '../hosted/auth';
 import { parseUnifiedDiff, sha256Hex } from './diff';
 import type * as V from './types';
 import type * as W from './wire';
@@ -45,13 +52,16 @@ async function raw(
   path: string,
   body?: unknown,
   accept = 'application/json',
+  retried = false,
 ): Promise<Response> {
   let res: Response;
+  let sent: string | null = null;
   const headers: Record<string, string> =
     body === undefined ? { Accept: accept } : { Accept: accept, 'Content-Type': 'application/json' };
   if (HOSTED) {
     // The live mirror has no cookie session; it takes the signed-in owner's token.
     const token = await accessToken();
+    sent = token;
     if (token) headers.Authorization = `Bearer ${token}`;
     // FW-C-088: the business chosen in Settings, when the login belongs to more than one.
     const account = chosenAccount();
@@ -85,6 +95,13 @@ async function raw(
     );
   }
   if (res.status === 401) {
+    // FW-C-244: a turned-down token is renewed once and the call tried again; only a login that is really
+    // gone shows the sign-in screen. Could not renew right now: say "try again", not "sign in".
+    if (HOSTED && !retried) {
+      const r = await renewAfterRejection(sent);
+      if (r.kind === 'renewed') return raw(method, path, body, accept, true);
+      if (r.kind === 'offline') throw new UnreachableError();
+    }
     for (const fn of unauthorizedListeners) fn();
   }
   if (!res.ok) {

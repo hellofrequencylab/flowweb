@@ -45,13 +45,17 @@ interface Session {
   email: string | null;
 }
 
-function load(): Session | null {
+/** The session this browser keeps: null when there is none, undefined when storage cannot be read. */
+function stored(): Session | null | undefined {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Session | null;
     return s?.access_token ? s : null;
   } catch {
-    return null;
+    return undefined;
   }
+}
+function load(): Session | null {
+  return stored() ?? null;
 }
 function save(s: Session | null) {
   try {
@@ -206,26 +210,122 @@ function emailOf(jwt: string): string | null {
   return claims(jwt).email ?? null;
 }
 
-let refreshing: Promise<Session | null> | null = null;
-async function refresh(s: Session): Promise<Session | null> {
-  const res = await auth('/token?grant_type=refresh_token', { refresh_token: s.refresh_token });
-  if (!res.ok || !keep((await res.json()) as TokenAnswer)) {
-    save(null);
-    return null;
+// Staying signed in (FW-C-244). Supabase rotates the refresh token on every use and, once the short reuse
+// window has passed, treats an old one coming back as theft and ends the whole login. So:
+//  - every tab reads the newest tokens from storage before refreshing, and tabs take turns (Web Locks), so a
+//    tab that slept for hours never spends a refresh token another tab already used;
+//  - only Supabase saying the refresh token is gone signs anyone out; a 5xx, a rate limit or no network keeps
+//    the login and the next call tries again;
+//  - the token is renewed a few minutes early, on a timer while the page is open and when it comes back to view.
+const EARLY = 300; // seconds before expiry to renew
+const GONE = new Set([
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+  'session_not_found',
+  'session_expired',
+  'user_not_found',
+  'user_banned',
+  'invalid_grant',
+]);
+const now = () => Date.now() / 1000;
+const fresh = (s: Session) => s.expires_at - EARLY > now();
+
+/** What a renewal ended in. 'offline' means it could not tell, and the login is kept. */
+export type Renewal = { kind: 'renewed'; token: string } | { kind: 'signed_out' } | { kind: 'offline' };
+
+async function exchange(s: Session): Promise<Renewal> {
+  let res: Response;
+  try {
+    res = await auth('/token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+  } catch {
+    return { kind: 'offline' };
   }
-  return memory;
+  if (res.ok) {
+    const j = (await res.json().catch(() => ({}))) as TokenAnswer;
+    return keep(j) && memory ? { kind: 'renewed', token: memory.access_token } : { kind: 'offline' };
+  }
+  const j = (await res.json().catch(() => ({}))) as {
+    error_code?: string;
+    code?: string | number;
+    error?: string;
+  };
+  const code = String(j.error_code ?? j.error ?? j.code ?? '');
+  const gone =
+    (res.status === 400 || res.status === 401 || res.status === 403) && (GONE.has(code) || code === '');
+  if (!gone) return { kind: 'offline' };
+  // One more look: another tab may have swapped the tokens a moment ago.
+  const latest = stored();
+  if (latest && latest.refresh_token !== s.refresh_token) {
+    memory = latest;
+    return fresh(latest) ? { kind: 'renewed', token: latest.access_token } : exchange(latest);
+  }
+  save(null);
+  return { kind: 'signed_out' };
 }
 
-/** A valid access token, refreshed when it has under a minute left; null when signed out. */
+/**
+ * Renews the login. `rejected` is an access token the server just turned down: if storage already holds a
+ * different, fresh one (another tab renewed), that one is used without spending the refresh token.
+ */
+async function renewOnce(rejected: string | null): Promise<Renewal> {
+  const latest = stored();
+  if (latest === null) {
+    memory = null; // signed out in another tab
+    return { kind: 'signed_out' };
+  }
+  const s = latest ?? memory;
+  if (!s) return { kind: 'signed_out' };
+  memory = s;
+  if (fresh(s) && s.access_token !== rejected) return { kind: 'renewed', token: s.access_token };
+  return exchange(s);
+}
+
+let renewing: Promise<Renewal> | null = null;
+function renew(rejected: string | null): Promise<Renewal> {
+  renewing ??= (async () => {
+    const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+    return locks
+      ? ((await locks.request('fw.hosted.renew', () => renewOnce(rejected))) as Renewal)
+      : renewOnce(rejected);
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/** A valid access token, renewed when it has under five minutes left; null when signed out. */
 export async function accessToken(): Promise<string | null> {
   const s = memory;
   if (!s) return null;
-  if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
-  refreshing ??= refresh(s).finally(() => {
-    refreshing = null;
-  });
-  return (await refreshing)?.access_token ?? null;
+  if (fresh(s)) return s.access_token;
+  const r = await renew(null);
+  if (r.kind === 'renewed') return r.token;
+  // Could not reach Supabase: keep the login and send what we have; the server says if it is too old.
+  return r.kind === 'offline' ? (memory?.access_token ?? null) : null;
 }
+
+/** After the server turned `rejected` down with 401: renew once, so a stale token never means signing in again. */
+export function renewAfterRejection(rejected: string | null): Promise<Renewal> {
+  if (!memory && stored() == null) return Promise.resolve({ kind: 'signed_out' });
+  return renew(rejected);
+}
+
+function keepFresh() {
+  if (typeof window === 'undefined') return;
+  const tick = () => {
+    if (memory && !fresh(memory)) void accessToken();
+  };
+  // Another tab signed in, renewed or signed out: follow it.
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORE) memory = load();
+  });
+  window.addEventListener('online', tick);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') tick();
+  });
+  setInterval(tick, 60_000);
+}
+if (HOSTED) keepFresh();
 
 // FW-C-182: the second factor a site approval needs. An authenticator app is set up once (enrollTotp), and
 // every approval verifies a fresh code (stepUp), which swaps the session for one that carries that proof.
