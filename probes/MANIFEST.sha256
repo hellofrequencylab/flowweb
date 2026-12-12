@@ -358,3 +358,5 @@ a316295cb62f77b1fc4b29317f3535c951a003dbdc757980e9c1068e0334354b  probes/office/
 645055b758c26fe9dae5464f10829fdad90b9cb4709199e45af922a5194d53a8  probes/ui/office-persona-card.spec.tsx
 5a24c812a1075f3ba43ef22835e47317bc11986edcb79d999c01b945faebc374  probes/ui/office-hire.mjs
 075e6836a2ffd5976e46eebb31cf682d9a90c0af6f2bf4b12bd3fc97d9cb3314  probes/ui/office-hire.spec.tsx
+da731f463bcba996c589b4f31ae6b6d6c413abb99fbfd3ccd404bfa3e5751e3d  probes/ui/stay-signed-in.mjs
+bc98f3345979c0431ee2c443adbf0d4e4bf7261bd34ae1c83f40e699373facd2  probes/ui/stay-signed-in.spec.ts

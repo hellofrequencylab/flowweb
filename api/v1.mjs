@@ -84,8 +84,12 @@ function mirrorStore(token, account) {
 async function signedIn(request) {
   const token = bearer(request);
   if (!token) return { error: err(401, 'unauthorized', 'Sign in first.') };
-  const u = await supa('/auth/v1/user', { token });
-  if (!u.ok || !u.data?.email) return { error: err(401, 'unauthorized', 'Your sign-in has expired.') };
+  // Only Supabase saying the token is bad means signed out. A hiccup (5xx, rate limit, network) answers 503,
+  // which the site treats as "try again", so a slow moment at Supabase never sends anyone back to sign in.
+  const u = await supa('/auth/v1/user', { token }).catch(() => null);
+  if (u && (u.status === 401 || u.status === 403 || (u.ok && !u.data?.email)))
+    return { error: err(401, 'unauthorized', 'Your sign-in has expired.') };
+  if (!u?.ok) return { error: err(503, 'unavailable', 'Could not check your sign-in. Try again in a moment.') };
   return { token, user: u.data };
 }
 
