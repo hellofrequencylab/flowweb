@@ -1,4 +1,5 @@
 import { HOSTED } from '../hosted/auth';
+import { siteOnly } from '../hosted/features';
 import { match } from './router';
 
 /** The pages FlowWeb shows, one per address. Old addresses stay so links and bookmarks keep working. */
@@ -55,8 +56,15 @@ const PARAM: [string, Route][] = [
   ['/runs/:id', 'run'],
 ];
 
+/** FW-C-245: the pages a site-only business has. Every other address shows its site. */
+const SITE_ONLY: (Route | null)[] = ['site', 'inbox', 'card', 'settings', 'more'];
+
 /** Which page an address shows, or null when there is none. */
 export function routeOf(path: string): Route | null {
+  const r = fullRouteOf(path);
+  return siteOnly() && !SITE_ONLY.includes(r) ? 'site' : r;
+}
+function fullRouteOf(path: string): Route | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path;
   if (HOSTED && p === '/apps') return 'apps';
   if (HOSTED && p === '/apps/writers-block') return 'writers-block';

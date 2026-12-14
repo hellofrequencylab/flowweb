@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 243,
+    "row_count": 244,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 122
+    "new_core_rows": 123
   },
   "rows": [
     {
@@ -8623,6 +8623,50 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-12: keep me signed into flowweb"
+    },
+    {
+      "id": "FW-C-245",
+      "title": "Limit a business on flowweb.app to the site workspace",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "hosted",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-182"
+      ],
+      "description": "Daniel, 2026-12-14: a business on flowweb.app can be limited to the site workspace; Chargetech is the first client. Its people get only their site (playgrounds, propose, comment, ask for a change in plain words, approve a publish or an undo with a second factor), their members, their machine and settings. Flows, drafts, the Office and team, hunts, the email queue, build requests, Apps, the AI console and assistants, and Frequency links are refused by the database and by the hosted /v1, not only hidden. Migration 0018 adds fw_accounts.features ('full' by default, or 'site') and puts it into fw_can, the mirror read rule, fw_link_admin, the read rules for Frequency links, funnel events and build requests, and fw_set_account_app; fw_my_accounts returns it. Only fw_owners emails may call fw_set_account_features; the business's own owner may not. Limiting a business switches its Apps off and pauses its Frequency link. hosted/server/features.mjs holds the /v1 allow-list, api/v1.mjs answers 403 site_only for anything else and /session says the features. The web keeps the features in a small store: a site-only business sees Your site, Needs you and More with Settings, and every other address shows its site. The migration is applied to the shared Supabase project by Daniel, by hand.",
+      "acceptance": [
+        "A new business is 'full'; its owner and admin cannot change its features, and an fw_owners email can.",
+        "The owner and admin of a site-only business are refused flow controls, drafts, the email queue, team edits, build requests, switching an App on and the Frequency link, in the database.",
+        "Site requests, an approval with a second factor, members, invites, machines and the name still work for a site-only business.",
+        "A site-only business reads /sites, /status, /setup, /connections and /decision-cards from the mirror and nothing about flows.",
+        "api/v1.mjs answers 403 site_only for the assistants, build requests, Apps, flow requests and flow reads without asking the database, and still queues a site.propose.",
+        "A 'full' business, and a database without the migration yet, behave as before."
+      ],
+      "verify_probe": "pnpm probe hosted/site-only",
+      "files_hint": [
+        "hosted/supabase/migrations/0018_flowweb_feature_sets.sql",
+        "hosted/server/features.mjs",
+        "api/v1.mjs",
+        "packages/web/src/hosted/features.ts",
+        "packages/web/src/hosted/People.tsx",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/api/wire.ts",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/App.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-245.json",
+        "probes/hosted/site-only.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-14: limit a client business (Chargetech first) to the site workspace"
     }
   ]
 }
