@@ -2,6 +2,7 @@ import { api } from '../api/client';
 import { useLive } from '../api/live';
 import { useResource } from '../api/resource';
 import { stateOf } from '../flows/drafts';
+import { useSiteOnly } from '../hosted/features';
 
 /** The flows whose drafts land in the Inbox. FW-C-113: the email approval queue (S9) sits under the DMs. */
 export const INBOX_FLOWS = ['neighborhood-activation', 'email-queue'] as const;
@@ -17,7 +18,15 @@ export const INBOX_TITLES: Record<(typeof INBOX_FLOWS)[number], string> = {
  * the base flow that is not archived (a profile flow such as Coaches and Guides), under its own name.
  */
 export function useInboxFlows(): { key: string; title: string }[] {
-  const sup = useResource('supervisor', () => api.supervisor(), ['runs', 'cards']);
+  // FW-C-245: a site-only business has no flows, so it asks for none (the server would answer 403).
+  const siteOnly = useSiteOnly();
+  const sup = useResource(
+    siteOnly ? 'supervisor:none' : 'supervisor',
+    async () =>
+      siteOnly ? ({ flows: [] } as unknown as Awaited<ReturnType<typeof api.supervisor>>) : api.supervisor(),
+    ['runs', 'cards'],
+  );
+  if (siteOnly) return [];
   const copies = (sup.data?.flows ?? [])
     .filter((f) => f.copy_of === INBOX_FLOWS[0] && !f.archived)
     .map((f) => ({ key: f.key, title: `Drafts: ${f.name}` }));
@@ -30,6 +39,7 @@ export function useReadyMessages(): number | null {
     .map((f) => f.key)
     .join(',');
   const res = useResource(`inbox-ready:${keys}`, async () => {
+    if (!keys) return { data_as_of: new Date().toISOString(), ready: 0 };
     // A flow this fwd does not serve (an older build, a copy just removed) counts as no drafts, so one
     // missing flow never hides the rest.
     const got = await Promise.all(keys.split(',').map((f) => api.flowDrafts(f).catch(() => null)));
