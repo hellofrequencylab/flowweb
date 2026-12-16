@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { useResource } from '../api/resource';
 import { HOSTED, signedInEmail } from '../hosted/auth';
 import { FrequencyLinkPanel } from '../hosted/FrequencyLink';
+import { useSiteOnly } from '../hosted/features';
 import { AccountsPanel, MachinesPanel } from '../hosted/Machines';
 import { PeoplePanel } from '../hosted/People';
 import { AccentPicker } from '../shell/AccentPicker';
@@ -211,6 +212,8 @@ export function SettingsPage({
 }) {
   const policy = useResource('policy', api.policy);
   const [showPolicy, setShowPolicy] = useState(false);
+  // FW-C-245: a site-only business has no flows, assistants, Frequency link or build requests to set up.
+  const site = useSiteOnly();
   return (
     <>
       <PageHead
@@ -231,15 +234,19 @@ export function SettingsPage({
         </>
       )}
 
-      <AiSettings hosted={HOSTED} />
-      <VoiceSettings />
-      <KevinSettings />
-      <FunnelsSwitch />
-      <InterfaceSettings />
-      <ProjectSettings />
-      <ConnectionsSettings />
-      {HOSTED && <FrequencyLinkPanel />}
-      {HOSTED && <BuildRequests />}
+      {!site && (
+        <>
+          <AiSettings hosted={HOSTED} />
+          <VoiceSettings />
+          <KevinSettings />
+          <FunnelsSwitch />
+          <InterfaceSettings />
+          <ProjectSettings />
+          <ConnectionsSettings />
+          {HOSTED && <FrequencyLinkPanel />}
+          {HOSTED && <BuildRequests />}
+        </>
+      )}
 
       <Group id="sess-h" title="Session">
         <div className="panel">
