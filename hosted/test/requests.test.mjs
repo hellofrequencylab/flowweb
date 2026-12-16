@@ -100,6 +100,15 @@ test('hunts and do-not-contact become requests with only their own fields', () =
   assert.ok(requestOf('POST', `${F}/do-not-contact`, { email: 'a@b.c' }).error);
 });
 
+test('a do-not-contact sent from a copy lands on the shared list of its base flow (FW-C-248)', () => {
+  const body = { email: '@example.org', reason: 'They said no' };
+  for (const flow of ['neighborhood-activation--studios', 'neighborhood-activation']) {
+    const request = requestOf('POST', `/flows/${flow}/do-not-contact`, body);
+    assert.equal(request.kind, 'flow.block');
+    assert.deepEqual(fwdCallFor(request), { method: 'POST', path: '/flows/neighborhood-activation/do-not-contact', body });
+  }
+});
+
 test('a morning run time and people a day become requests, checked like fwd checks them (FW-C-063)', () => {
   const S = '/supervisor/flows/neighborhood-activation';
   const sch = requestOf('POST', `${S}/schedule`, { time: '05:30', days: 'daily', sneaky: 1 });

@@ -108,3 +108,13 @@ describe('mergeFindings', () => {
     expect(mergeFindings([declined], [raw], '2026-12-08', 30)[0]?.state).toBe('open');
   });
 });
+
+it('the error-log read never asks Vercel for more than the day the Pro plan keeps (FW-C-248)', async () => {
+  const { logWindow } = await import('../src/flows/site-improvement.ts');
+  expect(logWindow('24h')).toBe('23h');
+  expect(logWindow('2d')).toBe('23h');
+  expect(logWindow('nonsense')).toBe('23h');
+  expect(logWindow('23h')).toBe('23h');
+  expect(logWindow('6h')).toBe('6h');
+  expect(logWindow('90m')).toBe('90m');
+});

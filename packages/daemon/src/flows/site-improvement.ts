@@ -103,6 +103,17 @@ function readJson<T>(p: string): T | null {
   }
 }
 
+/**
+ * FW-C-248: Vercel keeps runtime logs for a day on the Pro plan and refuses a window that reaches past it
+ * ("outside what the plan keeps"), so the read never asks for more than 23 hours. A shorter window is kept.
+ */
+export function logWindow(since: string): string {
+  const m = /^(\d+)(m|h|d)$/.exec(since.trim());
+  if (!m) return '23h';
+  const minutes = Number(m[1]) * (m[2] === 'm' ? 1 : m[2] === 'h' ? 60 : 1440);
+  return minutes > 0 && minutes <= 23 * 60 ? since.trim() : '23h';
+}
+
 /** Groups error lines that differ only by ids, numbers or quoted values. */
 export function errorKey(message: string): string {
   return (message.split('\n')[0] ?? '')
@@ -338,7 +349,7 @@ async function pullErrors(
   }
   const bin = env.FW_VERCEL_CLI_BIN || 'vercel';
   const args = ['logs', '--project', e.project, '--scope', e.scope, '--environment', 'production'];
-  args.push('--query', 'level:error', '--since', e.since, '--json');
+  args.push('--query', 'level:error', '--since', logWindow(e.since), '--json');
   try {
     const res = await execArgv(bin, args, { env: { ...env, VERCEL_TOKEN: token }, timeoutMs: 120_000 });
     if (res.code !== 0) {
