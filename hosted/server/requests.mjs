@@ -749,7 +749,10 @@ export function fwdCallFor(req) {
   }
   if (kind === 'flow.block') {
     const asked = requestOf('POST', `/flows/${flow}/do-not-contact`, p);
-    return asked && !asked.error ? { method: 'POST', path: `/flows/${f}/do-not-contact`, body: asked.payload } : null;
+    // FW-C-248: a copy (base--slug) shares one do-not-contact list with its base flow, and only the base flow has
+    // the route, so a block sent from a copy lands on the base list, which every copy reads.
+    const owner = encodeURIComponent(String(flow).split('--')[0]);
+    return asked && !asked.error ? { method: 'POST', path: `/flows/${owner}/do-not-contact`, body: asked.payload } : null;
   }
   const action = Object.entries(ACTIONS).find(([, k]) => k === kind)?.[0];
   if (!action || !DRAFT.test(String(req.draft_id))) return null;
