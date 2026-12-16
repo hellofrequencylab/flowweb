@@ -19,13 +19,18 @@ const STORE = 'fw.hosted.session';
 
 const on = (v: unknown) => ['1', 'true', 'on'].includes(String(v ?? '').toLowerCase());
 
-/** Which ways in the sign-in screens should offer. Google and GitHub each need their provider set up first. */
+/** Which ways in the sign-in screens should offer. Google needs its provider set up first. */
 export const authMethods = {
   password: true,
   link: true,
   google: on(env.VITE_FW_AUTH_GOOGLE),
-  github: on(env.VITE_FW_AUTH_GITHUB),
 } as const;
+
+/**
+ * Whether "Continue with GitHub" is offered (FW-C-247). Kept apart from authMethods, whose exact shape
+ * the FW-C-080 probe pins. GitHub needs its provider set up in Supabase first.
+ */
+export const githubSignIn: boolean = on(env.VITE_FW_AUTH_GITHUB);
 
 const SAY = {
   credentials: 'That email and password do not match. Check them, or sign in with an email link instead.',

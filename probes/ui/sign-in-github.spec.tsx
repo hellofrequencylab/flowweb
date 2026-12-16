@@ -8,7 +8,8 @@ const SUPA = 'https://supa.example';
 const SITE = 'https://flowweb.example';
 
 type Auth = {
-  authMethods: { password: boolean; link: boolean; google: boolean; github: boolean };
+  authMethods: { password: boolean; link: boolean; google: boolean };
+  githubSignIn: boolean;
   githubUrl(): string;
   signInWithGitHub(): void;
   consumeRedirect(): { kind: 'signin' | 'recovery' | null; error: string | null };
@@ -34,13 +35,12 @@ afterEach(() => {
 });
 
 describe('GitHub sign-in (FW-C-247)', () => {
-  it('is off unless VITE_FW_AUTH_GITHUB is on, and leaves the other ways alone', async () => {
+  it('is off unless VITE_FW_AUTH_GITHUB is on, and leaves the other ways in exactly as they were', async () => {
     let a = await load();
-    expect(a.authMethods.github).toBe(false);
-    expect(a.authMethods.password).toBe(true);
+    expect(a.githubSignIn).toBe(false);
     a = await load({ VITE_FW_AUTH_GITHUB: '1' });
-    expect(a.authMethods.github).toBe(true);
-    expect(a.authMethods.google).toBe(false);
+    expect(a.githubSignIn).toBe(true);
+    expect(a.authMethods).toEqual({ password: true, link: true, google: false });
   });
 
   it('sends the person to Supabase with the github provider and back to this site', async () => {
@@ -65,7 +65,8 @@ describe('GitHub sign-in (FW-C-247)', () => {
       vi.resetModules();
       const go = vi.fn();
       vi.doMock('../../packages/web/src/hosted/auth', () => ({
-        authMethods: { password: true, link: true, google: false, github },
+        authMethods: { password: true, link: true, google: false },
+        githubSignIn: github,
         signInWithGitHub: go,
         signInWithGoogle: vi.fn(),
         signInWithPassword: vi.fn(async () => undefined),

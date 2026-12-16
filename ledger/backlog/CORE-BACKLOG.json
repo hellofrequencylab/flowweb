@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 243,
+    "row_count": 244,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 122
+    "new_core_rows": 123
   },
   "rows": [
     {
@@ -8623,6 +8623,39 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-12: keep me signed into flowweb"
+    },
+    {
+      "id": "FW-C-247",
+      "title": "Sign in to flowweb.app with GitHub",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-080"
+      ],
+      "description": "Daniel, 2026-12-16: \"github login\". The sign-in card offers \"Continue with GitHub\" beside Google when VITE_FW_AUTH_GITHUB is on. hosted/auth.ts gains githubUrl() and signInWithGitHub(), which send the person to Supabase Auth's authorize address with provider=github and back to this site, exactly as Google does. Supabase links a GitHub login to an existing login with the same verified email. The cancelled sign-in sentence no longer names Google. The GitHub OAuth app and the provider switch in the Supabase dashboard are Daniel's, by hand; no secret reaches the repo.",
+      "acceptance": [
+        "githubSignIn is true only when VITE_FW_AUTH_GITHUB is on; authMethods and the other ways in are unchanged.",
+        "githubUrl() is the Supabase authorize address with provider=github and redirect_to this site's front page.",
+        "A cancelled sign-in shows one of our own sentences, naming neither Google nor the link's text.",
+        "\"Continue with GitHub\" shows on the sign-in card only when it is on, and starts the GitHub sign-in."
+      ],
+      "verify_probe": "pnpm probe ui/sign-in-github",
+      "files_hint": [
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/home/HomePage.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-247.json",
+        "probes/ui/sign-in-github.mjs",
+        "probes/ui/sign-in-github.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-16: github login"
     }
   ]
 }

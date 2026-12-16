@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import {
   authMethods,
+  githubSignIn,
   sendLink,
   sendPasswordReset,
   setPassword,
@@ -428,7 +429,7 @@ function AccountCard({
                     Continue with Google
                   </button>
                 )}
-                {authMethods.github && (
+                {githubSignIn && (
                   <button
                     type="button"
                     className="btn home-alt-btn"
