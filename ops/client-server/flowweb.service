@@ -1,0 +1,36 @@
+# FW-C-246: fwd for one client business on its own small Linux server. See ops/client-server/README.md.
+# setup.sh fills in the placeholders (capitals between double underscores) and installs this as
+# /etc/systemd/system/flowweb.service:
+#   NODE_BIN     absolute path of a Node 22 binary (usually /usr/bin/node)
+#   SHOPIFY_BIN  absolute path of the pinned Shopify CLI
+# Never put a key, token or password here. fwd reads the store password from
+# /home/flowweb/.flowweb/creds/<handle> (mode 600), and `gh` keeps its own login for user flowweb.
+[Unit]
+Description=FlowWeb daemon (fwd) for one client business
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=flowweb
+Group=flowweb
+WorkingDirectory=/home/flowweb/flowweb
+Environment=FW_HOME=/home/flowweb/.flowweb
+# Site changes are kept as pull requests on GitHub, through the `gh` login of user flowweb.
+Environment=FW_GIT_HOST=gh
+Environment=FW_SITE_CLI_BIN=__SHOPIFY_BIN__
+Environment=PATH=/home/flowweb/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Add these only after `pnpm fw accounts check` says the sign-in works on this server:
+#Environment=FW_CLAUDE_AUTH=signin
+#Environment=FW_CODEX_AUTH=signin
+# The same program `pnpm fwd` runs, started directly so systemd's stop signal reaches it. fwd listens
+# on 127.0.0.1 only and refuses any other --host, so no port needs opening in the firewall.
+ExecStart=__NODE_BIN__ --import tsx packages/daemon/src/bin.ts --host 127.0.0.1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
