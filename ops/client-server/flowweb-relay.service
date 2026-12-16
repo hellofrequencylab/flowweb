@@ -1,0 +1,28 @@
+# FW-C-246: the relay that copies this server's fwd read data to flowweb.app. It only makes outbound
+# requests. See ops/client-server/README.md. setup.sh fills in the placeholders (capitals between
+# double underscores) and installs this as /etc/systemd/system/flowweb-relay.service:
+#   NODE_BIN  absolute path of a Node 22 binary
+#   LABEL     the name this server shows under Settings, Machines on the site (e.g. chargetech)
+# Never put the relay token here: the relay reads it from /home/flowweb/.flowweb/relay.token (mode 600).
+[Unit]
+Description=FlowWeb relay to flowweb.app for one client business
+After=network-online.target flowweb.service
+Wants=network-online.target flowweb.service
+
+[Service]
+Type=simple
+User=flowweb
+Group=flowweb
+WorkingDirectory=/home/flowweb/flowweb
+Environment=FW_HOME=/home/flowweb/.flowweb
+Environment=FW_RELAY_SITE=https://flowweb.app
+Environment=FW_RELAY_LABEL=__LABEL__
+ExecStart=__NODE_BIN__ hosted/relay/fw-relay.mjs
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
