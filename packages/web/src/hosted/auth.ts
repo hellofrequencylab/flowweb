@@ -2,8 +2,8 @@
  * Hosted mode only (VITE_FW_HOSTED=1): logins for flowweb.app through Supabase Auth's REST API.
  * Local fwd uses pairing instead and never loads this path.
  *
- * Ways in: email and password, a one-time email link, or Google (when VITE_FW_AUTH_GOOGLE is on),
- * plus a password reset. The access token is kept in localStorage (a static site has no server
+ * Ways in: email and password, a one-time email link, Google (when VITE_FW_AUTH_GOOGLE is on) or
+ * GitHub (when VITE_FW_AUTH_GITHUB is on), plus a password reset. The access token is kept in localStorage (a static site has no server
  * session) and sent as `Authorization: Bearer` to the hosted /v1. It is refreshed before it expires.
  *
  * Every message a person sees comes from SAY below, never from Supabase's text or from a link's
@@ -17,11 +17,14 @@ const URL_ = String(env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '');
 const KEY = String(env.VITE_SUPABASE_ANON_KEY ?? '');
 const STORE = 'fw.hosted.session';
 
-/** Which ways in the sign-in screens should offer. Google needs its provider set up first. */
+const on = (v: unknown) => ['1', 'true', 'on'].includes(String(v ?? '').toLowerCase());
+
+/** Which ways in the sign-in screens should offer. Google and GitHub each need their provider set up first. */
 export const authMethods = {
   password: true,
   link: true,
-  google: ['1', 'true', 'on'].includes(String(env.VITE_FW_AUTH_GOOGLE ?? '').toLowerCase()),
+  google: on(env.VITE_FW_AUTH_GOOGLE),
+  github: on(env.VITE_FW_AUTH_GITHUB),
 } as const;
 
 const SAY = {
@@ -32,7 +35,7 @@ const SAY = {
   email: 'That does not look like an email address.',
   slow: 'Too many tries in a row. Wait a minute, then try again.',
   expired: 'That link has expired or was already used. Ask for a new one.',
-  cancelled: 'Google sign-in was cancelled. Try again, or use your email.',
+  cancelled: 'That sign-in was cancelled. Try again, or use your email.',
   signedOut: 'Sign in first.',
   code: 'That code did not work. Wait for a new one in your authenticator app and try again.',
   failed: 'Something went wrong on our side. Try again in a moment.',
@@ -149,6 +152,18 @@ export function signInWithGoogle(): void {
   location.assign(googleUrl());
 }
 
+/**
+ * Where "Continue with GitHub" goes. Supabase asks GitHub for the person's verified email, so a GitHub
+ * login with the same email as an existing login lands in that same login, businesses and all.
+ */
+export function githubUrl(): string {
+  return `${URL_}/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(home())}`;
+}
+
+export function signInWithGitHub(): void {
+  location.assign(githubUrl());
+}
+
 /** Emails a link that lands as a 'recovery' redirect, where the screens ask for a new password. */
 export async function sendPasswordReset(email: string): Promise<void> {
   const res = await auth(`/recover?redirect_to=${encodeURIComponent(home())}`, { email: email.trim() });
@@ -170,7 +185,7 @@ const LINK_ERRORS: Record<string, string> = {
 };
 
 /**
- * Every emailed link and Google land on `/#access_token=...` (or `/#error=...`). Keeps the session,
+ * Every emailed link, Google and GitHub land on `/#access_token=...` (or `/#error=...`). Keeps the session,
  * cleans the URL, and says what landed: a password reset ('recovery'), any other sign-in, or nothing.
  */
 export function consumeRedirect(): { kind: 'signin' | 'recovery' | null; error: string | null } {
