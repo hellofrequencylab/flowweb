@@ -425,6 +425,8 @@ export interface WFlowCycleReport {
 export interface WSession {
   paired_at: string;
   device_label?: string | null;
+  /** Hosted only: the business on screen. `features` is 'site' for a site-only business (FW-C-245). */
+  account?: { features?: string } | null;
 }
 
 /** Hosted mirror only: GET /hosted/machines (not part of fwd's API). */
