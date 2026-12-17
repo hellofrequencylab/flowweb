@@ -8656,6 +8656,35 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-16: fix what the Office's first daily reports showed and close it out"
+    },
+    {
+      "id": "FW-C-249",
+      "title": "Let lead hunts reach the LA coast, the Inland Empire and Ventura County",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-17: 'I want to SATURATE so Cal with events', then 'Yes, all of it' on the SoCal saturation plan card in the thread 'Match lead finding to daily email sends'. A hunt's region must be one of the outreach flow's regions, and the shipped config had four (North County, Orange County, Temecula Valley, San Diego), so a hunt for Long Beach or Riverside was refused with 'region must be one of ...'. The config now adds three regions, each waiting (not opened): LA coast and Long Beach, Inland Empire, and Ventura County, with sub-areas and rough populations. Two daemon tests that pinned the region count now pin seven. No schema change, no migration. On the Mac: pull and restart fwd.",
+      "acceptance": [
+        "The shipped config names los-angeles-coast, inland-empire and ventura beside the four old regions and validates.",
+        "newHunt accepts a hunt for each new region with one of its sub-areas."
+      ],
+      "verify_probe": "pnpm probe flows/socal-regions",
+      "files_hint": [
+        "flows/neighborhood-activation/config.json",
+        "packages/daemon/test/neighborhood-activation.test.ts",
+        "packages/daemon/test/neighborhood-admin.test.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-249.json",
+        "probes/flows/socal-regions.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-17: saturate Southern California with events (decision card, Yes, all of it)"
     }
   ]
 }

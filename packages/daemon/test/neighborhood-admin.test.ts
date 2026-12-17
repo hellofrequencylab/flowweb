@@ -146,7 +146,7 @@ test('opening a bordering region (either side may list it) makes it active; a sa
   const c = structuredClone(cfg);
   c.activation.hosts_floor = 120;
   const out = adm.saveConfig(cfg, fresh(), c as unknown as Record<string, unknown>);
-  expect([out.config, out.summary]).toEqual([c, 'Saved the config (4 regions; hosts_floor 100 to 120).']);
+  expect([out.config, out.summary]).toEqual([c, 'Saved the config (7 regions; hosts_floor 100 to 120).']);
 });
 
 test('config validation accepts the shipped config and names every problem', () => {
