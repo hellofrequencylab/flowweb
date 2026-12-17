@@ -208,7 +208,15 @@ describe('plan and shipped definition', () => {
       expect(f.budget).toEqual(budget);
       const v = na.flowView(f.cfg, f.state, f.budget, f.stream, now);
       expect(v.placeholders).toEqual([]);
-      expect(v.territories.map((t) => t.status)).toEqual(['active', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting']);
+      expect(v.territories.map((t) => t.status)).toEqual([
+        'active',
+        'waiting',
+        'waiting',
+        'waiting',
+        'waiting',
+        'waiting',
+        'waiting',
+      ]);
       expect(v.steps.filter((s) => s.outward).map((s) => s.key)).toEqual(['send']);
     } finally {
       home.cleanup();
