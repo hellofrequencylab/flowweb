@@ -45,6 +45,23 @@
       {"id": "northern-sd", "name": "Northern neighborhoods", "population": 300000},
       {"id": "east-county", "name": "East County", "population": 330000},
       {"id": "south-bay", "name": "South Bay", "population": 380000}
+    ]},
+    {"id": "los-angeles-coast", "name": "LA coast and Long Beach", "order": 5, "lat": 33.9, "lng": -118.35, "borders": ["orange-county", "ventura"], "sub_areas": [
+      {"id": "santa-monica-venice", "name": "Santa Monica and Venice", "population": 130000},
+      {"id": "westside", "name": "Westside and Culver City", "population": 350000},
+      {"id": "south-bay-la", "name": "South Bay beach cities and Torrance", "population": 330000},
+      {"id": "long-beach", "name": "Long Beach", "population": 450000}
+    ]},
+    {"id": "inland-empire", "name": "Inland Empire", "order": 6, "lat": 34.0, "lng": -117.4, "borders": ["inland-north", "orange-county"], "sub_areas": [
+      {"id": "riverside", "name": "Riverside", "population": 320000},
+      {"id": "corona-norco", "name": "Corona, Norco and Eastvale", "population": 250000},
+      {"id": "ontario-rancho", "name": "Ontario, Rancho Cucamonga and Upland", "population": 450000},
+      {"id": "redlands-san-bernardino", "name": "Redlands and San Bernardino", "population": 300000}
+    ]},
+    {"id": "ventura", "name": "Ventura County", "order": 7, "lat": 34.27, "lng": -119.0, "borders": ["los-angeles-coast"], "sub_areas": [
+      {"id": "ventura-oxnard", "name": "Ventura and Oxnard", "population": 320000},
+      {"id": "thousand-oaks-camarillo", "name": "Thousand Oaks and Camarillo", "population": 200000},
+      {"id": "ojai", "name": "Ojai", "population": 8000}
     ]}
   ],
   "activation": {"hosts_floor": 100, "hosts_per_10k": 0.75, "events_per_host_14d": 1, "sub_area_share": 0.8, "channels_per_sub_area": 4, "wam_per_host": 10, "hold_weeks": 4, "upkeep_relapse_weeks": 2},
