@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 245,
+    "row_count": 246,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 123
+    "new_core_rows": 124
   },
   "rows": [
     {
@@ -8685,6 +8685,45 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-17: saturate Southern California with events (decision card, Yes, all of it)"
+    },
+    {
+      "id": "FW-C-250",
+      "title": "Keep a machine-readable reason on every thrown-out lead draft, and count them in the weekly review",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-17: about 3 of 4 drafts from the neighborhood-activation flows (the base flow and copies such as neighborhood-activation--studios) end rejected or gate_blocked, and a draft kept only status, rejected_at and sometimes a held text, so the hunts could not learn which finds get thrown out. A reject (the draft.reject request the relay drains, the API, the CLI or the UI) now stores reject_reason on the draft: the Owner's note, else the given reason, else the code of the hold or gate that held it (the part of held before ':', or the first gate block), else 'unspecified'; and reject_code, one of no_email, no_person_name, off_fit (bars, breweries, wineries, churches), not_local, already_contacted, already_on_frequency, do_not_contact, event_passed, duplicate, hard_rule, owner_declined, other. A gate_blocked draft shows its gate code the same way, and an older rejected draft has its code worked out when listed. The reject route and the site's draft.reject request accept a reject code as reason (the four skip reasons still count in Today's skips) and an optional note of up to 500 characters; any other reason is still refused. Drafts retired because their event passed keep event_passed. The weekly review writes rejects (rejected and gate_blocked drafts of the last 7 days, by code) into review.json and adds one learning line naming the codes, which reaches the hunt agent through learnings.json; the review summary carries rejects too. Draft files are not a contract, so no Tier 0 change, no schema change, no migration. On the Mac: pull, restart fwd and the relay.",
+      "acceptance": [
+        "A reject with a reason code, with a note, or with nothing keeps reject_reason and reject_code on the draft, and the drafts list shows them.",
+        "A gate_blocked draft lists its first gate code as reject_reason and its reject_code.",
+        "The weekly review counts the last 7 days of rejected and gate_blocked drafts by reject_code and names them in a learning line.",
+        "The site passes a reject's reason code and note on to fwd; an unknown reason is still refused."
+      ],
+      "verify_probe": "pnpm probe flows/reject-reasons",
+      "files_hint": [
+        "packages/daemon/src/flows/reject-reasons.ts",
+        "packages/daemon/src/overseer/drafts.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/flows/past-events.ts",
+        "packages/daemon/src/flows/review.ts",
+        "packages/daemon/src/flows/review-summary.ts",
+        "packages/daemon/test/reject-reasons.test.ts",
+        "packages/daemon/test/copilot-drafts.test.ts",
+        "hosted/server/requests.mjs",
+        "hosted/test/requests.test.mjs",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-250.json",
+        "probes/flows/reject-reasons.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-17: let the hunts learn which kinds of finds get thrown out"
     }
   ]
 }

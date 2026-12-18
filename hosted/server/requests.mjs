@@ -32,6 +32,11 @@ const HUNT_FIELDS = ['name', 'looking_for', 'region', 'areas', 'links', 'every_d
 const SITE_STOPS = ['draft', 'copilot'];
 const OUTCOMES = ['sent', 'replied', 'declined'];
 const SKIP_REASONS = ['wrong_niche', 'not_local', 'not_a_fit', 'on_frequency'];
+/** FW-C-250: a reject may also name one of fwd's reject codes (packages/daemon/src/flows/reject-reasons.ts). */
+const REJECT_CODES = ['no_email', 'no_person_name', 'off_fit', 'already_contacted', 'already_on_frequency',
+  'do_not_contact', 'event_passed', 'duplicate', 'hard_rule', 'owner_declined', 'other'];
+const REJECT_REASONS = [...SKIP_REASONS, ...REJECT_CODES];
+const MAX_REJECT_NOTE = 500;
 /** FW-C-095: the email sender's settings, checked as fwd and senders/email.mjs check them. Never a password. */
 const SENDER_SECRET = /password|secret|token|^pass$/i;
 const SENDER_BOX = /^[a-z][a-z0-9_]{0,19}$/;
@@ -289,10 +294,17 @@ export function draftRequestOf(method, path, body) {
     if (!OUTCOMES.includes(b.outcome)) return { error: `outcome must be one of ${OUTCOMES.join(', ')}` };
     payload.outcome = b.outcome;
   }
-  // FW-C-105: a skip from Today carries its reason to fwd.
+  // FW-C-105: a skip from Today carries its reason to fwd. FW-C-250: so does a reject code, and a note in
+  // the Owner's words; fwd keeps them on the draft so the hunts learn what gets thrown out.
   if (action === 'reject' && b.reason !== undefined) {
-    if (!SKIP_REASONS.includes(b.reason)) return { error: `reason must be one of ${SKIP_REASONS.join(', ')}` };
+    if (!REJECT_REASONS.includes(b.reason)) return { error: `reason must be one of ${REJECT_REASONS.join(', ')}` };
     payload.reason = b.reason;
+  }
+  if (action === 'reject' && b.note !== undefined) {
+    const note = text(b.note);
+    if (!note || note.length > MAX_REJECT_NOTE) return { error: `a note is 1 to ${MAX_REJECT_NOTE} characters` };
+    if (looksLikeSecret(note)) return { error: 'that note looks like a secret' };
+    payload.note = note;
   }
   return { kind: ACTIONS[action], flow, draft_id: draftId, payload };
 }
@@ -768,8 +780,11 @@ export function fwdCallFor(req) {
           ? OUTCOMES.includes(p.outcome)
             ? { outcome: p.outcome }
             : null
-          : action === 'reject' && SKIP_REASONS.includes(p.reason)
-            ? { reason: p.reason }
+          : action === 'reject'
+            ? {
+                ...(REJECT_REASONS.includes(p.reason) ? { reason: p.reason } : {}),
+                ...(typeof p.note === 'string' && p.note.length <= MAX_REJECT_NOTE ? { note: p.note } : {}),
+              }
             : {};
   if (!body) return null;
   return {

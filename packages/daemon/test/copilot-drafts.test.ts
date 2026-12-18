@@ -79,6 +79,19 @@ test('a rejected draft is never handed off, and a handed-off draft cannot be rej
   expect(t.outbox()).toEqual(['b.json']);
 });
 
+test('FW-C-250: a rejected draft keeps why, and the list shows it', () => {
+  const t = setup('copilot');
+  t.put('a');
+  t.put('b', { held: 'needs_owner: At copilot every item waits for the Owner.' });
+  expect(rejectDraft({ ...t.o, id: 'a', reason: 'Only a contact form, no email' })).toMatchObject({
+    reject_reason: 'Only a contact form, no email',
+    reject_code: 'no_email',
+  });
+  rejectDraft({ ...t.o, id: 'b' });
+  const b = listDrafts(REPO_ROOT, t.o.fwHome, KEY).find((d) => d.id === 'b');
+  expect(b).toMatchObject({ reject_reason: 'needs_owner', reject_code: 'owner_declined' });
+});
+
 test('templates, lead-less drafts and unknown channels are refused with their reason', () => {
   const t = setup('copilot');
   t.put('tpl', { lead_id: 'template:host' });

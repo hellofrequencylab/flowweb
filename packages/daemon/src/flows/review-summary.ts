@@ -5,6 +5,7 @@
 // learnings. Plain code, read only: it never changes a hunt, a cap or the dial.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { RejectCounts } from './reject-reasons.ts';
 
 /** Sent drafts a value needs before it is named best or worst. */
 export const MIN_SENT = 8;
@@ -47,6 +48,8 @@ export type ReviewSummary = {
   totals: Totals;
   dimensions: DimensionSummary[];
   learnings: string[];
+  /** FW-C-250: drafts thrown out in the 7 days before the review, by reject_code; null before FW-C-250. */
+  rejects: RejectCounts | null;
 };
 
 type Doc = Record<string, unknown>;
@@ -182,6 +185,7 @@ export function reviewSummary(fwHome: string, flow: string): ReviewSummary {
       totals: ZERO,
       dimensions: [],
       learnings: [],
+      rejects: null,
     };
   const sc = isObj(raw.scorecard) ? raw.scorecard : {};
   const by = (isObj(sc.by) ? sc.by : {}) as Partial<Record<DimensionKey, ValueCard[]>>;
@@ -200,5 +204,6 @@ export function reviewSummary(fwHome: string, flow: string): ReviewSummary {
     totals,
     dimensions,
     learnings,
+    rejects: isObj(raw.rejects) ? (raw.rejects as RejectCounts) : null,
   };
 }

@@ -689,7 +689,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         return assignFlowOwner(writer, key, { team, role });
       },
       approveDraft: (key, id) => approveDraft({ writer, repoRoot: REPO_ROOT, fwHome, flow: key, id }),
-      rejectDraft: (key, id) => rejectDraft({ repoRoot: REPO_ROOT, fwHome, flow: key, id }),
+      rejectDraft: (key, id, reason) => rejectDraft({ repoRoot: REPO_ROOT, fwHome, flow: key, id, reason }),
       batchApprove: (key, draftIds) =>
         batchApprove({ writer, repoRoot: REPO_ROOT, fwHome, flow: key, draftIds }),
       rewriteDraft: (key, id, body) =>

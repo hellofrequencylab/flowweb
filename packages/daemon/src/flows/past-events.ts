@@ -76,6 +76,9 @@ export function retirePastDrafts(o: {
           rejected_at: at,
           retired: why,
           held: `${why}: ${WORDS[why]}`,
+          // FW-C-250: why it was thrown out, for the weekly review's count.
+          reject_reason: why,
+          reject_code: 'event_passed',
         });
         retired.push(doc.id);
         for (const k of [str(doc.to), str(doc.contact_url)]) if (k) freed.add(k.toLowerCase());
