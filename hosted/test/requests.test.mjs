@@ -579,3 +579,13 @@ test("a to-do can be run now by its seat's agent, on its own or as it is made (F
   for (const task of [{ id: 't-abc123', run: false }, { id: 't-abc123', run: true, done: true }, { id: 't-abc123', run: true, remove: true }])
     assert.ok(requestOf('POST', route, { task }).error, JSON.stringify(task));
 });
+
+test('FW-C-250: a reject carries a skip reason or reject code and a note to fwd', () => {
+  const r = draftRequestOf('POST', `${P}/reject`, { reason: 'no_email', note: ' Only a contact form ' });
+  assert.deepEqual(r.payload, { reason: 'no_email', note: 'Only a contact form' });
+  assert.deepEqual(fwdCallFor(r).body, { reason: 'no_email', note: 'Only a contact form' });
+  assert.equal(draftRequestOf('POST', `${P}/reject`, { reason: 'not_local' }).payload.reason, 'not_local');
+  assert.ok(draftRequestOf('POST', `${P}/reject`, { reason: 'meh' }).error);
+  assert.ok(draftRequestOf('POST', `${P}/reject`, { note: 'x'.repeat(501) }).error);
+  assert.ok(draftRequestOf('POST', `${P}/reject`, { note: '  ' }).error);
+});

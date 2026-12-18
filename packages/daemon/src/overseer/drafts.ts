@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFile
 import { join } from 'node:path';
 import type { Writer } from '@fw/eventlog';
 import { dncMatch, doNotContactList } from '../flows/opt-out.ts';
+import { type RejectCode, rejectFields, rejectView } from '../flows/reject-reasons.ts';
 import { keepEdit } from '../flows/voice-note.ts';
 import { flowRef } from './copies.ts';
 import { handOff, SupervisorError, shippedFlows } from './index.ts';
@@ -22,6 +23,9 @@ export interface DraftView {
   created_at: string | null;
   approved_at?: string;
   rejected_at?: string;
+  /** FW-C-250: why a rejected or gate_blocked draft was thrown out, and that reason folded into a fixed code. */
+  reject_reason?: string;
+  reject_code?: RejectCode;
   edited_at?: string;
   /** FW-C-054: the draft id in Frequency's slug form; every flowweb link in the body carries it. */
   tag?: string;
@@ -101,6 +105,7 @@ function view(doc: Record<string, unknown>): DraftView {
       : {}),
     ...(sourceOf(doc) ? { source_url: sourceOf(doc) as string } : {}),
     ...(contactOf(doc) ? { contact_url: contactOf(doc) as string } : {}),
+    ...(rejectView(doc) ?? {}),
   };
 }
 
@@ -178,13 +183,23 @@ export function approveDraft(o: {
   return view(next);
 }
 
-/** Marks one draft rejected; a draft already handed off cannot be taken back. */
-export function rejectDraft(o: { repoRoot: string; fwHome: string; flow: string; id: string }): DraftView {
+/**
+ * Marks one draft rejected; a draft already handed off cannot be taken back. FW-C-250: it keeps why, the
+ * Owner's reason when given, else the code of the hold or gate that held it, else 'unspecified'.
+ */
+export function rejectDraft(o: {
+  repoRoot: string;
+  fwHome: string;
+  flow: string;
+  id: string;
+  reason?: string | null | undefined;
+}): DraftView {
   const { path, doc } = load(o.repoRoot, o.fwHome, o.flow, o.id);
   if (doc.status === 'rejected') return view(doc);
   if (doc.status === 'handed_off')
     throw conflict('handed_off', 'This draft is already in the outbox and cannot be taken back.');
-  const next = { ...doc, status: 'rejected', rejected_at: new Date().toISOString() };
+  const at = new Date().toISOString();
+  const next = { ...doc, status: 'rejected', rejected_at: at, ...rejectFields(doc, o.reason) };
   save(path, next);
   return view(next);
 }

@@ -86,7 +86,8 @@ test("the duty's run is given the briefing and the Owner's notes, and waits on t
   const { path, w } = home();
   setDuty(w, 'main', 'cfo', {
     name: 'Check AI spend and subscriptions',
-    time: '06:00',
+    // 00:00 so the duty is due whatever hour CI runs at: at 06:00 this failed every run before 06:00 local.
+    time: '00:00',
     notes: 'ChatGPT plan, monthly',
   });
   w.run(

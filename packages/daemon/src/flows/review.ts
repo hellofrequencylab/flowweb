@@ -13,6 +13,7 @@ import { confirmHash, ENGINES, readSettings, supervisorView } from '../overseer/
 import { type Hunt, loadHunts, MAX_SENDS, saveHunts } from './hunts.ts';
 import { FLOW_KEY } from './neighborhood-activation.ts';
 import { appendAdminLog, writeJsonAtomic } from './neighborhood-admin.ts';
+import { type RejectCounts, rejectCounts, rejectLearning } from './reject-reasons.ts';
 import { dimensionsOf, type ReviewBreakdown } from './review-summary.ts';
 
 /** Sent drafts with no response before a hunt is paused. */
@@ -62,6 +63,8 @@ export type Review = {
   scorecard: { hunts: HuntCard[]; pooled_rate: number | null } & Partial<ReviewBreakdown>;
   shifts: Shift[];
   learnings: string[];
+  /** FW-C-250: drafts thrown out in the last 7 days (rejected, and gate_blocked), by reject_code. */
+  rejects?: RejectCounts;
 };
 
 export class ReviewError extends Error {
@@ -328,12 +331,15 @@ export function runReview(o: {
       applyShift(home, s, now);
       s.status = 'applied';
     }
+  const rejects = rejectCounts(drafts, now);
+  const thrown = rejectLearning(rejects);
   const review: Review = {
     at,
     auto_apply: auto,
     scorecard: { hunts: cards, pooled_rate: pooled, ...dimensionsOf(hunts, drafts, rows) },
     shifts,
-    learnings: learningsOf(cards, pooled),
+    learnings: [...learningsOf(cards, pooled), ...(thrown ? [thrown] : [])],
+    rejects,
   };
   writeJsonAtomic(reviewPath(home), review);
   return review;

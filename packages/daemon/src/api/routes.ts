@@ -22,6 +22,7 @@ import * as outcomes from '../flows/outcomes.ts';
 import * as paidAds from '../flows/paid-ads.ts';
 import * as adsPull from '../flows/paid-ads-ga4.ts';
 import { listProfiles } from '../flows/profiles.ts';
+import { isRejectCode, MAX_REJECT_NOTE } from '../flows/reject-reasons.ts';
 import { ReplyError, type ReplyResult } from '../flows/reply-helper.ts';
 import * as review from '../flows/review.ts';
 import { decideProposal, proposalsOf } from '../flows/review-proposals.ts';
@@ -189,7 +190,7 @@ export interface SupervisorControls {
   inFlight?(): Record<string, number>;
   /** FW-C-046: the Owner approves or rejects one cycle draft. */
   approveDraft?(key: string, id: string): DraftView;
-  rejectDraft?(key: string, id: string): DraftView;
+  rejectDraft?(key: string, id: string, reason?: string): DraftView;
   /** FW-C-104: the Owner approves a batch of email sequence touches for the sender. */
   batchApprove?(key: string, draftIds: unknown): BatchResult;
   /** FW-C-051: a proposal from the flow's engine; the draft is not changed. */
@@ -1218,18 +1219,34 @@ export function buildRouter(deps: ApiDeps): Router {
       const act = action === 'approve' ? c?.approveDraft : c?.rejectDraft;
       if (!c || !act)
         throw new ApiError(501, 'not_implemented', 'this fwd does not host the Copilot controls');
-      // FW-C-105: a skip from Today rejects with a reason, recorded for the weekly review.
-      const reason =
-        action === 'reject' && req.headers['content-type'] ? (await readJsonBody(req)).reason : undefined;
-      if (reason !== undefined && !isSkipReason(reason))
+      // FW-C-105: a skip from Today rejects with a reason, recorded for the weekly review. FW-C-250: the
+      // reason may also be a reject code, and a note says why in the Owner's words; the draft keeps both.
+      const b = action === 'reject' && req.headers['content-type'] ? await readJsonBody(req) : {};
+      const { reason, note } = b as { reason?: unknown; note?: unknown };
+      if (reason !== undefined && !isSkipReason(reason) && !isRejectCode(reason))
         throw new ApiError(
           400,
           'validation_failed',
-          'reason must be wrong_niche, not_local, not_a_fit or on_frequency',
+          'reason must be wrong_niche, not_local, not_a_fit, on_frequency or a reject code',
+        );
+      if (note !== undefined && (typeof note !== 'string' || note.length > MAX_REJECT_NOTE))
+        throw new ApiError(
+          400,
+          'validation_failed',
+          `note must be text of at most ${MAX_REJECT_NOTE} characters`,
         );
       try {
-        const data = act.call(c, params.key ?? '', params.id ?? '');
-        if (reason !== undefined)
+        const why = (typeof note === 'string' && note.trim()) || (reason as string | undefined);
+        const data =
+          action === 'reject' && why
+            ? (c.rejectDraft as NonNullable<typeof c.rejectDraft>).call(
+                c,
+                params.key ?? '',
+                params.id ?? '',
+                why,
+              )
+            : act.call(c, params.key ?? '', params.id ?? '');
+        if (isSkipReason(reason))
           recordSkip({ fwHome: deps.fwHome, flow: params.key ?? '', draftId: params.id ?? '', reason });
         return env(() => ({ data }));
       } catch (e) {
