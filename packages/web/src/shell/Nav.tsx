@@ -1,8 +1,9 @@
 import { HOSTED } from '../hosted/auth';
+import { useSiteOnly } from '../hosted/features';
 import { useWaiting } from '../table/waiting';
 import { Icon, type IconName } from '../ui-kit/Icon';
 import { Link, useRouter } from './router';
-import { tabOf } from './routes';
+import { routeOf, tabOf } from './routes';
 
 type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean; tab?: string };
 // FW-C-227: the Office is the hub and holds the team; its tab keeps the old '/team' key so /team stays lit.
@@ -17,8 +18,16 @@ const ITEMS: NavItem[] = [
   ...(HOSTED ? [APPS] : []),
 ];
 
+// FW-C-245: a site-only business has its site and what needs it, nothing else.
+const SITE: NavItem = { to: '/site', label: 'Your site', short: 'Your site', icon: 'external' };
+const SITE_ITEMS: NavItem[] = [SITE, ITEMS[1]];
+
 const active = (path: string, item: NavItem) =>
-  item.to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === (item.tab ?? item.to);
+  item === SITE
+    ? routeOf(path) === 'site'
+    : item.to === '/runs'
+      ? path === '/runs' || path.startsWith('/runs/')
+      : tabOf(path) === (item.tab ?? item.to);
 
 /** Saffron count of what waits on the Owner: open decisions plus ready messages. Hidden when not known. */
 function Count() {
@@ -35,10 +44,11 @@ function Count() {
 /** Nav pills in the top bar (desktop and tablet). */
 export function TopNav() {
   const { loc } = useRouter();
+  const items = useSiteOnly() ? SITE_ITEMS : ITEMS;
   return (
     <nav className="topnav" aria-label="Main">
       <ul>
-        {ITEMS.map((i) => (
+        {items.map((i) => (
           <li key={i.to}>
             <Link
               to={i.to}
@@ -62,15 +72,15 @@ export function TopNav() {
 /** Phone navigation keeps Team visible, alongside Apps on the hosted site. */
 export function BottomNav() {
   const { loc } = useRouter();
+  const site = useSiteOnly();
   const tabs: NavItem[] = [
-    ...ITEMS.slice(0, 2),
-    TEAM,
-    ...(HOSTED ? [APPS] : []),
+    ...(site ? SITE_ITEMS : [...ITEMS.slice(0, 2), TEAM, ...(HOSTED ? [APPS] : [])]),
     { to: '/more', label: 'More', short: 'More', icon: 'more' },
   ];
-  const moreActive =
-    tabOf(loc.path) === '/hood' ||
-    ['/settings', '/setup', '/more', '/site'].some((p) => loc.path.startsWith(p));
+  const moreActive = site
+    ? ['settings', 'more'].includes(routeOf(loc.path) ?? '')
+    : tabOf(loc.path) === '/hood' ||
+      ['/settings', '/setup', '/more', '/site'].some((p) => loc.path.startsWith(p));
   return (
     <nav
       className="bottomnav"
@@ -99,7 +109,8 @@ export function BottomNav() {
 }
 
 export function MorePage() {
-  const items: { to: string; label: string; desc: string; icon: IconName }[] = [
+  const site = useSiteOnly();
+  const all: { to: string; label: string; desc: string; icon: IconName }[] = [
     { to: '/runs', label: 'Runs and results', desc: 'Completed and current work', icon: 'runs' },
     { to: '/ledger', label: 'Logs', desc: 'The record of work', icon: 'logs' },
     { to: '/projects', label: 'Projects', desc: 'Projects your agents work on', icon: 'file' },
@@ -135,6 +146,7 @@ export function MorePage() {
       icon: 'settings',
     },
   ];
+  const items = site ? all.filter((i) => i.to === '/settings') : all;
   return (
     <>
       <header className="page-head">
