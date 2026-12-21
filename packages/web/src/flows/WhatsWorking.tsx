@@ -67,6 +67,9 @@ function Notes({ s }: { s: ReviewSummary }) {
 }
 
 function Body({ s }: { s: ReviewSummary }) {
+  // FW-C-252: copies show this panel too; an answer of another shape says so instead of breaking the page.
+  if (s.state !== 'none' && (!s.totals || !Array.isArray(s.dimensions) || !Array.isArray(s.learnings)))
+    return <p className="muted">The weekly review answered in a shape this page does not read.</p>;
   if (s.state === 'none')
     return (
       <p className="muted">

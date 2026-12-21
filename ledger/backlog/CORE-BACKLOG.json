@@ -8913,6 +8913,7 @@
         "packages/web/src/flows/FlowParts.tsx",
         "packages/web/src/flows/ActivationPage.tsx",
         "packages/web/src/flows/FlowCopyPage.tsx",
+        "packages/web/src/flows/WhatsWorking.tsx",
         "packages/web/src/table/TablePage.tsx",
         "packages/web/src/table/waiting.ts",
         "packages/web/src/ui-kit/base.css",
