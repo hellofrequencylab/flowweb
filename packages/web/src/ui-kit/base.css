@@ -2082,6 +2082,17 @@ dialog .kill-card {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* FW-C-251: Settings bands and the jump row above them. */
+.settings-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+.settings-band {
+  margin: var(--space-9) 0 0;
+  scroll-margin-top: var(--space-9);
+}
 .settings-group {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);

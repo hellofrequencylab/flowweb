@@ -75,6 +75,26 @@ export function positionOf(f: SupervisorFlow, c: Counts | null | undefined): Pos
   return { at, state: at === 0 ? 'quiet' : 'held', word: flowSpec(f).word };
 }
 
+/**
+ * FW-C-251: Home's one status line, as on a customer's Your site page: working, or the one thing to do.
+ * Null while fwd has not answered, so the page never claims a state it has not seen.
+ */
+export function homeLine(s: Supervisor | null, c: DraftCounts | null, cards: number | null): string | null {
+  if (!s) return null;
+  if (s.kill_switch) return 'Everything is stopped.';
+  if (s.paused) return 'Your flows are paused.';
+  const broken = s.flows.filter((f) => positionOf(f, c?.byFlow[f.key]).state === 'problem').length;
+  if (broken > 0) return `${broken} flow${broken === 1 ? ' needs' : 's need'} a fix.`;
+  if (!c || cards == null) return null;
+  const ready = Object.values(c.byFlow).reduce((n, x) => n + (x?.ready ?? 0), 0);
+  const waiting = ready + cards;
+  const on = s.flows.filter((f) => f.enabled).length;
+  const head = `${on} flow${on === 1 ? '' : 's'} on.`;
+  return waiting > 0
+    ? `${head} ${waiting === 1 ? '1 thing waits' : `${waiting} things wait`} for you.`
+    : `${head} Nothing needs you.`;
+}
+
 const hueOf = (i: number): Hue => hueAt(i);
 /** fwd sends null for a cap that is not set: never crash on it. */
 const money = (n: number | null | undefined) =>
@@ -124,7 +144,7 @@ export function FlowsHome() {
     <div className="flows-home">
       <PageHead
         script={greeting(now)}
-        title={`Here is your ${dayPart}.`}
+        title={homeLine(s, c, status ? status.cards_open : null) ?? `Here is your ${dayPart}.`}
         aside={
           <Figures
             label="Right now"
@@ -249,8 +269,7 @@ function WorkflowOrbits({
   return (
     <>
       <fieldset className="workflow-supervisor" aria-label={`Supervisor: ${word.word}`}>
-        <span>Supervisor</span>
-        <strong>{stale ? 'Unknown' : word.word}</strong>
+        <span>Supervisor</span> <strong>{stale ? 'Unknown' : word.word}</strong>{' '}
         <span>
           {stale ? 'Last known ' : ''}
           {s.running} of {s.max_concurrent} running

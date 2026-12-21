@@ -202,6 +202,39 @@ function LookAndFeel() {
   );
 }
 
+/** FW-C-251: Settings in a few named bands, so each setting has one obvious home. */
+const BANDS = (hosted: boolean, site: boolean): [string, string][] => [
+  ['band-safety', 'Safety'],
+  ['band-account', hosted ? 'Account and team' : 'This browser'],
+  ...(site
+    ? []
+    : ([
+        ['band-ai', 'AI and voice'],
+        ['band-connections', 'Connections'],
+      ] as [string, string][])),
+  ['band-look', 'Look'],
+];
+
+function Band({ id, title }: { id: string; title: string }) {
+  return (
+    <p id={id} className="overline settings-band">
+      {title}
+    </p>
+  );
+}
+
+function SettingsJump({ hosted, site }: { hosted: boolean; site: boolean }) {
+  return (
+    <nav className="settings-jump" aria-label="Settings sections">
+      {BANDS(hosted, site).map(([id, label]) => (
+        <a key={id} href={`#${id}`} className="nav-pill">
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 export function SettingsPage({
   pairedAt,
   onSignedOut,
@@ -222,56 +255,12 @@ export function SettingsPage({
         lede="Choose how FlowWeb looks, connects, and asks for your attention."
       />
 
+      <SettingsJump hosted={HOSTED} site={site} />
+
+      <Band id="band-safety" title="Safety" />
       <Group id="kill-h" title="Kill switch" desc="Also in the top bar, and Ctrl+Shift+. anywhere.">
         <KillControl />
       </Group>
-
-      {HOSTED && (
-        <>
-          <AccountsPanel />
-          <MachinesPanel />
-          <PeoplePanel />
-        </>
-      )}
-
-      {!site && (
-        <>
-          <AiSettings hosted={HOSTED} />
-          <VoiceSettings />
-          <KevinSettings />
-          <FunnelsSwitch />
-          <InterfaceSettings />
-          <ProjectSettings />
-          <ConnectionsSettings />
-          {HOSTED && <FrequencyLinkPanel />}
-          {HOSTED && <BuildRequests />}
-        </>
-      )}
-
-      <Group id="sess-h" title="Session">
-        <div className="panel">
-          <p>
-            {HOSTED
-              ? `Signed in as ${signedInEmail() ?? 'the owner'} since ${when(pairedAt)}.`
-              : `This browser has been paired since ${when(pairedAt)}.`}
-          </p>
-          <button
-            type="button"
-            className="btn"
-            onClick={async () => {
-              try {
-                await api.signOut();
-              } finally {
-                onSignedOut();
-              }
-            }}
-          >
-            <Icon name="log-out" /> Sign out
-          </button>
-        </div>
-      </Group>
-
-      <LookAndFeel />
 
       <Group id="pol-h" title="Policy" desc="Locked. Human-only; edit the file, not this page.">
         <div className="panel">
@@ -311,6 +300,57 @@ export function SettingsPage({
           </ResourceView>
         </div>
       </Group>
+
+      <Band id="band-account" title={HOSTED ? 'Account and team' : 'This browser'} />
+      {HOSTED && (
+        <>
+          <AccountsPanel />
+          <MachinesPanel />
+          <PeoplePanel />
+        </>
+      )}
+      <Group id="sess-h" title="Session">
+        <div className="panel">
+          <p>
+            {HOSTED
+              ? `Signed in as ${signedInEmail() ?? 'the owner'} since ${when(pairedAt)}.`
+              : `This browser has been paired since ${when(pairedAt)}.`}
+          </p>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              try {
+                await api.signOut();
+              } finally {
+                onSignedOut();
+              }
+            }}
+          >
+            <Icon name="log-out" /> Sign out
+          </button>
+        </div>
+      </Group>
+
+      {!site && (
+        <>
+          <Band id="band-ai" title="AI and voice" />
+          <AiSettings hosted={HOSTED} />
+          <VoiceSettings />
+          <KevinSettings />
+
+          <Band id="band-connections" title="Connections" />
+          <ProjectSettings />
+          <ConnectionsSettings />
+          <FunnelsSwitch />
+          {HOSTED && <FrequencyLinkPanel />}
+          {HOSTED && <BuildRequests />}
+        </>
+      )}
+
+      <Band id="band-look" title="Look" />
+      {!site && <InterfaceSettings />}
+      <LookAndFeel />
     </>
   );
 }
