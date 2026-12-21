@@ -12,5 +12,5 @@ export {
   loadCoreClientFactory,
   type ProviderDecl,
 } from './client.ts';
-export { COMMANDS, helpText, main } from './main.ts';
+export { aliasOf, COMMANDS, EVERYDAY, helpText, main, shortHelpText } from './main.ts';
 export { EXIT, exitCodeFor, type Io, invocationCwd, POLICY_CODES, toCliError } from './output.ts';

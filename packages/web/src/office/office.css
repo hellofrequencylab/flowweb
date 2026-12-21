@@ -857,6 +857,10 @@ button.station:focus-visible {
 .office-views {
   margin-left: auto;
 }
+/* FW-C-253: To-dos is one place; this smaller switch picks how its list is drawn. */
+.office-shapes {
+  margin-left: auto;
+}
 .office-list,
 .office-cal,
 .office-people {

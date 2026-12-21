@@ -68,7 +68,11 @@ afterEach(() => {
 const show = () => render(<LiveProvider><OfficePage /></LiveProvider>);
 const room = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}:`) });
 
-const pick = (view: string) => fireEvent.click(screen.getByRole('radio', { name: view }));
+const pick = (view: string) => {
+  // FW-C-253: List, Board, Calendar and People are ways to show the To-dos place.
+  if (!screen.queryByRole('radio', { name: view })) fireEvent.click(screen.getByRole('radio', { name: 'To-dos' }));
+  fireEvent.click(screen.getByRole('radio', { name: view }));
+};
 const sent = (url: string) => posts.filter((p) => p.url === url).map((p) => p.body);
 
 describe('To-dos in the Office (FW-C-228)', () => {

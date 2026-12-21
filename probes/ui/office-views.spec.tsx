@@ -65,13 +65,19 @@ afterEach(() => {
 const show = () => render(<LiveProvider><OfficePage /></LiveProvider>);
 const room = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}:`) });
 
-const pick = (view: string) => fireEvent.click(screen.getByRole('radio', { name: view }));
+const pick = (view: string) => {
+  // FW-C-253: List, Board, Calendar and People are ways to show the To-dos place.
+  if (!screen.queryByRole('radio', { name: view })) fireEvent.click(screen.getByRole('radio', { name: 'To-dos' }));
+  fireEvent.click(screen.getByRole('radio', { name: view }));
+};
 
 describe('Office views (FW-C-225)', () => {
   it('switches to a list grouped by state, and a row opens its department on that item', async () => {
     show();
     await waitFor(() => room('Marketing'));
-    for (const v of ['Office', 'List', 'Board', 'Calendar', 'People']) expect(screen.getByRole('radio', { name: v })).toBeTruthy();
+    for (const v of ['Office', 'To-dos', 'Team']) expect(screen.getByRole('radio', { name: v })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'To-dos' }));
+    for (const v of ['List', 'Board', 'Calendar', 'People']) expect(screen.getByRole('radio', { name: v })).toBeTruthy();
     pick('List');
     const list = screen.getByRole('region', { name: 'All work' });
     for (const g of ['Waiting on you', 'In progress', 'Up next', 'Done today']) expect(within(list).getByText(g)).toBeTruthy();

@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 251,
+    "row_count": 252,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 129
+    "new_core_rows": 130
   },
   "rows": [
     {
@@ -8926,6 +8926,51 @@
         "probes/flows/draft-editor-clean.spec.tsx",
         "probes/ui/inbox.mjs",
         "probes/ui/inbox.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+    },
+    {
+      "id": "FW-C-253",
+      "title": "Less to learn: three Office places, three setup steps, a short fw help and fw flow",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-252"
+      ],
+      "description": "Daniel, 2026-12-21, the full simplify pass (plan https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, 'Build out every recommendation'): cut what a person has to learn, as the customer Your site page does. The Office switch goes from seven views to three places: Office (the floor), To-dos and Team. To-dos is one place shown as List, Board, Calendar or People through a second small switch. The Projects view leaves the Office (projects stay under More, Under the hood); an old ?view=projects address opens the floor. Get started shows three steps instead of six: Connect the AI (the machine and sign-in checks), Pick a project (project and brief) and Turn on a first flow; each ticks only when every fw setup check under it is true and shows the first open check's fix. The live-site link becomes an extra under the steps. fwd and fw setup keep their six checks, so the CLI contract does not change. On the command line, `fw` and `fw help` print ten everyday commands and point at `fw help all`, which prints every command (fw --help still prints all of them); `fw flow ...` is `fw supervisor ...` and a bare `fw flow` is `fw supervisor status`. The office-hub, office-views, office-staff, office-seats and office-todos probes now pick the To-dos place before its List, Board, Calendar or People shape, and office-hub expects three places (Owner yes on the plan card).",
+      "acceptance": [
+        "The Office switch has Office, To-dos and Team, To-dos shows as List, Board, Calendar or People, and there is no Projects view.",
+        "Get started shows three steps built from the six fw setup checks, the next one marked with its fix.",
+        "fw help lists at most ten everyday commands, each a real command, and fw help all lists every command.",
+        "fw flow answers exactly as fw supervisor status does."
+      ],
+      "verify_probe": "pnpm probe ui/less-to-learn",
+      "files_hint": [
+        "packages/web/src/office/Views.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/setup/SetupPage.tsx",
+        "packages/cli/src/main.ts",
+        "packages/cli/src/index.ts",
+        "packages/cli/test/main.test.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-253.json",
+        "probes/ui/less-to-learn.mjs",
+        "probes/ui/less-to-learn.spec.tsx",
+        "probes/ui/office-hub.mjs",
+        "probes/ui/office-hub.spec.tsx",
+        "probes/ui/office-views.mjs",
+        "probes/ui/office-views.spec.tsx",
+        "probes/ui/office-staff.spec.tsx",
+        "probes/ui/office-seats.spec.tsx",
+        "probes/ui/office-todos.spec.tsx",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"

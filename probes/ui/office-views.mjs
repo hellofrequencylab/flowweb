@@ -6,7 +6,7 @@
 // web token check.
 //
 // Proves, in order:
-//   1. The Office has a view switch (Office, List, Board, Calendar, People); List groups every item by state
+//   1. The Office has a view switch (Office, To-dos, Team) and To-dos shows as List, Board, Calendar or People; List groups every item by state
 //      and tapping a row opens its department with that item's panel.
 //   2. Board shows Up next, In progress, Waiting on you and Done today across the whole business.
 //   3. Calendar lays out the week with today marked, puts each flow's schedule on its days (weekdays only
