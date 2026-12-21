@@ -2082,6 +2082,24 @@ dialog .kill-card {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* FW-C-252: where each part of a flow's page starts. */
+.flow-part-mark {
+  display: block;
+  height: 0;
+  scroll-margin-top: var(--space-9);
+}
+/* FW-C-252: Undo after a skip, above the draft viewer. */
+.inbox-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-raised, var(--bg-subtle));
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
 /* FW-C-251: Settings bands and the jump row above them. */
 .settings-jump {
   display: flex;

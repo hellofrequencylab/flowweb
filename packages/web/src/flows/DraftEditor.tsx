@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { FlowDraft } from '../api/types';
 import { Button } from '../ui-kit/Button';
@@ -19,6 +19,7 @@ export function DraftEditor({
   sender = false,
   onChanged,
   onSent,
+  onSkipped,
 }: {
   flow: string;
   draft: FlowDraft;
@@ -27,7 +28,16 @@ export function DraftEditor({
   onChanged: () => void;
   /** FW-C-163: called once the draft is marked sent, so the inbox can open the next one. */
   onSent?: () => void;
+  /** FW-C-252: called once the draft is skipped, so the inbox can offer Undo. */
+  onSkipped?: (d: FlowDraft) => void;
 }) {
+  const askRef = useRef<HTMLDivElement>(null);
+  /** FW-C-252: Change means "say what to change": it opens the assistant's ask box. */
+  const change = () => {
+    const box = askRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+    box?.scrollIntoView({ block: 'nearest' });
+    box?.focus();
+  };
   const locked = draft.status === 'handed_off';
   const emailQueue = flow === 'email-queue';
   const [mode, setMode] = useState<Mode>('view');
@@ -96,9 +106,12 @@ export function DraftEditor({
 
   const reject = () =>
     act(
-      'Rejecting.',
+      'Skipping.',
       (q) => api.draftChange(flow, draft.id, 'reject', {}, q),
-      () => onChanged(),
+      () => {
+        onSkipped?.(draft);
+        onChanged();
+      },
     );
 
   const mark = (outcome: 'sent' | 'replied' | 'declined', label: string) =>
@@ -259,6 +272,11 @@ export function DraftEditor({
               <Button onClick={start} disabledReason={why}>
                 <Icon name="pencil" size={15} /> Edit
               </Button>
+              {!locked && (
+                <Button onClick={change} disabledReason={why} title="Say in your own words what to change">
+                  <Icon name="sparkles" size={15} /> Change
+                </Button>
+              )}
             </>
           ) : (
             <>
@@ -297,8 +315,13 @@ export function DraftEditor({
               </Button>
             )}
             {draft.status !== 'rejected' && (
-              <Button variant="quiet" onClick={reject} disabledReason={why}>
-                Reject
+              <Button
+                variant="quiet"
+                onClick={reject}
+                disabledReason={why}
+                title="Take it off the list. You can undo it."
+              >
+                Skip
               </Button>
             )}
           </div>
@@ -381,18 +404,20 @@ export function DraftEditor({
       )}
 
       {!emailQueue && !locked && (
-        <DraftAssistant
-          flow={flow}
-          draft={draft}
-          current={mode === 'edit' ? { subject, body } : { subject: draft.subject ?? '', body: draft.body }}
-          blocked={busy}
-          onText={(t) => {
-            setSubject(t.subject);
-            setBody(t.body);
-            setNote(null);
-            setMode('edit');
-          }}
-        />
+        <div ref={askRef}>
+          <DraftAssistant
+            flow={flow}
+            draft={draft}
+            current={mode === 'edit' ? { subject, body } : { subject: draft.subject ?? '', body: draft.body }}
+            blocked={busy}
+            onText={(t) => {
+              setSubject(t.subject);
+              setBody(t.body);
+              setNote(null);
+              setMode('edit');
+            }}
+          />
+        </div>
       )}
 
       {!emailQueue && draft.status !== 'rejected' && (

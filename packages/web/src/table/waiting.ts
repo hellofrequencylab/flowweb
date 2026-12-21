@@ -30,7 +30,11 @@ export function useInboxFlows(): { key: string; title: string }[] {
   const copies = (sup.data?.flows ?? [])
     .filter((f) => f.copy_of === INBOX_FLOWS[0] && !f.archived)
     .map((f) => ({ key: f.key, title: `Drafts: ${f.name}` }));
-  return [...INBOX_FLOWS.map((key) => ({ key: key as string, title: INBOX_TITLES[key] })), ...copies];
+  // FW-C-252: the base flow's drafts carry its name too, so every line in the queue says whose drafts they are.
+  const base = (sup.data?.flows ?? []).find((f) => f.key === INBOX_FLOWS[0]);
+  const title = (key: (typeof INBOX_FLOWS)[number]) =>
+    key === INBOX_FLOWS[0] && base ? `Drafts: ${base.name}` : INBOX_TITLES[key];
+  return [...INBOX_FLOWS.map((key) => ({ key: key as string, title: title(key) })), ...copies];
 }
 
 /** Drafts ready to check and send: no blanks left, not sent, not handled. Null until fwd answers. */

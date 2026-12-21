@@ -954,7 +954,7 @@ export const api = {
   draftChange<T = V.FlowDraft>(
     flow: string,
     id: string,
-    action: 'edit' | 'reject' | 'rewrite' | 'mark' | 'approve',
+    action: 'edit' | 'reject' | 'rewrite' | 'mark' | 'approve' | 'restore',
     body: Record<string, string>,
     onQueued?: () => void,
   ): Promise<T> {

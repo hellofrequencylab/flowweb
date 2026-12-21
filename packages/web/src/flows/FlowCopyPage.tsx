@@ -6,10 +6,12 @@ import { PageHead } from '../ui-kit/page';
 import { DraftsInbox } from './DraftsInbox';
 import { FlowControls } from './FlowControls';
 import { FlowHero } from './FlowHero';
+import { FlowParts, PartMark } from './FlowParts';
 import { LeadHunts } from './LeadHunts';
 import { ReplyHelper } from './ReplyHelper';
 import { TargetingEditor } from './TargetingEditor';
 import { Today } from './Today';
+import { WhatsWorking } from './WhatsWorking';
 
 export const isCopyKey = (key: string | undefined): key is string => !!key && key.indexOf('--') > 0;
 
@@ -28,13 +30,19 @@ export function FlowCopyPage({ flow }: { flow: string }) {
           'Finds people for one Frequency profile and drafts a note to each. You read, edit and send every one.'
         }
       />
+      <FlowParts />
+      <PartMark id="flow-now" />
       <FlowHero flowKey={flow} />
       <div className="flow-ctl">
         <FlowControls only={flow} />
       </div>
       <div className="stack flows-page">
         <Today flow={flow} />
+        <PartMark id="flow-drafts" />
         <DraftsInbox flow={flow} />
+        <PartMark id="flow-results" />
+        <WhatsWorking flow={flow} />
+        <PartMark id="flow-tune" />
         <TargetingEditor flow={flow} />
         <LeadHunts regions={regions} flow={flow} />
         <ReplyHelper flow={flow} />
