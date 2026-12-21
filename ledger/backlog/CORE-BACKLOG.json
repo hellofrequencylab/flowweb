@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 249,
+    "row_count": 250,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 127
+    "new_core_rows": 128
   },
   "rows": [
     {
@@ -8835,6 +8835,49 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-17: let the hunts learn which kinds of finds get thrown out"
+    },
+    {
+      "id": "FW-C-251",
+      "title": "Give FlowWeb four clear places: Home, Needs you, Office and More",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-245"
+      ],
+      "description": "Daniel, 2026-12-21: 'Let's do a full pass on FlowWeb. Clarify and simplify all the functions', using what the ChargeTech customer version taught (plan: https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, approved on a card). The nav had drifted through three sets of names and the More page repeated three of its own tabs. The nav is now Home, Needs you, Office and More on the top bar and the phone bar alike (plus Apps on flowweb.app; a site-only business keeps Your site, Needs you and More). Results leave the nav: the runs page sits under the hood with logs, projects and spend. More links four places: Your site, Under the hood, Get started and Settings. Home's title is one status line, like a customer's Your site page: stopped, paused, a flow that needs a fix, or how many flows are on and how many things wait. Settings open with a jump row over named bands: Safety (kill switch, policy), Account and team or This browser, AI and voice, Connections, Look. Every old address still opens its page. The two nav probes that pinned older names (ui/clear-nav, ui/flows-home, Owner yes on the card) now check these places, and the flows-home draft fixtures carry an address as FW-C-172 requires. Web only: no schema change, no migration.",
+      "acceptance": [
+        "The top nav and the phone bar are Home, Needs you, Office and More, and old addresses light the right one.",
+        "More links exactly Your site, Under the hood, Get started and Settings; no tab repeats one of them.",
+        "Home's title says one thing: stopped, paused, a flow that needs a fix, or flows on and what waits; nothing before fwd answers.",
+        "Settings opens with a jump row over Safety, Account, AI and voice, Connections and Look, in that order.",
+        "The runs page shows under the hood with its tabs."
+      ],
+      "verify_probe": "pnpm probe ui/simple-places",
+      "files_hint": [
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/CommandMenu.tsx",
+        "packages/web/src/flows/FlowsHome.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/test/deep-water-command.test.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-251.json",
+        "probes/ui/simple-places.mjs",
+        "probes/ui/simple-places.spec.tsx",
+        "probes/ui/clear-nav.mjs",
+        "probes/ui/clear-nav.spec.tsx",
+        "probes/ui/flows-home.mjs",
+        "probes/ui/flows-home.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
     }
   ]
 }

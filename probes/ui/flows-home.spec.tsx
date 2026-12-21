@@ -60,6 +60,8 @@ const draft = (id: string, over: Record<string, unknown> = {}) => ({
   body: `Hi Front Porch Gallery, note ${id}.`,
   status: 'waiting_for_owner',
   created_at: NOW,
+  // FW-C-172: a draft is Ready only with a way to reach the person.
+  to: `owner-${id}@example.com`,
   ...over,
 });
 
@@ -148,19 +150,25 @@ function wrap(ui: React.ReactNode, path = '/') {
 const hrefs = (el: HTMLElement) => within(el).getAllByRole('link').map((a) => a.getAttribute('href'));
 
 describe('the site is built around flows and the Supervisor running them', () => {
-  it('the top nav is Flows, Needs you and Under the hood; the phone bar is Flows, Needs you and More', () => {
+  // FW-C-251: the nav is the four places, Home first.
+  it('the top nav and the phone bar are Home, Needs you, Office and More', () => {
     stubFwd();
     const top = wrap(<TopNav />);
     const nav = within(top.container).getByRole('navigation', { name: 'Main' });
-    expect(hrefs(nav)).toEqual(['/', '/inbox', '/hood']);
+    expect(hrefs(nav)).toEqual(['/', '/inbox', '/office', '/more']);
     const words = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent ?? '');
-    ['Flows', 'Needs you', 'Under the hood'].forEach((w, i) => expect(words[i]).toContain(w));
-    for (const old of ['Today', 'Growth', 'Inbox']) expect(words.join(' ')).not.toContain(old);
+    ['Home', 'Needs you', 'Office', 'More'].forEach((w, i) => expect(words[i]).toContain(w));
+    for (const old of ['Today', 'Growth', 'Inbox', 'Results']) expect(words.join(' ')).not.toContain(old);
     top.unmount();
     const bottom = wrap(<BottomNav />);
-    expect(hrefs(within(bottom.container).getByRole('navigation', { name: 'Main' }))).toEqual(['/', '/inbox', '/more']);
+    expect(hrefs(within(bottom.container).getByRole('navigation', { name: 'Main' }))).toEqual([
+      '/',
+      '/inbox',
+      '/office',
+      '/more',
+    ]);
   });
 
   it('each flow has its own address under /flows, and old addresses still open a page under the Flows tab', () => {
