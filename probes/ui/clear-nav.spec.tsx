@@ -1,4 +1,4 @@
-// The component checks for FW-C-067; run by probes/ui/clear-nav.mjs (not on its own). Tier 0.
+// The component checks for FW-C-067, brought to the four places of FW-C-251; run by probes/ui/clear-nav.mjs (not on its own). Tier 0.
 // fwd is stood in by a fetch stub that answers every route with an empty envelope.
 import { cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,15 +42,15 @@ const current = (el: HTMLElement) =>
     .map((a) => a.getAttribute('href'));
 
 describe('one clear nav', () => {
-  it('the top nav is Today, Inbox, Growth and Under the hood, in that order', () => {
+  it('the top nav is Home, Needs you, Office and More, in that order', () => {
     const { container } = at('/', <TopNav />);
     const nav = within(container).getByRole('navigation', { name: 'Main' });
-    expect(hrefs(nav)).toEqual(['/', '/inbox', '/growth', '/hood']);
+    expect(hrefs(nav)).toEqual(['/', '/inbox', '/office', '/more']);
     const words = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent ?? '');
-    ['Today', 'Inbox', 'Growth', 'Under the hood'].forEach((w, i) => expect(words[i]).toContain(w));
-    for (const old of ['Console', 'Sign-offs', 'Logs', 'Runs', 'Spend', 'Flows'])
+    ['Home', 'Needs you', 'Office', 'More'].forEach((w, i) => expect(words[i]).toContain(w));
+    for (const old of ['Console', 'Sign-offs', 'Logs', 'Runs', 'Spend', 'Flows', 'Results', 'Growth', 'Today'])
       expect(words.join(' ')).not.toContain(old);
   });
 
@@ -58,14 +58,18 @@ describe('one clear nav', () => {
     const cases: [string, string][] = [
       ['/table', '/inbox'],
       ['/inbox', '/inbox'],
-      ['/flows', '/growth'],
-      ['/growth', '/growth'],
-      ['/hood', '/hood'],
-      ['/ledger', '/hood'],
-      ['/ledger/lr_FWC019', '/hood'],
-      ['/runs', '/hood'],
-      ['/spend', '/hood'],
-      ['/projects', '/hood'],
+      ['/flows', '/'],
+      ['/growth', '/'],
+      ['/flows/paid-ads', '/'],
+      ['/team', '/office'],
+      ['/hood', '/more'],
+      ['/ledger', '/more'],
+      ['/ledger/lr_FWC019', '/more'],
+      ['/runs', '/more'],
+      ['/spend', '/more'],
+      ['/projects', '/more'],
+      ['/settings', '/more'],
+      ['/site', '/more'],
     ];
     for (const [path, tab] of cases) {
       const { container, unmount } = at(path, <TopNav />);
@@ -74,18 +78,17 @@ describe('one clear nav', () => {
     }
   });
 
-  it('the phone tab bar is Today, Inbox, Growth and More, and More holds the rest', () => {
+  it('the phone tab bar is the same four places, and More holds four links, none repeated', () => {
     const { container, unmount } = at('/', <BottomNav />);
     expect(hrefs(within(container).getByRole('navigation', { name: 'Main' }))).toEqual([
       '/',
       '/inbox',
-      '/growth',
+      '/office',
       '/more',
     ]);
     unmount();
     const page = at('/more', <MorePage />);
-    const more = hrefs(page.container);
-    for (const to of ['/hood', '/setup', '/settings']) expect(more).toContain(to);
+    expect(hrefs(page.container)).toEqual(['/site', '/hood', '/setup', '/settings']);
   });
 
   it('Under the hood has tabs for Logs, Runs, Projects and Spend', () => {
@@ -105,7 +108,7 @@ describe('one clear nav', () => {
       '/inbox': 'inbox',
       '/table': 'inbox',
       '/growth': 'growth',
-      '/flows': 'growth',
+      '/flows': 'today',
       '/hood': 'logs',
       '/ledger': 'logs',
       '/runs': 'runs',

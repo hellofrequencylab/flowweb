@@ -1,6 +1,6 @@
 // The component checks for FW-C-068; run by probes/ui/inbox.mjs (not on its own). Tier 0.
 // fwd is stood in by a fetch stub that answers each route with fwd's envelope.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveProvider } from '../../packages/web/src/api/live';
 import { TopNav } from '../../packages/web/src/shell/Nav';
@@ -102,10 +102,12 @@ describe('one Inbox', () => {
   it('holds the messages to send and the decisions, on one page', async () => {
     stubFwd([CARD], [...READY, ...OTHER]);
     at('/inbox', <TablePage />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Inbox');
+    // FW-C-251: the page is called Needs you; a flow's messages open beside the queue when it is picked.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Needs you');
     const messages = await screen.findByRole('region', { name: /Messages to send/ });
-    const list = await within(messages).findByRole('listbox', { name: 'All drafts' });
-    expect(within(list).getAllByRole('option').length).toBe(4);
+    fireEvent.click((await within(messages).findAllByRole('button', { name: /Drafts/ }))[0]);
+    const list = await screen.findByRole('listbox', { name: 'All drafts', hidden: true });
+    expect(within(list).getAllByRole('option', { hidden: true }).length).toBe(4);
     const decisions = screen.getByRole('region', { name: /Decisions/ });
     await waitFor(() => expect(decisions.textContent).toContain('Open Orange County next?'));
   });
@@ -136,6 +138,7 @@ describe('one Inbox', () => {
     const decisions = await screen.findByRole('region', { name: /Decisions/ });
     await waitFor(() => expect(decisions.textContent).toMatch(/No decisions waiting/));
     const messages = screen.getByRole('region', { name: /Messages to send/ });
-    expect(await within(messages).findByRole('listbox', { name: 'All drafts' })).toBeTruthy();
+    fireEvent.click((await within(messages).findAllByRole('button', { name: /Drafts/ }))[0]);
+    expect(await screen.findByRole('listbox', { name: 'All drafts', hidden: true })).toBeTruthy();
   });
 });

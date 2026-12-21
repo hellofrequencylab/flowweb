@@ -81,12 +81,13 @@ describe('a clean drafts editor', () => {
     expect(within(viewer()).getByRole('heading', { name: 'Newest ready note' })).toBeTruthy();
   });
 
-  it('puts Copy, Edit, Approve and Reject in one action bar before the message', async () => {
+  // FW-C-252: Reject reads Skip (Undo brings it back) and Change opens the ask box.
+  it('puts Copy, Edit, Change, Approve and Skip in one action bar before the message', async () => {
     await open();
     const bar = within(viewer()).getByRole('toolbar', { name: 'Draft actions' });
     const got = names(bar);
-    for (const n of ['Copy', 'Edit', 'Approve', 'Reject']) expect(got).toContain(n);
-    const order = ['Copy', 'Edit', 'Approve', 'Reject'].map((n) => got.indexOf(n));
+    for (const n of ['Copy', 'Edit', 'Change', 'Approve', 'Skip']) expect(got).toContain(n);
+    const order = ['Copy', 'Edit', 'Change', 'Approve', 'Skip'].map((n) => got.indexOf(n));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const body = within(viewer()).getByText(/the newest note/);
     expect(bar.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

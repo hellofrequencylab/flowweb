@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 246,
+    "row_count": 252,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 124
+    "new_core_rows": 130
   },
   "rows": [
     {
@@ -8625,6 +8625,117 @@
       "origin": "Owner request 2026-12-12: keep me signed into flowweb"
     },
     {
+      "id": "FW-C-245",
+      "title": "Limit a business on flowweb.app to the site workspace",
+      "core_milestone": "C3",
+      "phase": 3,
+      "epic": "C3.1 Safe workspaces",
+      "priority": "P1",
+      "size": "L",
+      "lane": "hosted",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-182"
+      ],
+      "description": "Daniel, 2026-12-14: a business on flowweb.app can be limited to the site workspace; Chargetech is the first client. Its people get only their site (playgrounds, propose, comment, ask for a change in plain words, approve a publish or an undo with a second factor), their members, their machine and settings. Flows, drafts, the Office and team, hunts, the email queue, build requests, Apps, the AI console and assistants, and Frequency links are refused by the database and by the hosted /v1, not only hidden. Migration 0018 adds fw_accounts.features ('full' by default, or 'site') and puts it into fw_can, the mirror read rule, fw_link_admin, the read rules for Frequency links, funnel events and build requests, and fw_set_account_app; fw_my_accounts returns it. Only fw_owners emails may call fw_set_account_features; the business's own owner may not. Limiting a business switches its Apps off and pauses its Frequency link. hosted/server/features.mjs holds the /v1 allow-list, api/v1.mjs answers 403 site_only for anything else and /session says the features. The web keeps the features in a small store: a site-only business sees Your site, Needs you and More with Settings, and every other address shows its site. The migration is applied to the shared Supabase project by Daniel, by hand. After review, migration 0019 also makes Writers Block need a 'full' business (so a business limited by hand cannot write through it) and limits a site-only business's request history to site.* requests; Needs you asks for no flow drafts in site-only mode.",
+      "acceptance": [
+        "A new business is 'full'; its owner and admin cannot change its features, and an fw_owners email can.",
+        "The owner and admin of a site-only business are refused flow controls, drafts, the email queue, team edits, build requests, switching an App on and the Frequency link, in the database.",
+        "Site requests, an approval with a second factor, members, invites, machines and the name still work for a site-only business.",
+        "A site-only business reads /sites, /status, /setup, /connections and /decision-cards from the mirror and nothing about flows.",
+        "api/v1.mjs answers 403 site_only for the assistants, build requests, Apps, flow requests and flow reads without asking the database, and still queues a site.propose.",
+        "A 'full' business, and a database without the migration yet, behave as before."
+      ],
+      "verify_probe": "pnpm probe hosted/site-only",
+      "files_hint": [
+        "hosted/supabase/migrations/0018_flowweb_feature_sets.sql",
+        "hosted/supabase/migrations/0019_flowweb_feature_sets_tighten.sql",
+        "hosted/server/features.mjs",
+        "api/v1.mjs",
+        "packages/web/src/hosted/features.ts",
+        "packages/web/src/hosted/People.tsx",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/api/wire.ts",
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/routes.ts",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/App.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-245.json",
+        "probes/hosted/site-only.mjs",
+        "probes/MANIFEST.sha256",
+        "packages/web/src/table/waiting.ts"
+      ],
+      "origin": "Owner request 2026-12-14: limit a client business (Chargetech first) to the site workspace"
+    },
+    {
+      "id": "FW-C-246",
+      "title": "Run a client's FlowWeb on its own small server",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.4 Operability",
+      "priority": "P1",
+      "size": "L",
+      "lane": "devex",
+      "agent_suitability": "pair",
+      "gate": "owner-approval",
+      "depends_on": [
+        "FW-C-029",
+        "FW-C-176"
+      ],
+      "description": "Daniel, 2026-12-14: a client business should run its own FlowWeb engine (fwd plus the relay) on a small always-on Linux server, so it never depends on his Mac and its data never sits with his other businesses. Chargetech, a Shopify store, is the first. The plan existed only as prose. This row turns it into files someone can run, under ops/client-server/: two systemd service files (fwd and the relay, both as the user flowweb, restarted always, no secret in either), a setup script that is safe to run again and never handles a secret, and a plain-English runbook with a check list. Names come from the code, not the plan: fwd reads FW_HOME, FW_GIT_HOST and FW_SITE_CLI_BIN; the relay reads FW_HOME, FW_RELAY_SITE and FW_RELAY_LABEL and takes its token from FW_HOME/relay.token; a credential file is FW_HOME/creds/crd_<handle>. No product code changes. Nothing here creates a server, an account or a token, or touches a store.",
+      "acceptance": [
+        "Both service files run as a user that is not root, restart always and hold no secret; every variable they set is one the code reads.",
+        "fwd is started on 127.0.0.1 only and the firewall the script sets up allows SSH and nothing else.",
+        "The setup script parses, never reads, traces or prints a secret, and fills in every placeholder in the service files.",
+        "The runbook makes each secret file with install -m 600 /dev/null and an editor, never echo, and ends with a list of checks that the server works."
+      ],
+      "verify_probe": "pnpm probe ops/client-server",
+      "files_hint": [
+        "ops/client-server/",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-246.json",
+        "probes/ops/client-server.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-14: a client runs its own FlowWeb server"
+    },
+    {
+      "id": "FW-C-247",
+      "title": "Sign in to flowweb.app with GitHub",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-080"
+      ],
+      "description": "Daniel, 2026-12-16: \"github login\". The sign-in card offers \"Continue with GitHub\" beside Google when VITE_FW_AUTH_GITHUB is on. hosted/auth.ts gains githubUrl() and signInWithGitHub(), which send the person to Supabase Auth's authorize address with provider=github and back to this site, exactly as Google does. Supabase links a GitHub login to an existing login with the same verified email. The cancelled sign-in sentence no longer names Google. The GitHub OAuth app and the provider switch in the Supabase dashboard are Daniel's, by hand; no secret reaches the repo.",
+      "acceptance": [
+        "githubSignIn is true only when VITE_FW_AUTH_GITHUB is on; authMethods and the other ways in are unchanged.",
+        "githubUrl() is the Supabase authorize address with provider=github and redirect_to this site's front page.",
+        "A cancelled sign-in shows one of our own sentences, naming neither Google nor the link's text.",
+        "\"Continue with GitHub\" shows on the sign-in card only when it is on, and starts the GitHub sign-in."
+      ],
+      "verify_probe": "pnpm probe ui/sign-in-github",
+      "files_hint": [
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/home/HomePage.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-247.json",
+        "probes/ui/sign-in-github.mjs",
+        "probes/ui/sign-in-github.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-16: github login"
+    },
+    {
       "id": "FW-C-248",
       "title": "Let a do-not-contact from a flow copy land, and keep the site error read inside what Vercel keeps",
       "core_milestone": "C2",
@@ -8724,6 +8835,145 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-17: let the hunts learn which kinds of finds get thrown out"
+    },
+    {
+      "id": "FW-C-251",
+      "title": "Give FlowWeb four clear places: Home, Needs you, Office and More",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-245"
+      ],
+      "description": "Daniel, 2026-12-21: 'Let's do a full pass on FlowWeb. Clarify and simplify all the functions', using what the ChargeTech customer version taught (plan: https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, approved on a card). The nav had drifted through three sets of names and the More page repeated three of its own tabs. The nav is now Home, Needs you, Office and More on the top bar and the phone bar alike (plus Apps on flowweb.app; a site-only business keeps Your site, Needs you and More). Results leave the nav: the runs page sits under the hood with logs, projects and spend. More links four places: Your site, Under the hood, Get started and Settings. Home's title is one status line, like a customer's Your site page: stopped, paused, a flow that needs a fix, or how many flows are on and how many things wait. Settings open with a jump row over named bands: Safety (kill switch, policy), Account and team or This browser, AI and voice, Connections, Look. Every old address still opens its page. The two nav probes that pinned older names (ui/clear-nav, ui/flows-home, Owner yes on the card) now check these places, and the flows-home draft fixtures carry an address as FW-C-172 requires. Web only: no schema change, no migration.",
+      "acceptance": [
+        "The top nav and the phone bar are Home, Needs you, Office and More, and old addresses light the right one.",
+        "More links exactly Your site, Under the hood, Get started and Settings; no tab repeats one of them.",
+        "Home's title says one thing: stopped, paused, a flow that needs a fix, or flows on and what waits; nothing before fwd answers.",
+        "Settings opens with a jump row over Safety, Account, AI and voice, Connections and Look, in that order.",
+        "The runs page shows under the hood with its tabs."
+      ],
+      "verify_probe": "pnpm probe ui/simple-places",
+      "files_hint": [
+        "packages/web/src/shell/Nav.tsx",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/src/shell/CommandMenu.tsx",
+        "packages/web/src/flows/FlowsHome.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/test/deep-water-command.test.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-251.json",
+        "probes/ui/simple-places.mjs",
+        "probes/ui/simple-places.spec.tsx",
+        "probes/ui/clear-nav.mjs",
+        "probes/ui/clear-nav.spec.tsx",
+        "probes/ui/flows-home.mjs",
+        "probes/ui/flows-home.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+    },
+    {
+      "id": "FW-C-252",
+      "title": "One way to say yes: Change, Skip and Undo on every draft, site changes in Needs you, one flow page shape",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P1",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-251"
+      ],
+      "description": "Daniel, 2026-12-21, the full simplify pass (plan https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, 'Build out every recommendation'): give FlowWeb the customer Your site pattern of ask, preview, approve, undo. A draft's toolbar now reads Copy, Edit, Change, Approve (or Copy and send), Skip. Change opens the draft assistant's ask box, so a change is said in words. Skip replaces Reject, and the inbox then shows 'Skipped <who>' with Undo. Undo is a new fwd route, POST /v1/supervisor/flows/{key}/drafts/{id}/restore, which puts a rejected draft back to waiting_for_owner without its reject fields; a gate-blocked or do-not-contact draft is refused (409). The site asks for it through flow.edit with payload { draft_restore }, so there is no new request kind and no migration; the relay sends it to the route. Needs you lists open site proposals in a 'Site changes' queue that opens Your site. The base flow's drafts in the queue carry the flow's name. Every flow page, base and copies, opens with the same four parts (Now, Drafts, Results, Tune) and a jump row; the base flow's targeting, hunts, reply helper and event intake move under Tune, and copies gain the What's working results. The Inbox probe (ui/inbox) now opens a flow's drafts from the queue under the Needs you name, and draft-editor-clean expects Change and Skip (Owner yes on the plan card).",
+      "acceptance": [
+        "A skipped draft comes back to waiting on restore, without its reject fields; a gate-blocked draft is refused.",
+        "The site asks for a restore through flow.edit { draft_restore } and the relay sends it to fwd.",
+        "A draft's toolbar has Change and Skip, and a skip offers Undo.",
+        "An open site proposal shows in Needs you and opens Your site.",
+        "The base flow page and a copy's page both show Now, Drafts, Results and Tune."
+      ],
+      "verify_probe": "pnpm probe flows/one-yes",
+      "files_hint": [
+        "packages/daemon/src/overseer/drafts.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "hosted/server/requests.mjs",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/flows/DraftEditor.tsx",
+        "packages/web/src/flows/DraftsInbox.tsx",
+        "packages/web/src/flows/FlowParts.tsx",
+        "packages/web/src/flows/ActivationPage.tsx",
+        "packages/web/src/flows/FlowCopyPage.tsx",
+        "packages/web/src/flows/WhatsWorking.tsx",
+        "packages/web/src/table/TablePage.tsx",
+        "packages/web/src/table/waiting.ts",
+        "packages/web/src/ui-kit/base.css",
+        "packages/web/test/draft-editor-email-template.test.tsx",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-252.json",
+        "probes/flows/one-yes.mjs",
+        "probes/flows/one-yes.spec.tsx",
+        "probes/flows/draft-editor-clean.mjs",
+        "probes/flows/draft-editor-clean.spec.tsx",
+        "probes/ui/inbox.mjs",
+        "probes/ui/inbox.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+    },
+    {
+      "id": "FW-C-253",
+      "title": "Less to learn: three Office places, three setup steps, a short fw help and fw flow",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-252"
+      ],
+      "description": "Daniel, 2026-12-21, the full simplify pass (plan https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, 'Build out every recommendation'): cut what a person has to learn, as the customer Your site page does. The Office switch goes from seven views to three places: Office (the floor), To-dos and Team. To-dos is one place shown as List, Board, Calendar or People through a second small switch. The Projects view leaves the Office (projects stay under More, Under the hood); an old ?view=projects address opens the floor. Get started shows three steps instead of six: Connect the AI (the machine and sign-in checks), Pick a project (project and brief) and Turn on a first flow; each ticks only when every fw setup check under it is true and shows the first open check's fix. The live-site link becomes an extra under the steps. fwd and fw setup keep their six checks, so the CLI contract does not change. On the command line, `fw` and `fw help` print ten everyday commands and point at `fw help all`, which prints every command (fw --help still prints all of them); `fw flow ...` is `fw supervisor ...` and a bare `fw flow` is `fw supervisor status`. The office-hub, office-views, office-staff, office-seats and office-todos probes now pick the To-dos place before its List, Board, Calendar or People shape, and office-hub expects three places (Owner yes on the plan card).",
+      "acceptance": [
+        "The Office switch has Office, To-dos and Team, To-dos shows as List, Board, Calendar or People, and there is no Projects view.",
+        "Get started shows three steps built from the six fw setup checks, the next one marked with its fix.",
+        "fw help lists at most ten everyday commands, each a real command, and fw help all lists every command.",
+        "fw flow answers exactly as fw supervisor status does."
+      ],
+      "verify_probe": "pnpm probe ui/less-to-learn",
+      "files_hint": [
+        "packages/web/src/office/Views.tsx",
+        "packages/web/src/office/OfficePage.tsx",
+        "packages/web/src/office/office.css",
+        "packages/web/src/setup/SetupPage.tsx",
+        "packages/cli/src/main.ts",
+        "packages/cli/src/index.ts",
+        "packages/cli/test/main.test.ts",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "ledger/rows/FW-C-253.json",
+        "probes/ui/less-to-learn.mjs",
+        "probes/ui/less-to-learn.spec.tsx",
+        "probes/ui/office-hub.mjs",
+        "probes/ui/office-hub.spec.tsx",
+        "probes/ui/office-views.mjs",
+        "probes/ui/office-views.spec.tsx",
+        "probes/ui/office-staff.spec.tsx",
+        "probes/ui/office-seats.spec.tsx",
+        "probes/ui/office-todos.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
     }
   ]
 }

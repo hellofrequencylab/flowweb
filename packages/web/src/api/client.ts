@@ -12,6 +12,7 @@ import {
   signOutHosted,
   UNREACHABLE,
 } from '../hosted/auth';
+import { setFeatures } from '../hosted/features';
 import { parseUnifiedDiff, sha256Hex } from './diff';
 import type * as V from './types';
 import type * as W from './wire';
@@ -488,6 +489,7 @@ export const api = {
   /** 401 means not paired. */
   async session(): Promise<V.Session> {
     const e = await get<W.WSession>('/session');
+    setFeatures(e.data.account?.features);
     return { paired_at: e.data.paired_at, device_label: e.data.device_label };
   },
   pair: (code: string) => post<unknown>('/pair', { code }),
@@ -952,7 +954,7 @@ export const api = {
   draftChange<T = V.FlowDraft>(
     flow: string,
     id: string,
-    action: 'edit' | 'reject' | 'rewrite' | 'mark' | 'approve',
+    action: 'edit' | 'reject' | 'rewrite' | 'mark' | 'approve' | 'restore',
     body: Record<string, string>,
     onQueued?: () => void,
   ): Promise<T> {

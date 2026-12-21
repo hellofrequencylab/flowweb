@@ -9,6 +9,7 @@ import { FlowCopyPage, isCopyKey } from '../flows/FlowCopyPage';
 import { FlowsHome } from '../flows/FlowsHome';
 import { HoodTabs } from '../hood';
 import { chosenAccount } from '../hosted/auth';
+import { useSiteOnly } from '../hosted/features';
 import { LedgerPage } from '../ledger/LedgerPage';
 import { RowPage } from '../ledger/RowPage';
 import { OfficePage } from '../office/OfficePage';
@@ -97,6 +98,8 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
   useKeys({ 'mod+shift+.': () => setKillOpen(true) }, !prefs.shortcuts);
 
   useHomeRedirect();
+  // FW-C-245: redraw when the business on screen changes; routeOf sends a site-only one to its site.
+  useSiteOnly();
   const page = pageFor(loc.path);
 
   function pageFor(p: string): ReactNode {
@@ -139,7 +142,7 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       case 'row':
         return hood(<RowPage id={id} />);
       case 'runs':
-        return <RunsPage />;
+        return hood(<RunsPage />);
       case 'run':
         return hood(<RunPage id={id} />);
       case 'projects':

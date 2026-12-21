@@ -71,9 +71,9 @@ describe('Deep water command search', () => {
       within(primary)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/', '/inbox', '/runs', '/office', '/apps']);
-    expect(within(primary).getByRole('link', { name: /^Flow\b/ })).toBeTruthy();
-    expect(within(primary).getByRole('link', { name: /^Results\b/ })).toBeTruthy();
+    ).toEqual(['/', '/inbox', '/office', '/apps', '/more']);
+    expect(within(primary).getByRole('link', { name: /^Home\b/ })).toBeTruthy();
+    expect(within(primary).queryByRole('link', { name: /^Results\b/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Search FlowWeb' }));
     const dialog = screen.getByRole('dialog', { name: 'Search FlowWeb' });
     const search = within(dialog).getByRole('searchbox', { name: 'Find a page or flow' });
@@ -124,7 +124,7 @@ describe('Deep water command search', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search FlowWeb' }));
     const dialog = screen.getByRole('dialog', { name: 'Search FlowWeb' });
     for (const name of [
-      'Flows',
+      'Home',
       'Needs you',
       'Runs and results',
       'Apps',

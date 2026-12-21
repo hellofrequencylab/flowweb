@@ -507,6 +507,13 @@ export function requestOf(method, path, body) {
   const b = body && typeof body === 'object' ? body : {};
   const drafted = draftRequestOf(method, path, b);
   if (drafted) return drafted;
+  // FW-C-252: Undo for a skip rides flow.edit with payload { draft_restore }: no new kind, no migration.
+  const restore = /^\/supervisor\/flows\/([^/]+)\/drafts\/([^/]+)\/restore$/.exec(path);
+  if (restore) {
+    if (method !== 'POST') return null;
+    if (!FLOW.test(restore[1]) || !DRAFT.test(restore[2])) return { error: 'unknown flow or draft' };
+    return { kind: 'flow.edit', flow: restore[1], draft_id: null, payload: { draft_restore: restore[2] } };
+  }
   // FW-C-182: a person's playground, a proposal or a comment on a client site.
   const site = siteRequestOf(method, path, b);
   if (site) return site;
@@ -722,6 +729,10 @@ export function fwdCallFor(req) {
   if (kind === 'flow.archive' || kind === 'flow.restore')
     return { method: 'POST', path: `/supervisor/flows/${f}/${kind.slice(5)}`, body: {} };
   // FW-C-167: the "How I write" note.
+  if (kind === 'flow.edit' && p.draft_restore !== undefined) {
+    const id = String(p.draft_restore);
+    return DRAFT.test(id) ? { method: 'POST', path: `/supervisor/flows/${f}/drafts/${id}/restore`, body: {} } : null;
+  }
   if (kind === 'flow.edit' && p.voice !== undefined) {
     const v = voicePayload(p.voice);
     return v.error || flow !== 'all' ? null : { method: 'POST', path: '/voice', body: v.payload };

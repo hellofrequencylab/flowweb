@@ -7,28 +7,40 @@ import type { OfficeBuilding, OfficeDepartment, OfficeItem } from '../api/types'
 import { AddTodo } from './AddTodo';
 import { busy, HOLDER_WORD, open, type Room, roomsOf, seatOf } from './parts';
 
-export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team' | 'projects';
-export const VIEWS: { key: View; label: string }[] = [
+export type View = 'office' | 'list' | 'board' | 'calendar' | 'people' | 'team';
+/** FW-C-253: three places in the Office. To-dos is one place shown four ways. */
+export type Place = 'office' | 'todos' | 'team';
+export const PLACES: { key: Place; label: string }[] = [
   { key: 'office', label: 'Office' },
+  { key: 'todos', label: 'To-dos' },
+  { key: 'team', label: 'Team' },
+];
+export const TODO_SHAPES: { key: View; label: string }[] = [
   { key: 'list', label: 'List' },
   { key: 'board', label: 'Board' },
   { key: 'calendar', label: 'Calendar' },
   { key: 'people', label: 'People' },
-  { key: 'team', label: 'Team' },
-  { key: 'projects', label: 'Projects' },
 ];
+/** Every view, in the order the old switch showed them. */
+export const VIEWS: { key: View; label: string }[] = [
+  { key: 'office', label: 'Office' },
+  ...TODO_SHAPES,
+  { key: 'team', label: 'Team' },
+];
+export const placeOf = (v: View): Place => (v === 'office' || v === 'team' ? v : 'todos');
 
-/** FW-C-227: the view in the address (?view=), and /team opens the Team view. */
+/** FW-C-227: the view in the address (?view=), and /team opens the Team view. An old ?view=projects opens the floor. */
 export function viewFromUrl(): View {
   if (typeof window === 'undefined') return 'office';
   if (window.location.pathname.replace(/\/+$/, '') === '/team') return 'team';
   const v = new URLSearchParams(window.location.search).get('view');
+  if (v === 'todos') return 'list';
   return VIEWS.some((x) => x.key === v) ? (v as View) : 'office';
 }
 
-/** The address stays /office whatever the view (a reload opens the floor); only Projects keeps its filters. */
-export function writeView(v: View) {
-  if (typeof window === 'undefined' || v === 'projects') return;
+/** The address stays /office whatever the view (a reload opens the floor). */
+export function writeView(_v: View) {
+  if (typeof window === 'undefined') return;
   window.history.replaceState(window.history.state, '', '/office');
 }
 export type Pick = (dept: Room, item: string | null, seat: string | null) => void;

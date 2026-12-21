@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api/client';
+import { api, clientSites } from '../api/client';
 import { useResource } from '../api/resource';
 import type { CardSummary } from '../api/types';
 import { DraftsInbox } from '../flows';
 import { TableCleared } from '../rewards/Rewards';
 import { chordPending, useKeys } from '../shell/keys';
 import { usePrefs } from '../shell/prefs';
-import { useRouter } from '../shell/router';
+import { Link, useRouter } from '../shell/router';
 import { FlowRing, hueFor } from '../ui-kit/flow';
 import { AsOf, Empty, LoadError, Loading, StaleNotice } from '../ui-kit/honest';
 import { Icon } from '../ui-kit/Icon';
@@ -220,6 +220,7 @@ export function TablePage({ cardId }: { cardId?: string }) {
               <p className="small muted">No decisions waiting.</p>
             )}
           </section>
+          <SiteChanges />
           <section aria-labelledby="inbox-messages-h">
             <h2 id="inbox-messages-h" className="overline">
               Messages to send{messages !== null ? ` (${messages})` : ''}
@@ -296,5 +297,38 @@ export function TablePage({ cardId }: { cardId?: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * FW-C-252: a site change waiting for a yes is one more thing that needs you, so it sits in the same queue.
+ * It opens on the Your site page, where the preview, Approve and Undo live. Hidden when none waits.
+ */
+function SiteChanges() {
+  const res = useResource('client-sites', () => clientSites.list(), []);
+  const waiting = (res.data?.sites ?? []).flatMap((site) =>
+    site.proposals.filter((p) => p.status === 'open').map((p) => ({ site, p })),
+  );
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-labelledby="inbox-site-h">
+      <h2 id="inbox-site-h" className="overline">
+        Site changes ({waiting.length})
+      </h2>
+      <ol className="queue" aria-label="Site changes">
+        {waiting.map(({ site, p }) => (
+          <li key={`${site.id}-${p.id}`}>
+            <Link to="/site" className="queue-item">
+              <span className="queue-kind">
+                <Icon name="external" size={18} />
+                Preview, then approve or undo
+              </span>
+              <span className="queue-title">{p.title}</span>
+              <span className="xs muted">{site.name}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

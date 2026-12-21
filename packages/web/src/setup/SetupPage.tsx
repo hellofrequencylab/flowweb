@@ -26,33 +26,54 @@ function Fix({ fix }: { fix: string }) {
   );
 }
 
-function Step({ s, n, next }: { s: SetupStep; n: number; next: boolean }) {
+/**
+ * FW-C-253: three steps a person reads, each built from the machine's own checks (the same ones `fw setup`
+ * prints). A step ticks only when every check under it is really true; the first open check says what to do.
+ */
+export const STEP_GROUPS: { key: string; title: string; ids: string[] }[] = [
+  { key: 'ai', title: 'Connect the AI', ids: ['machine', 'sign_ins'] },
+  { key: 'project', title: 'Pick a project', ids: ['project', 'brief'] },
+  { key: 'flow', title: 'Turn on a first flow', ids: ['flow'] },
+];
+
+export type StepGroup = {
+  key: string;
+  title: string;
+  done: boolean;
+  open: SetupStep | null;
+  parts: SetupStep[];
+};
+
+export function groupsOf(d: Setup): StepGroup[] {
+  return STEP_GROUPS.map((g) => {
+    const parts = d.steps.filter((s) => g.ids.includes(s.id));
+    const open = parts.find((s) => !s.done) ?? null;
+    return { key: g.key, title: g.title, done: parts.length > 0 && !open, open, parts };
+  });
+}
+
+function Step({ g, n, next }: { g: StepGroup; n: number; next: boolean }) {
   return (
     <li className="panel stack" aria-current={next ? 'step' : undefined}>
       <div className="row">
-        <Icon
-          name={s.done ? 'done' : s.required ? 'open' : 'dot'}
-          size={18}
-          label={s.done ? 'Done' : 'Not done'}
-        />
+        <Icon name={g.done ? 'done' : 'open'} size={18} label={g.done ? 'Done' : 'Not done'} />
         <strong>
-          {n}. {s.title}
+          {n}. {g.title}
         </strong>
         {next && <span className="status status-warn">Next</span>}
-        {!s.required && !s.done && <span className="status status-neutral">Optional</span>}
       </div>
-      <p className="small muted">{s.detail}</p>
-      {!s.done && s.fix && <Fix fix={s.fix} />}
+      <p className="small muted">{(g.open ?? g.parts[g.parts.length - 1])?.detail ?? 'Not reported yet.'}</p>
+      {g.open?.fix && <Fix fix={g.open.fix} />}
     </li>
   );
 }
 
 export function progressOf(d: Setup): { done: number; total: number } {
-  const req = d.steps.filter((s) => s.required);
-  return { done: req.filter((s) => s.done).length, total: req.length };
+  const groups = groupsOf(d);
+  return { done: groups.filter((g) => g.done).length, total: groups.length };
 }
 
-/** FW-C-039: the same six steps as `pnpm fw setup`, each read from real state on the machine. */
+/** FW-C-039 checks, shown as three steps (FW-C-253). The live-site link is an extra, not a step. */
 export function SetupPage() {
   const res = useResource('setup', () => api.setup(), ['runs', 'cards', 'rows']);
   return (
@@ -61,8 +82,8 @@ export function SetupPage() {
         title="Get started"
         lede={
           HOSTED
-            ? 'What your machine last reported. Each step ticks only when it is really true there.'
-            : 'Each step ticks only when it is really true on this machine, never from a click.'
+            ? 'Three steps. Each ticks only when your machine reports it is really true.'
+            : 'Three steps. Each ticks only when it is really true on this machine, never from a click.'
         }
       />
       <p className="page-meta">
@@ -71,22 +92,30 @@ export function SetupPage() {
       <SetupAssistant hosted={HOSTED} />
       <ResourceView res={res} what="setup">
         {(d) => {
+          const groups = groupsOf(d);
           const p = progressOf(d);
+          const next = groups.find((g) => !g.done)?.key ?? null;
+          const site = d.steps.find((s) => s.id === 'live_site');
           return (
             <div className="stack">
               <p>
-                {d.ready
-                  ? 'Everything required is done.'
-                  : `${p.done} of ${p.total} required steps done. Run pnpm fw setup in a terminal for the same list; it asks for the project and its brief in plain words.`}
+                {p.done === p.total ? 'All three steps are done.' : `${p.done} of ${p.total} steps done.`}
               </p>
               <ol className="stack" style={{ listStyle: 'none', padding: 0 }}>
-                {d.steps.map((s, i) => (
-                  <Step key={s.id} s={s} n={i + 1} next={s.id === d.next} />
+                {groups.map((g, i) => (
+                  <Step key={g.key} g={g} n={i + 1} next={g.key === next} />
                 ))}
               </ol>
-              {d.ready && (
+              {site && !site.done && !HOSTED && (
+                <details className="small">
+                  <summary>Also see it on flowweb.app</summary>
+                  <p className="muted">{site.detail}</p>
+                  {site.fix && <Fix fix={site.fix} />}
+                </details>
+              )}
+              {p.done === p.total && (
                 <p>
-                  Next, watch your flows on <Link to="/flows">Flows</Link>.
+                  Next, watch your flows on <Link to="/">Home</Link>.
                 </p>
               )}
             </div>
@@ -103,7 +132,8 @@ export function SetupNudge() {
   const d = res.data;
   if (!d || d.ready) return null;
   const p = progressOf(d);
-  const next = d.steps.find((s) => s.id === d.next);
+  if (p.done === p.total) return null;
+  const next = groupsOf(d).find((g) => !g.done);
   return (
     <div className="callout callout-row" role="status" style={{ marginBottom: 'var(--space-6)' }}>
       <span>

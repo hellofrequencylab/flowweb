@@ -108,6 +108,7 @@ describe('Seats in Shared Staff, with apps (FW-C-230)', () => {
   it('lists a Shared Staff seat in People', async () => {
     show();
     await waitFor(() => room('Marketing'));
+    fireEvent.click(screen.getByRole('radio', { name: 'To-dos' }));
     fireEvent.click(screen.getByRole('radio', { name: 'People' }));
     const people = screen.getByRole('region', { name: 'People' });
     expect(within(people).getByText(/Writer · Shared staff · AI/)).toBeTruthy();
