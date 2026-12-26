@@ -10,7 +10,7 @@ import './command-menu.css';
 
 type Destination = { to: string; name: string; icon: IconName };
 const PAGES: Destination[] = [
-  { to: '/', name: 'Flows', icon: 'flows' },
+  { to: '/', name: 'Home', icon: 'flows' },
   { to: '/inbox', name: 'Needs you', icon: 'inbox' },
   { to: '/runs', name: 'Runs and results', icon: 'runs' },
   ...(HOSTED
@@ -19,7 +19,7 @@ const PAGES: Destination[] = [
         { to: '/apps/writers-block', name: 'Writers Block', icon: 'pencil' as const },
       ]
     : []),
-  { to: '/office', name: 'The office', icon: 'sparkles' },
+  { to: '/office', name: 'Office', icon: 'sparkles' },
   { to: '/office?view=team', name: 'Your team', icon: 'sparkles' },
   { to: '/hood', name: 'Under the hood', icon: 'logs' },
   { to: '/site', name: 'Your site', icon: 'external' },

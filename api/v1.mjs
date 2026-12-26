@@ -9,6 +9,7 @@
 import { freshEnvelope, resolveRead, routeOfUrl } from '../hosted/server/mirror.mjs';
 import { answerSetupQuestion } from '../hosted/server/assistant.mjs';
 import { answerConsole } from '../hosted/server/console.mjs';
+import { isSiteOnly, SITE_ONLY_MESSAGE, siteKind, siteOnlyAllows } from '../hosted/server/features.mjs';
 import { requestOf } from '../hosted/server/requests.mjs';
 import { approvalRefusal, siteApprovalOf } from '../hosted/server/sites.mjs';
 import { nodeFromPrompt } from '../hosted/server/start.mjs';
@@ -225,6 +226,11 @@ async function handle(request) {
   if (where.error) return where.error;
   const { accounts, account } = where;
 
+  // FW-C-245: a business limited to its site gets its site, its people and its machine, nothing else.
+  // Before the Apps and the assistants, so none of them is reached. The database refuses the same things.
+  const siteOnly = isSiteOnly(account);
+  if (siteOnly && !siteOnlyAllows(method, path)) return err(403, 'site_only', SITE_ONLY_MESSAGE);
+
   if (path === '/accounts' && method === 'GET') return ok(200, accounts);
   const handled = await accountRoutes(request, method, path, token, account);
   if (handled) return handled;
@@ -239,7 +245,9 @@ async function handle(request) {
       data: {
         paired_at: user.last_sign_in_at ?? user.created_at,
         device_label: user.email,
-        account: account ? { id: account.id, name: account.name, role: account.role, flows: account.flows } : null,
+        account: account
+          ? { id: account.id, name: account.name, role: account.role, flows: account.flows, features: account.features ?? 'full' }
+          : null,
       },
       as_of: new Date().toISOString(),
       head_seq: null,
@@ -357,6 +365,7 @@ async function handle(request) {
       ? requestOf(method, path, method === 'POST' ? await request.json().catch(() => ({})) : {})
       : null;
   if (asked?.error) return err(400, 'validation_failed', asked.error);
+  if (asked && siteOnly && !siteKind(asked.kind)) return err(403, 'site_only', SITE_ONLY_MESSAGE);
   if (asked) {
     const r = await supa('/rest/v1/rpc/fw_request', {
       token,

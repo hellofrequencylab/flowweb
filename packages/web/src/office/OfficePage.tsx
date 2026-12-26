@@ -8,7 +8,6 @@ import { ApiError, api } from '../api/client';
 import { useResource } from '../api/resource';
 import type { Office, OfficeBuilding, OfficeDepartment } from '../api/types';
 import { HOSTED } from '../hosted/auth';
-import { ProjectsPage } from '../projects/ProjectsPage';
 import { TeamPage } from '../team/TeamPage';
 import { Button } from '../ui-kit/Button';
 import { ResourceView } from '../ui-kit/honest';
@@ -24,7 +23,9 @@ import {
   ListView,
   PeopleView,
   type Pick,
-  VIEWS,
+  PLACES,
+  placeOf,
+  TODO_SHAPES,
   type View,
   viewFromUrl,
   writeView,
@@ -39,7 +40,6 @@ const SUBTITLE: Record<View, string> = {
   calendar: 'This week: each flow’s schedule and the to-dos due.',
   people: 'Every seat that is hired, and what it holds.',
   team: 'Your agents, from the CEO down: names, voices, who reports to whom, and what each one owns.',
-  projects: 'What FlowWeb works on, by brand and category.',
 };
 
 /** The floor plan: top row doors face down onto the hall, bottom row doors face up. */
@@ -89,7 +89,7 @@ export function OfficePage() {
                 <p>
                   {room ? 'One department: its people, its work, and what you can change.' : SUBTITLE[view]}
                 </p>
-                {shown.length > 1 && !room && view !== 'team' && view !== 'projects' && (
+                {shown.length > 1 && !room && view !== 'team' && (
                   <label className="office-switch">
                     Business
                     <select value={b.team} onChange={(e) => setTeam(e.target.value)}>
@@ -103,11 +103,26 @@ export function OfficePage() {
                 )}
                 {!room && (
                   <fieldset className="segmented office-views" aria-label="View">
-                    {VIEWS.map((v) => (
-                      <label key={v.key}>
+                    {PLACES.map((p) => (
+                      <label key={p.key}>
                         <input
                           type="radio"
                           name="office-view"
+                          checked={placeOf(view) === p.key}
+                          onChange={() => setView(p.key === 'todos' ? 'list' : p.key)}
+                        />
+                        <span>{p.label}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                {!room && placeOf(view) === 'todos' && (
+                  <fieldset className="segmented office-shapes" aria-label="Show to-dos as">
+                    {TODO_SHAPES.map((v) => (
+                      <label key={v.key}>
+                        <input
+                          type="radio"
+                          name="office-shape"
                           checked={view === v.key}
                           onChange={() => setView(v.key)}
                         />
@@ -159,10 +174,6 @@ export function OfficePage() {
               ) : view === 'team' ? (
                 <section className="office-embed" aria-label="Team">
                   <TeamPage embedded />
-                </section>
-              ) : view === 'projects' ? (
-                <section className="office-embed" aria-label="Projects">
-                  <ProjectsPage base="/office" keep={{ view: 'projects' }} />
                 </section>
               ) : (
                 <Floor

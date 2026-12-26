@@ -7,7 +7,7 @@
 // probes/ui/flows-home.spec.tsx, run with vitest in jsdom against a fetch stub standing in for fwd.
 //
 // The surface this probe expects:
-//   TopNav is Flows (/), Needs you (/inbox) and Under the hood (/hood); BottomNav is /, /inbox, /more.
+//   TopNav and BottomNav are Home (/), Needs you (/inbox), Office (/office) and More (/more) (FW-C-251).
 //   routeOf('/flows/<key>') is 'growth' (one flow's page); /growth still opens it; /flows is home; every
 //   flow page lights the Flows tab.
 //   FlowsHome, inside RouterProvider, PrefsProvider and LiveProvider, shows:

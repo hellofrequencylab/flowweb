@@ -22,6 +22,7 @@ import { DraftsInbox } from './DraftsInbox';
 import { EventIntake } from './EventIntake';
 import { FlowControls } from './FlowControls';
 import { FlowHero } from './FlowHero';
+import { FlowParts, PartMark } from './FlowParts';
 import { FlowPulse, MeasureDials, PipelineBar, type PulseState, RegionPath } from './FlowVisuals';
 import { flowLoop, flowSpec } from './flowState';
 import { LeadHunts } from './LeadHunts';
@@ -169,6 +170,8 @@ export function ActivationPage({ flow }: { flow?: string } = {}) {
         }
         aside={<FlowPulse {...pulse} />}
       />
+      <FlowParts />
+      <PartMark id="flow-now" />
       <FlowHero flowKey={flow ?? KEY} />
       <ul className="kpis" aria-label="Flow at a glance">
         <Kpi
@@ -333,19 +336,17 @@ export function ActivationPage({ flow }: { flow?: string } = {}) {
               </div>
             </section>
 
+            <PartMark id="flow-drafts" />
             <ChapterHead
               n={3}
               id="na-yours"
               title="Waiting on you"
-              lede="Messages to check and send, and the hunts that find more people."
+              lede="Messages to check and send. Who the flow looks for and its hunts are under Tune."
             />
             <Today flow={KEY} />
             <DraftsInbox flow={KEY} />
-            <LeadHunts regions={f.territories.map((t) => ({ id: t.id, name: t.name }))} />
-            <TargetingEditor flow={KEY} />
-            <ReplyHelper flow={KEY} />
-            <EventIntake flow={KEY} />
 
+            <PartMark id="flow-results" />
             <ChapterHead
               n={4}
               id="na-reach"
@@ -415,12 +416,17 @@ export function ActivationPage({ flow }: { flow?: string } = {}) {
               <PaidAdsPanel />
             </Section>
 
+            <PartMark id="flow-tune" />
             <ChapterHead
               n={6}
               id="na-runs"
-              title="How it runs"
-              lede="The rules and the engine behind this flow."
+              title="Tune"
+              lede="Who it looks for, its hunts, the reply helper, and the rules and engine behind it."
             />
+            <TargetingEditor flow={KEY} />
+            <LeadHunts regions={f.territories.map((t) => ({ id: t.id, name: t.name }))} />
+            <ReplyHelper flow={KEY} />
+            <EventIntake flow={KEY} />
             <section className="panel" aria-labelledby="na-how">
               <h2 id="na-how">How this flow works</h2>
               <p className="small">

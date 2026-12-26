@@ -49,7 +49,7 @@ describe('DraftEditor for Email Studio templates', () => {
     expect(await screen.findByRole('button', { name: 'Copied for Email Studio' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy and send' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'I sent it' })).toBeNull();
     expect(screen.queryByText('After you send it')).toBeNull();

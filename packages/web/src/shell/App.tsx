@@ -12,6 +12,7 @@ import {
 } from '../home/firstRun';
 import { HomePage } from '../home/HomePage';
 import { accessToken, chooseAccount, consumeRedirect, HOSTED, listAccounts } from '../hosted/auth';
+import { useSiteOnly } from '../hosted/features';
 import { LegalPage, legalRouteOf } from '../legal/Legal';
 import { Logo } from '../ui-kit/Logo';
 import { Layout } from './Layout';
@@ -56,6 +57,7 @@ function Gated() {
     return consumeRedirect();
   });
   const linkError = landing.error;
+  const site = useSiteOnly();
   const [gate, setGate] = useState<Gate>(() =>
     landing.kind === 'recovery' ? { kind: 'recovery' } : { kind: 'checking' },
   );
@@ -139,8 +141,8 @@ function Gated() {
         <RouterProvider>
           <LiveProvider>
             <Layout pairedAt={gate.pairedAt} onSignedOut={() => setGate({ kind: 'unpaired' })} />
-            {/* FW-C-092: the AI console, bottom right on every page. */}
-            <Console />
+            {/* FW-C-092: the AI console, bottom right on every page. Not for a site-only business (FW-C-245). */}
+            {!site && <Console />}
           </LiveProvider>
         </RouterProvider>
       )}

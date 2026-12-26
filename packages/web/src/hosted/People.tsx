@@ -67,6 +67,8 @@ export function PeoplePanel() {
             onChange={(e) => {
               chooseAccount(e.target.value);
               setCurrent(e.target.value);
+              // FW-C-245: ask what this business gets, so the nav and pages follow the switch.
+              void api.session().catch(() => undefined);
             }}
           >
             {accounts.map((a) => (

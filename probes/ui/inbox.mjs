@@ -6,8 +6,8 @@
 // against a fetch stub standing in for fwd.
 //
 // The surface this probe expects:
-//   The Inbox page (h1 "Inbox") has a region named "Messages to send ..." holding the flow's DraftsInbox
-//   (listbox "All drafts", from GET /v1/supervisor/flows/neighborhood-activation/drafts) and a region named
+//   The Needs you page (h1 "Needs you", FW-C-251) has a region named "Messages to send ..." whose first
+//   "Drafts..." button opens the flow's DraftsInbox (listbox "All drafts", from GET /v1/supervisor/flows/neighborhood-activation/drafts) and a region named
 //   "Decisions ..." holding the open decision cards (GET /v1/decision-cards), saying "No decisions waiting" when there
 //   are none. The page says how many are waiting: "<n> messages to send" counts Ready drafts (no blanks,
 //   not sent or handled) and "<n> decision(s)" counts open cards. The nav's Inbox count is open cards plus

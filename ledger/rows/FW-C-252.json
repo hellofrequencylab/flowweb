@@ -1,0 +1,51 @@
+{
+  "id": "FW-C-252",
+  "title": "One way to say yes: Change, Skip and Undo on every draft, site changes in Needs you, one flow page shape",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P1",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-251"
+  ],
+  "description": "Daniel, 2026-12-21, the full simplify pass (plan https://claude.ai/artifact/NSYm7hFGTnLs3c8vxTVek4, 'Build out every recommendation'): give FlowWeb the customer Your site pattern of ask, preview, approve, undo. A draft's toolbar now reads Copy, Edit, Change, Approve (or Copy and send), Skip. Change opens the draft assistant's ask box, so a change is said in words. Skip replaces Reject, and the inbox then shows 'Skipped <who>' with Undo. Undo is a new fwd route, POST /v1/supervisor/flows/{key}/drafts/{id}/restore, which puts a rejected draft back to waiting_for_owner without its reject fields; a gate-blocked or do-not-contact draft is refused (409). The site asks for it through flow.edit with payload { draft_restore }, so there is no new request kind and no migration; the relay sends it to the route. Needs you lists open site proposals in a 'Site changes' queue that opens Your site. The base flow's drafts in the queue carry the flow's name. Every flow page, base and copies, opens with the same four parts (Now, Drafts, Results, Tune) and a jump row; the base flow's targeting, hunts, reply helper and event intake move under Tune, and copies gain the What's working results. The Inbox probe (ui/inbox) now opens a flow's drafts from the queue under the Needs you name, and draft-editor-clean expects Change and Skip (Owner yes on the plan card).",
+  "acceptance": [
+    "A skipped draft comes back to waiting on restore, without its reject fields; a gate-blocked draft is refused.",
+    "The site asks for a restore through flow.edit { draft_restore } and the relay sends it to fwd.",
+    "A draft's toolbar has Change and Skip, and a skip offers Undo.",
+    "An open site proposal shows in Needs you and opens Your site.",
+    "The base flow page and a copy's page both show Now, Drafts, Results and Tune."
+  ],
+  "verify_probe": "pnpm probe flows/one-yes",
+  "files_hint": [
+    "packages/daemon/src/overseer/drafts.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "hosted/server/requests.mjs",
+    "packages/web/src/api/client.ts",
+    "packages/web/src/flows/DraftEditor.tsx",
+    "packages/web/src/flows/DraftsInbox.tsx",
+    "packages/web/src/flows/FlowParts.tsx",
+    "packages/web/src/flows/ActivationPage.tsx",
+    "packages/web/src/flows/FlowCopyPage.tsx",
+    "packages/web/src/flows/WhatsWorking.tsx",
+    "packages/web/src/table/TablePage.tsx",
+    "packages/web/src/table/waiting.ts",
+    "packages/web/src/ui-kit/base.css",
+    "packages/web/test/draft-editor-email-template.test.tsx",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-252.json",
+    "probes/flows/one-yes.mjs",
+    "probes/flows/one-yes.spec.tsx",
+    "probes/flows/draft-editor-clean.mjs",
+    "probes/flows/draft-editor-clean.spec.tsx",
+    "probes/ui/inbox.mjs",
+    "probes/ui/inbox.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+}

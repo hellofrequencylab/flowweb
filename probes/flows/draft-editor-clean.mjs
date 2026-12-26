@@ -10,7 +10,7 @@
 //   no initials avatar (GroupBadge or any *avatar* element) in the "All drafts" listbox or the "Draft viewer"
 //     region, and each option's text starts with who the draft is for;
 //   in the viewer, the subject as a heading and a toolbar named "Draft actions" placed before the message
-//     body, holding Copy, Edit, Approve and Reject for a ready draft, and Save and Cancel while editing;
+//     body, holding Copy, Edit, Change, Approve and Skip for a ready draft (FW-C-252), and Save and Cancel while editing;
 //   in flow.css, the rules for .inbox, .inbox-list, .inbox-item.is-on and .draft-body name no sand surface
 //     (--surface-sunken, --surface-page, --surface-soft), and .inbox-item.is-on has no card shadow.
 //

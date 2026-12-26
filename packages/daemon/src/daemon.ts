@@ -50,7 +50,7 @@ import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
-import { approveDraft, rejectDraft } from './overseer/drafts.ts';
+import { approveDraft, rejectDraft, restoreDraft } from './overseer/drafts.ts';
 import {
   copyFlow,
   createSupervisorOnFire,
@@ -690,6 +690,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       },
       approveDraft: (key, id) => approveDraft({ writer, repoRoot: REPO_ROOT, fwHome, flow: key, id }),
       rejectDraft: (key, id, reason) => rejectDraft({ repoRoot: REPO_ROOT, fwHome, flow: key, id, reason }),
+      restoreDraft: (key, id) => restoreDraft({ repoRoot: REPO_ROOT, fwHome, flow: key, id }),
       batchApprove: (key, draftIds) =>
         batchApprove({ writer, repoRoot: REPO_ROOT, fwHome, flow: key, draftIds }),
       rewriteDraft: (key, id, body) =>

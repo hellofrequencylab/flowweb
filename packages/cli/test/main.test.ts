@@ -5,7 +5,17 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { CoreClient, CoreClientFactory, StatusReport } from '../src/client.ts';
 import { setAccountsSystem } from '../src/commands/accounts.ts';
-import { COMMANDS, EXIT, helpText, type Io, invocationCwd, main } from '../src/index.ts';
+import {
+  aliasOf,
+  COMMANDS,
+  EVERYDAY,
+  EXIT,
+  helpText,
+  type Io,
+  invocationCwd,
+  main,
+  shortHelpText,
+} from '../src/index.ts';
 import { fakeSystem, OKEY, TOKEN } from './fake-machine.ts';
 
 const SHA = 'a'.repeat(40);
@@ -811,5 +821,41 @@ describe('working directory', () => {
     );
     expect(invocationCwd({ INIT_CWD: '/workspace' }, '/fixture')).toBe('/fixture');
     expect(invocationCwd({ npm_lifecycle_event: 'fw' }, '/workspace')).toBe('/workspace');
+  });
+});
+
+describe('short help and fw flow (FW-C-253)', () => {
+  test('fw help prints the everyday list, and each line is a real command', async () => {
+    const r = await run(['help']);
+    expect(r.code).toBe(EXIT.OK);
+    expect(r.out).toBe(shortHelpText());
+    expect(EVERYDAY.length).toBeLessThanOrEqual(10);
+    for (const e of EVERYDAY) {
+      const words = aliasOf(
+        e.usage
+          .split(/\s+/)
+          .slice(1)
+          .filter((w) => !w.startsWith('<') && !w.startsWith('-')),
+      );
+      expect(
+        COMMANDS.some(
+          (c) =>
+            c.path.join(' ') === words.slice(0, c.path.length).join(' ') && c.path.length === words.length,
+        ),
+        e.usage,
+      ).toBe(true);
+    }
+  });
+
+  test('fw help all prints every command', async () => {
+    const r = await run(['help', 'all']);
+    expect(r.code).toBe(EXIT.OK);
+    expect(r.out).toBe(helpText());
+  });
+
+  test('fw flow is fw supervisor', () => {
+    expect(aliasOf(['flow'])).toEqual(['supervisor', 'status']);
+    expect(aliasOf(['flow', 'run', 'x'])).toEqual(['supervisor', 'run', 'x']);
+    expect(aliasOf(['ledger', 'list'])).toEqual(['ledger', 'list']);
   });
 });

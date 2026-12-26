@@ -1,24 +1,42 @@
 import { HOSTED } from '../hosted/auth';
+import { useSiteOnly } from '../hosted/features';
 import { useWaiting } from '../table/waiting';
 import { Icon, type IconName } from '../ui-kit/Icon';
 import { Link, useRouter } from './router';
-import { tabOf } from './routes';
+import { routeOf, tabOf } from './routes';
 
 type NavItem = { to: string; label: string; short: string; icon: IconName; count?: boolean; tab?: string };
 // FW-C-227: the Office is the hub and holds the team; its tab keeps the old '/team' key so /team stays lit.
 const TEAM: NavItem = { to: '/office', label: 'Office', short: 'Office', icon: 'sparkles', tab: '/team' };
 const APPS: NavItem = { to: '/apps', label: 'Apps', short: 'Apps', icon: 'console' };
+const MORE: NavItem = { to: '/more', label: 'More', short: 'More', icon: 'more' };
 
+/**
+ * FW-C-251: four places, the same on every screen. Home answers "is it working", Needs you holds every yes,
+ * the Office holds the team, and More holds the rest. Results live on Home and under the hood, not as a tab.
+ */
 const ITEMS: NavItem[] = [
-  { to: '/', label: 'Flow', short: 'Flow', icon: 'flows' },
+  { to: '/', label: 'Home', short: 'Home', icon: 'flows' },
   { to: '/inbox', label: 'Needs you', short: 'Needs you', icon: 'inbox', count: true },
-  { to: '/runs', label: 'Results', short: 'Results', icon: 'runs' },
   TEAM,
   ...(HOSTED ? [APPS] : []),
+  MORE,
 ];
 
-const active = (path: string, item: NavItem) =>
-  item.to === '/runs' ? path === '/runs' || path.startsWith('/runs/') : tabOf(path) === (item.tab ?? item.to);
+// FW-C-245: a site-only business has its site, what needs it, and More (its settings), nothing else.
+const SITE: NavItem = { to: '/site', label: 'Your site', short: 'Your site', icon: 'external' };
+const SITE_ITEMS: NavItem[] = [SITE, ITEMS[1], MORE];
+
+/** Pages that live behind More light its tab. */
+const MORE_PATHS = ['/settings', '/setup', '/more', '/site'];
+const active = (path: string, item: NavItem, site = false) =>
+  item === SITE
+    ? routeOf(path) === 'site'
+    : item.to === '/more'
+      ? site
+        ? ['settings', 'more'].includes(routeOf(path) ?? '')
+        : tabOf(path) === '/hood' || MORE_PATHS.some((p) => path.startsWith(p))
+      : tabOf(path) === (item.tab ?? item.to);
 
 /** Saffron count of what waits on the Owner: open decisions plus ready messages. Hidden when not known. */
 function Count() {
@@ -35,17 +53,19 @@ function Count() {
 /** Nav pills in the top bar (desktop and tablet). */
 export function TopNav() {
   const { loc } = useRouter();
+  const site = useSiteOnly();
+  const items = site ? SITE_ITEMS : ITEMS;
   return (
     <nav className="topnav" aria-label="Main">
       <ul>
-        {ITEMS.map((i) => (
+        {items.map((i) => (
           <li key={i.to}>
             <Link
               to={i.to}
               title={i.label}
               aria-label={i.label}
               className="nav-pill"
-              aria-current={active(loc.path, i) ? 'page' : undefined}
+              aria-current={active(loc.path, i, site) ? 'page' : undefined}
             >
               <Icon name={i.icon} size={16} />
               <span className="nav-full">{i.label}</span>
@@ -59,32 +79,21 @@ export function TopNav() {
   );
 }
 
-/** Phone navigation keeps Team visible, alongside Apps on the hosted site. */
+/** Phone navigation: the same places as the top bar, as a tab bar. */
 export function BottomNav() {
   const { loc } = useRouter();
-  const tabs: NavItem[] = [
-    ...ITEMS.slice(0, 2),
-    TEAM,
-    ...(HOSTED ? [APPS] : []),
-    { to: '/more', label: 'More', short: 'More', icon: 'more' },
-  ];
-  const moreActive =
-    tabOf(loc.path) === '/hood' ||
-    ['/settings', '/setup', '/more', '/site'].some((p) => loc.path.startsWith(p));
+  const site = useSiteOnly();
+  const items = site ? SITE_ITEMS : ITEMS;
   return (
     <nav
       className="bottomnav"
       aria-label="Main"
-      style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
+      style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}
     >
       <ul>
-        {tabs.map((i) => (
+        {items.map((i) => (
           <li key={i.to} style={{ display: 'contents' }}>
-            <Link
-              to={i.to}
-              className="tab"
-              aria-current={(i.to === '/more' ? moreActive : active(loc.path, i)) ? 'page' : undefined}
-            >
+            <Link to={i.to} className="tab" aria-current={active(loc.path, i, site) ? 'page' : undefined}>
               <span className="tab-icon">
                 <Icon name={i.icon} size={20} />
                 {i.count && <Count />}
@@ -99,42 +108,29 @@ export function BottomNav() {
 }
 
 export function MorePage() {
-  const items: { to: string; label: string; desc: string; icon: IconName }[] = [
-    { to: '/runs', label: 'Runs and results', desc: 'Completed and current work', icon: 'runs' },
-    { to: '/ledger', label: 'Logs', desc: 'The record of work', icon: 'logs' },
-    { to: '/projects', label: 'Projects', desc: 'Projects your agents work on', icon: 'file' },
-    { to: '/spend', label: 'Spend', desc: 'Usage and budgets', icon: 'spend' },
-    {
-      to: '/office?view=team',
-      label: 'Your team',
-      desc: 'Your agents, from the CEO down, and what each one is judged on',
-      icon: 'sparkles',
-    },
+  const site = useSiteOnly();
+  const all: { to: string; label: string; desc: string; icon: IconName }[] = [
     {
       to: '/site',
       label: 'Your site',
-      desc: 'Your playground, previews waiting for a yes, and every release',
+      desc: 'Ask for a change, look at the preview, approve or undo',
       icon: 'external',
     },
     {
       to: '/hood',
       label: 'Under the hood',
-      desc: 'Logs, runs, projects and spend: the agent work behind the growth',
+      desc: 'Runs and results, logs, projects and spend',
       icon: 'logs',
     },
-    {
-      to: '/setup',
-      label: 'Get started',
-      desc: 'Machine, sign-ins, project, brief, first flow, live site',
-      icon: 'done',
-    },
+    { to: '/setup', label: 'Get started', desc: 'Connect, pick a project, turn on a flow', icon: 'done' },
     {
       to: '/settings',
-      label: 'Settings and kill switch',
-      desc: 'Preferences, pairing, stop',
+      label: 'Settings',
+      desc: 'Kill switch, AI and voice, connections, look',
       icon: 'settings',
     },
   ];
+  const items = site ? all.filter((i) => i.to === '/settings') : all;
   return (
     <>
       <header className="page-head">

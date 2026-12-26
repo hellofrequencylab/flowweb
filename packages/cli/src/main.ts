@@ -55,6 +55,45 @@ const BOOLEAN = new Set(['json', 'help', 'build']);
 const MULTIPLE = new Set(['link', 'area']);
 const SHORT: Record<string, string> = { f: 'file' };
 
+/**
+ * FW-C-253: the everyday commands, in the words a person uses. `fw` and `fw help` print these; `fw help all`
+ * and `fw --help` print every command. `fw flow ...` is the same as `fw supervisor ...`.
+ */
+export const EVERYDAY: { usage: string; summary: string }[] = [
+  { usage: 'fw setup', summary: 'Get started: connect the AI, pick a project, turn on a first flow' },
+  { usage: 'fw status', summary: 'Is FlowWeb up, and what is it doing' },
+  { usage: 'fw flow', summary: 'Every flow, whether it may run, and what holds it' },
+  { usage: 'fw flow enable <flow>', summary: 'Turn a flow on' },
+  { usage: 'fw flow disable <flow>', summary: 'Turn a flow off' },
+  { usage: 'fw flow run <flow>', summary: 'Run a flow now' },
+  { usage: 'fw flow drafts <flow>', summary: 'The drafts a flow wrote for you to check' },
+  { usage: 'fw flow pause', summary: 'Hold every flow until you resume' },
+  {
+    usage: 'fw site ask <project> --say <text>',
+    summary: 'Ask for a site change in plain words; it is made on a copy',
+  },
+  { usage: 'fw doctor', summary: 'Check this machine end to end' },
+];
+
+/** The short help: the everyday commands and where the rest are. */
+export function shortHelpText(): string {
+  const width = Math.max(...EVERYDAY.map((c) => c.usage.length));
+  return [
+    'usage: fw <command> [options]',
+    '',
+    'everyday:',
+    ...EVERYDAY.map((c) => `  ${c.usage.padEnd(width)}  ${c.summary}`),
+    '',
+    `fw help all lists every command (${COMMANDS.length}). Add --json to any command for one JSON document.`,
+  ].join('\n');
+}
+
+/** `fw flow ...` and `fw flows` read as `fw supervisor ...`; a bare `fw flow` is `fw supervisor status`. */
+export function aliasOf(pos: string[]): string[] {
+  if (pos[0] !== 'flow' && pos[0] !== 'flows') return pos;
+  return pos.length === 1 ? ['supervisor', 'status'] : ['supervisor', ...pos.slice(1)];
+}
+
 export function helpText(): string {
   const width = Math.max(...COMMANDS.map((c) => c.usage.length));
   return [
@@ -108,7 +147,19 @@ export async function main(argv: string[], io: Io = processIo, factory?: CoreCli
   }
   const values = parsed.values as Record<string, string | boolean | string[] | undefined>;
   const json = values.json === true;
-  const pos = parsed.positionals;
+  const pos = aliasOf(parsed.positionals);
+  if (!values.help && pos[0] === 'help') {
+    if (json)
+      io.out(JSON.stringify({ commands: COMMANDS.map((c) => ({ usage: c.usage, summary: c.summary })) }));
+    else if (pos[1] === 'all' && pos.length === 2) io.out(helpText());
+    else if (pos.length === 1) io.out(shortHelpText());
+    else return usageError(io, json, `unknown help topic: ${pos.slice(1).join(' ')} (try fw help all)`);
+    return EXIT.OK;
+  }
+  if (!json && !values.help && pos.length === 0) {
+    io.out(shortHelpText());
+    return EXIT.USAGE;
+  }
   if (values.help || pos.length === 0) {
     if (json)
       io.out(JSON.stringify({ commands: COMMANDS.map((c) => ({ usage: c.usage, summary: c.summary })) }));
@@ -116,7 +167,7 @@ export async function main(argv: string[], io: Io = processIo, factory?: CoreCli
     return pos.length === 0 && !values.help ? EXIT.USAGE : EXIT.OK;
   }
   const cmd = COMMANDS.find((c) => c.path.every((p, i) => pos[i] === p));
-  if (!cmd) return usageError(io, json, `unknown command: ${pos.join(' ')}`);
+  if (!cmd) return usageError(io, json, `unknown command: ${parsed.positionals.join(' ')}`);
   const args = pos.slice(cmd.path.length);
   if (args.length !== cmd.args.length)
     return usageError(

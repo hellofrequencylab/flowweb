@@ -120,13 +120,18 @@ describe('The Office is the hub (FW-C-227)', () => {
     expect(location.pathname).toBe('/office');
   });
 
-  it('holds Team and Projects beside the work views', async () => {
+  it('holds three places: Office, To-dos and Team (FW-C-253)', async () => {
     show();
     await waitFor(() => screen.getByRole('radio', { name: 'Office' }));
-    for (const v of ['Office', 'List', 'Board', 'Calendar', 'People', 'Team', 'Projects'])
-      expect(screen.getByRole('radio', { name: v })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Projects' }));
-    expect(await within(screen.getByRole('region', { name: 'Projects' })).findByText('No projects yet')).toBeTruthy();
+    const views = screen.getByRole('group', { name: 'View' });
+    expect(within(views).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual([
+      'Office',
+      'To-dos',
+      'Team',
+    ]);
+    expect(screen.queryByRole('radio', { name: 'Projects' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
+    expect(await within(screen.getByRole('region', { name: 'Team' })).findAllByText(/Diane/)).toBeTruthy();
   });
 
   it('says it is waiting for the machine when the office has not been sent yet', async () => {

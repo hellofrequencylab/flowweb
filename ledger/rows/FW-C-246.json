@@ -1,0 +1,32 @@
+{
+  "id": "FW-C-246",
+  "title": "Run a client's FlowWeb on its own small server",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.4 Operability",
+  "priority": "P1",
+  "size": "L",
+  "lane": "devex",
+  "agent_suitability": "pair",
+  "gate": "owner-approval",
+  "depends_on": [
+    "FW-C-029",
+    "FW-C-176"
+  ],
+  "description": "Daniel, 2026-12-14: a client business should run its own FlowWeb engine (fwd plus the relay) on a small always-on Linux server, so it never depends on his Mac and its data never sits with his other businesses. Chargetech, a Shopify store, is the first. The plan existed only as prose. This row turns it into files someone can run, under ops/client-server/: two systemd service files (fwd and the relay, both as the user flowweb, restarted always, no secret in either), a setup script that is safe to run again and never handles a secret, and a plain-English runbook with a check list. Names come from the code, not the plan: fwd reads FW_HOME, FW_GIT_HOST and FW_SITE_CLI_BIN; the relay reads FW_HOME, FW_RELAY_SITE and FW_RELAY_LABEL and takes its token from FW_HOME/relay.token; a credential file is FW_HOME/creds/crd_<handle>. No product code changes. Nothing here creates a server, an account or a token, or touches a store.",
+  "acceptance": [
+    "Both service files run as a user that is not root, restart always and hold no secret; every variable they set is one the code reads.",
+    "fwd is started on 127.0.0.1 only and the firewall the script sets up allows SSH and nothing else.",
+    "The setup script parses, never reads, traces or prints a secret, and fills in every placeholder in the service files.",
+    "The runbook makes each secret file with install -m 600 /dev/null and an editor, never echo, and ends with a list of checks that the server works."
+  ],
+  "verify_probe": "pnpm probe ops/client-server",
+  "files_hint": [
+    "ops/client-server/",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-246.json",
+    "probes/ops/client-server.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-14: a client runs its own FlowWeb server"
+}

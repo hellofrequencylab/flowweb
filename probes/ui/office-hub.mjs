@@ -7,7 +7,7 @@
 // Proves, in order:
 //   1. The main navigation has Office (to /office) where Team was, and it is the current tab on /office and /team.
 //   2. /team opens the Office on its Team view (the roster), and the address becomes /office.
-//   3. The Office has Team and Projects views beside Office, List, Board, Calendar and People.
+//   3. The Office has three places: Office, To-dos and Team (FW-C-253; Projects lives under More).
 //   4. When the machine has not sent the office yet (not_found), the page says it is waiting, not an error.
 //   5. Every colour is a token.
 import { spawnSync } from 'node:child_process';

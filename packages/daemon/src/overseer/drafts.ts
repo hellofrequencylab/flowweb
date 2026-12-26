@@ -204,6 +204,20 @@ export function rejectDraft(o: {
   return view(next);
 }
 
+/**
+ * FW-C-252: Undo for a skip. A draft the Owner rejected goes back to waiting for him, without the reason it
+ * was thrown out. Only a rejected draft comes back: one the gate blocked or one on do-not-contact stays.
+ */
+export function restoreDraft(o: { repoRoot: string; fwHome: string; flow: string; id: string }): DraftView {
+  const { path, doc } = load(o.repoRoot, o.fwHome, o.flow, o.id);
+  if (doc.status === 'waiting_for_owner') return view(doc);
+  if (doc.status !== 'rejected') throw conflict('not_skipped', 'Only a skipped draft can be brought back.');
+  const { rejected_at: _at, reject_reason: _reason, reject_code: _code, ...rest } = doc;
+  const next = { ...rest, status: 'waiting_for_owner', restored_at: new Date().toISOString() };
+  save(path, next);
+  return view(next);
+}
+
 /** Longest subject or body an edit may write. */
 export const MAX_DRAFT_FIELD = 20_000;
 

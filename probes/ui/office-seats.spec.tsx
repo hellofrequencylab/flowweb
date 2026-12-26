@@ -114,6 +114,7 @@ describe('The rest of the Office design (FW-C-229)', () => {
   it('shows who holds each seat in People, the CEO included', async () => {
     show();
     await waitFor(() => room('Marketing'));
+    fireEvent.click(screen.getByRole('radio', { name: 'To-dos' }));
     fireEvent.click(screen.getByRole('radio', { name: 'People' }));
     const people = screen.getByRole('region', { name: 'People' });
     expect(within(people).getByText('Juniper')).toBeTruthy();

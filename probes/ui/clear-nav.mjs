@@ -6,10 +6,12 @@
 // probes/ui/clear-nav.spec.tsx, run with vitest in jsdom against a fetch stub standing in for fwd.
 //
 // The surface this probe expects:
-//   The top nav named "Main" links, in order, Today (/), Inbox (/inbox), Growth (/growth) and Under the hood
-//   (/hood), and none of the old words Console, Sign-offs, Logs, Runs, Spend or Flows. Old addresses still
-//   work and light the new tab: /table is Inbox, /flows is Growth, /ledger, /runs, /spend and /projects are
-//   Under the hood. The phone tab bar is Today, Inbox, Growth and More; More links /hood, /setup, /settings.
+//   FW-C-251 brought this to four places. The top nav named "Main" links, in order, Home (/), Needs you
+//   (/inbox), Office (/office) and More (/more), and none of the old words Console, Sign-offs, Logs, Runs,
+//   Spend, Flows, Results, Growth or Today. Old addresses still work and light the new tab: /table is Needs
+//   you, /flows and /growth are Home, /team is Office, /hood, /ledger, /runs, /spend, /projects, /settings
+//   and /site are More. The phone tab bar is the same four; More links exactly /site, /hood, /setup and
+//   /settings.
 //   HoodTabs is a nav named "Under the hood" with Logs (/ledger), Runs (/runs), Projects (/projects) and
 //   Spend (/spend), the current one aria-current="page". routeOf(path) names the one page each address shows
 //   (null for none), and Layout picks its page with routeOf.

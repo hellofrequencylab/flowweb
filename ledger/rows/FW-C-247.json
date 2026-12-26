@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-247",
+  "title": "Sign in to flowweb.app with GitHub",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P2",
+  "size": "S",
+  "lane": "workstreams",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-080"
+  ],
+  "description": "Daniel, 2026-12-16: \"github login\". The sign-in card offers \"Continue with GitHub\" beside Google when VITE_FW_AUTH_GITHUB is on. hosted/auth.ts gains githubUrl() and signInWithGitHub(), which send the person to Supabase Auth's authorize address with provider=github and back to this site, exactly as Google does. Supabase links a GitHub login to an existing login with the same verified email. The cancelled sign-in sentence no longer names Google. The GitHub OAuth app and the provider switch in the Supabase dashboard are Daniel's, by hand; no secret reaches the repo.",
+  "acceptance": [
+    "githubSignIn is true only when VITE_FW_AUTH_GITHUB is on; authMethods and the other ways in are unchanged.",
+    "githubUrl() is the Supabase authorize address with provider=github and redirect_to this site's front page.",
+    "A cancelled sign-in shows one of our own sentences, naming neither Google nor the link's text.",
+    "\"Continue with GitHub\" shows on the sign-in card only when it is on, and starts the GitHub sign-in."
+  ],
+  "verify_probe": "pnpm probe ui/sign-in-github",
+  "files_hint": [
+    "packages/web/src/hosted/auth.ts",
+    "packages/web/src/home/HomePage.tsx",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "ledger/rows/FW-C-247.json",
+    "probes/ui/sign-in-github.mjs",
+    "probes/ui/sign-in-github.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-16: github login"
+}

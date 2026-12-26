@@ -60,6 +60,23 @@ function Inbox({
     [ordered, filter],
   );
   const [picked, setPicked] = useState<string | null>(null);
+  // FW-C-252: the last draft skipped here, so Undo can bring it back.
+  const [skipped, setSkipped] = useState<FlowDraft | null>(null);
+  const [undoing, setUndoing] = useState<string | null>(null);
+  const undo = async (d: FlowDraft) => {
+    setUndoing('Bringing it back.');
+    try {
+      await api.draftChange(flow, d.id, 'restore', {}, () =>
+        setUndoing('Queued. It comes back after the next sync.'),
+      );
+      setSkipped(null);
+      setUndoing(null);
+      setPicked(d.id);
+      onChanged();
+    } catch (e) {
+      setUndoing(e instanceof Error ? e.message : 'Could not bring it back.');
+    }
+  };
   const selected = shown.find((d) => d.id === picked) ?? shown[0] ?? null;
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -168,6 +185,21 @@ function Inbox({
       <div className={compact ? 'inbox inbox-focused' : 'inbox'}>
         {!compact && messageList}
         <section className="inbox-viewer" aria-label="Draft viewer">
+          {skipped && (
+            <p className="inbox-undo" role="status">
+              <span>
+                Skipped {who(skipped)}. {undoing ?? ''}
+              </span>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => undo(skipped)}
+                disabled={!!undoing}
+              >
+                Undo
+              </button>
+            </p>
+          )}
           {selected && s ? (
             <>
               <header className="viewer-head">
@@ -189,6 +221,10 @@ function Inbox({
                 draft={selected}
                 sender={sender}
                 onChanged={onChanged}
+                onSkipped={(d) => {
+                  setSkipped(d);
+                  setUndoing(null);
+                }}
                 onSent={() => {
                   // FW-C-163: open the next draft that is ready, so a morning's notes go one after another.
                   const at = shown.indexOf(selected);

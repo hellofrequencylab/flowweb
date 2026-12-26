@@ -191,6 +191,8 @@ export interface SupervisorControls {
   /** FW-C-046: the Owner approves or rejects one cycle draft. */
   approveDraft?(key: string, id: string): DraftView;
   rejectDraft?(key: string, id: string, reason?: string): DraftView;
+  /** FW-C-252: Undo a skip; the draft waits for the Owner again. */
+  restoreDraft?(key: string, id: string): DraftView;
   /** FW-C-104: the Owner approves a batch of email sequence touches for the sender. */
   batchApprove?(key: string, draftIds: unknown): BatchResult;
   /** FW-C-051: a proposal from the flow's engine; the draft is not changed. */
@@ -1253,6 +1255,20 @@ export function buildRouter(deps: ApiDeps): Router {
         throw draftError(e);
       }
     });
+
+  // FW-C-252: Undo for a skip. A rejected draft waits for the Owner again; anything else is refused.
+  r.post('/v1/supervisor/flows/{key}/drafts/{id}/restore', ({ req, params }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.restoreDraft)
+      throw new ApiError(501, 'not_implemented', 'this fwd does not host the Copilot controls');
+    try {
+      const data = c.restoreDraft(params.key ?? '', params.id ?? '');
+      return env(() => ({ data }));
+    } catch (e) {
+      throw draftError(e);
+    }
+  });
 
   // FW-C-104: the outreach sequence. GET lists the touches due now and every lead's state; POST hands
   // an approved batch of email touches to the sender, capped a day.
