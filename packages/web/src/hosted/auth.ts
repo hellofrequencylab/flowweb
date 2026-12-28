@@ -33,7 +33,12 @@ export const authMethods = {
 export const githubSignIn: boolean = on(env.VITE_FW_AUTH_GITHUB);
 
 const SAY = {
-  credentials: 'That email and password do not match. Check them, or sign in with an email link instead.',
+  // One sentence for a wrong password and an unconfirmed email alike, so the answer never says whether an
+  // email has a login (Aikido 1579651781).
+  credentials:
+    'That email and password do not match, or the email is not confirmed yet. Check them, or sign in with an email link instead.',
+  otherLogin:
+    'You are already signed in with another login, so that link was not used. Sign out first, then open the link again.',
   confirm: 'Confirm your email first: open the link we sent you, then sign in.',
   taken: 'That email already has a login. Sign in instead, or reset your password.',
   weak: 'Choose a longer password: at least 8 characters.',
@@ -96,7 +101,7 @@ async function failure(res: Response): Promise<Error> {
   const code = String(j.error_code ?? j.code ?? '');
   if (res.status === 429 || /rate_limit/.test(code)) return new Error(SAY.slow);
   if (code === 'invalid_credentials' || code === 'invalid_grant') return new Error(SAY.credentials);
-  if (code === 'email_not_confirmed') return new Error(SAY.confirm);
+  if (code === 'email_not_confirmed') return new Error(SAY.credentials);
   if (code === 'user_already_exists' || code === 'email_exists') return new Error(SAY.taken);
   if (code === 'weak_password') return new Error(SAY.weak);
   if (code === 'validation_failed' || code === 'email_address_invalid') return new Error(SAY.email);
@@ -206,6 +211,14 @@ export function consumeRedirect(): { kind: 'signin' | 'recovery' | null; error: 
   const access = h.get('access_token');
   const refresh = h.get('refresh_token');
   if (!access || !refresh) return none;
+  // A link that lands a different login on top of the one signed in here would swap the person into an
+  // account that is not theirs without a word (Aikido 1579651752). The session they have is kept.
+  const current = memory ? claims(memory.access_token).sub : undefined;
+  const arriving = claims(access).sub;
+  if (current && arriving !== current) {
+    clean();
+    return { kind: null, error: SAY.otherLogin };
+  }
   keep({
     access_token: access,
     refresh_token: refresh,
@@ -423,6 +436,12 @@ export function chooseAccount(id: string | null): void {
 export async function signOut(): Promise<void> {
   const s = memory;
   save(null);
+  // What the console and the setup assistant kept for this tab leaves with the login.
+  try {
+    for (const k of ['fw.console.v1', 'fw.setup-assistant.v1']) sessionStorage.removeItem(k);
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
   if (s) {
     await fetch(`${URL_}/auth/v1/logout`, {
       method: 'POST',

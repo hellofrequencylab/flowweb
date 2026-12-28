@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 255,
+    "row_count": 256,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 130
+    "new_core_rows": 131
   },
   "rows": [
     {
@@ -9066,6 +9066,42 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Reconcile outreach replies from both inboxes': get FlowWeb talking with the CRM"
+    },
+    {
+      "id": "FW-C-258",
+      "title": "The web app's Aikido findings stay fixed: bad links never crash the page, sign-in links never swap logins, console history stays with its owner",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Six findings in packages/web, none Tier 0: a flow path or invite link with a malformed escape threw out of render and blanked the signed-in app (1579651680, 1579651694); a landed sign-in link for another login silently replaced the session signed in here (1579651752, the session-swapping half); a wrong password and an unconfirmed email answered with different sentences, so the answer said whether an email had a login (1579651781); the console kept one conversation in sessionStorage for whoever signed in next or whichever business was picked next (1579651772); a console proposal showed only the model's summary, not the request the button sends (1579651742). Now: every decode that came from the address fails closed; a link for a different login is refused with a plain sentence and the current session kept; one sentence covers both sign-in failures; the conversation is stored with its login and business and sign-out clears it; each proposal card shows its method, path and body. Residual for the Owner: a signed-out person who opens an attacker's sign-in link still lands in that login (login CSRF). Refusing unsolicited links would break the existing probe ui/sign-in-methods, which expects a link opened in a fresh tab to sign in, so that choice is the Owner's (docs/decisions/C1-aikido-web-client-2026-12-28.md).",
+      "acceptance": [
+        "A malformed escape in a flow path, an invite link or the console's flow path matches nothing and never throws.",
+        "A sign-in link for a different login leaves the current session in place and says so.",
+        "A wrong password and an unconfirmed email get the same sentence.",
+        "The console's saved conversation shows only for the login and business that wrote it, and sign-out removes it.",
+        "A proposal card shows the method and path it will send."
+      ],
+      "verify_probe": "pnpm probe security/aikido-web-client",
+      "files_hint": [
+        "packages/web/src/shell/router.tsx",
+        "packages/web/src/home/firstRun.tsx",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/console/console-model.ts",
+        "packages/web/src/console/Console.tsx",
+        "docs/decisions/C1-aikido-web-client-2026-12-28.md",
+        "ledger/rows/FW-C-258.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-web-client.mjs",
+        "probes/security/aikido-web-client.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
     }
   ]
 }
