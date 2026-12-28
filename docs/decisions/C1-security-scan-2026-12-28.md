@@ -6,7 +6,7 @@ The Owner asked for every Aikido finding to be fixed. This note sorts the 67 Flo
 
 | Finding | File | Fix |
 |---|---|---|
-| Cross-site scripting | `packages/web/src/flows/Today.tsx:92` | `open_url` is opened only when it is an `http(s)://` link, so a `javascript:` URL in an action never runs |
+| Cross-site scripting | `packages/web/src/flows/Today.tsx:92` | `open_url` is opened only when it is an `http(s)://` or `mailto:` link, so a `javascript:` or `data:` URL in an action never runs |
 | SQL injection | `packages/daemon/src/pipeline/records.ts:163` | `endRun` refuses a `set` key that is not a plain column name before it goes into the SQL text |
 
 ## Needs the Owner (Tier 0)
