@@ -1,0 +1,34 @@
+{
+  "id": "FW-C-259",
+  "title": "The daemon's Aikido findings stay fixed: pairing codes expire, a broken chain stops work, agent output is bounded, two fires cannot take one slot",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "L",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Six findings in packages/daemon, none Tier 0. (1) A printed pairing code never expired, so a code seen once worked forever (1579651674). (2) /v1/pair, the one route reached without a credential, had no clock or cap, so a caller who opened connections and never finished could hold the daemon (1579651684). (3) A chain that failed verification was logged but work kept running on a history nobody could trust (1579651763). (4) A site change request listed and read back every file the agent left before any limit applied (1579651691). (5) The run's diff, which the agent wrote, was buffered whole into memory and disk (1579651780). (6) A fire was admitted, then joined the in-flight set on the next tick, so two fires decided together both saw a free wip or spend slot (1579651774). Now: a code older than 15 minutes is discarded; /v1/pair has a 10 s clock and 8 at a time, past which it answers 503 unavailable; a failed chain engages the kill switch (updated_by system, event system.kill_switch_engaged), which only the Owner releases; the change-request walk stops at 5,000 entries or 32 deep, sizes are read before bytes, and reading stops past 40 changed files; exec takes maxOutput and the diff is capped at 20 M characters; fires are decided one at a time and an admitted flow fire takes its slot before the next decision. The admission change has no probe of its own here: driving two simultaneous fires needs a running daemon with a flow, and probes/flows/supervisor and probes/flows/fire, which cover admission, still pass.",
+  "acceptance": [
+    "A pairing code older than PAIR_CODE_TTL_MS is not accepted and is removed.",
+    "A failed chain verification engages the kill switch once, with its event.",
+    "A command past maxOutput is stopped and rejects; the run diff is bounded.",
+    "A change request whose agent leaves too many or too deeply nested files fails and makes no copy."
+  ],
+  "verify_probe": "pnpm probe security/aikido-daemon-limits",
+  "files_hint": [
+    "packages/daemon/src/auth.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/runtime/exec.ts",
+    "packages/daemon/src/pipeline/run-start.ts",
+    "packages/daemon/src/site/change-request.ts",
+    "docs/decisions/C1-aikido-daemon-2026-12-28.md",
+    "ledger/rows/FW-C-259.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-daemon-limits.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}

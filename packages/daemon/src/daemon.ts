@@ -99,6 +99,35 @@ export const DEFAULT_PORT = 7317;
 /** How long a stop waits for interrupted runs to be recorded before it gives up (clean: false). */
 export const DEFAULT_STOP_TIMEOUT_MS = 20_000;
 export const LOOPBACK = '127.0.0.1';
+/** The unauthenticated pairing route: how long one request may take, and how many may wait at once. */
+export const PAIR_REQUEST_TIMEOUT_MS = 10_000;
+export const PAIR_MAX_IN_FLIGHT = 8;
+/**
+ * Engages the kill switch because the event chain failed verification at `seq`. Does nothing when it is
+ * already engaged. The settings update and its event are one transaction.
+ */
+export function engageKillSwitchForChain(writer: Writer, seq: number, reason: string): boolean {
+  return writer.transaction((w) => {
+    const engaged_at = new Date().toISOString();
+    const why = `event chain failed verification at seq ${seq}: ${reason}`.slice(0, 500);
+    const r = w.run(
+      `UPDATE settings SET value = json_object('engaged', json('true'), 'reason', ?, 'engaged_at', ?, 'by', 'fwd'),
+              updated_by = 'system', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), version = version + 1
+        WHERE key = 'kill_switch' AND COALESCE(json_extract(value, '$.engaged'), 0) <> 1`,
+      [why, engaged_at],
+    );
+    if (r.changes === 0) return false;
+    w.appendEvent({
+      type: 'system.kill_switch_engaged',
+      actor_kind: 'system',
+      actor_id: 'fwd',
+      idempotency_key: `kill_switch:chain:${seq}`,
+      payload: { reason: why, cause: 'chain_verification_failed', first_bad_seq: seq },
+    });
+    return true;
+  });
+}
+
 export const REPO_ROOT = resolve(import.meta.dirname, '../../..');
 export const VERSION: string = (
   JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string }
@@ -263,6 +292,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         });
       } catch (e) {
         log(`could not record the chain failure: ${(e as Error).message}`);
+      }
+      // A history that no longer verifies is the one case the schema names for the system to pull the
+      // kill switch itself (schema.core.sql, section 10): nothing new runs on a log nobody can trust, and the
+      // cascade trigger halts what is running. Only the Owner releases it (Aikido 1579651763).
+      try {
+        engageKillSwitchForChain(writer, v.seq, v.reason);
+      } catch (e) {
+        log(`could not engage the kill switch after the chain failure: ${(e as Error).message}`);
       }
     }
     return chain;
@@ -757,6 +794,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     },
   });
 
+  let pairInFlight = 0;
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = (req.method ?? 'GET').toUpperCase();
     if (!hostAllowed(req.headers.host, port)) {
@@ -774,7 +812,19 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         allow: m.allow,
       });
     }
-    if (url.pathname !== '/v1/pair') {
+    if (url.pathname === '/v1/pair') {
+      // The one route a caller reaches without a credential. requestTimeout is off for SSE, so this
+      // request gets its own clock and a small cap on how many may wait at once: a caller who opens
+      // connections and never finishes the body cannot hold the daemon (Aikido 1579651684).
+      if (pairInFlight >= PAIR_MAX_IN_FLIGHT)
+        throw new ApiError(503, 'unavailable', 'too many pairing attempts at once; try again shortly');
+      pairInFlight += 1;
+      const done = () => {
+        pairInFlight -= 1;
+      };
+      res.once('close', done);
+      req.setTimeout(PAIR_REQUEST_TIMEOUT_MS, () => req.destroy());
+    } else {
       const principal = devNoAuth ? ({ kind: 'dev_no_auth' } as const) : pairing.authenticate(req);
       if (!principal) {
         throw new ApiError(
@@ -866,7 +916,32 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   const onFire: OnFire =
     opts.onFire ??
     (async (f) => {
-      const v = await supervise(f);
+      // 🔴 DECIDE AND RESERVE AS ONE STEP (Aikido 1579651774). The Supervisor reads inFlight() to
+      // hold a fire at the flow's wip limit and spend cap, but the cycle used to join `cycles` only
+      // on the next tick, so two fires (a manual run beside a scheduled one) decided at the same
+      // moment both saw the slot free. Fires are now decided one at a time, and an admitted flow
+      // fire takes its slot before the next decision is made.
+      const turn = admissionTurn;
+      let release = () => {};
+      admissionTurn = new Promise<void>((r) => {
+        release = r;
+      });
+      await turn;
+      let v: Awaited<ReturnType<typeof supervise>>;
+      let reserved: { flow: string; ac: AbortController; done: Promise<void> } | null = null;
+      try {
+        v = await supervise(f);
+        if (
+          v.outcome === 'admit' &&
+          f.streamKey !== HOST_MOMENTS &&
+          listFlows(writer, REPO_ROOT).some((x) => x.key === f.streamKey)
+        ) {
+          reserved = { flow: f.streamKey, ac: new AbortController(), done: Promise.resolve() };
+          cycles.add(reserved);
+        }
+      } finally {
+        release();
+      }
       // FW-C-061: an admitted fire of a digest stream publishes that project's digest.
       if (v.outcome === 'admit' && f.streamKey === DIGEST_STREAM_KEY)
         setImmediate(() => {
@@ -881,10 +956,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         });
       // FW-C-106: host moments has no model cycle; a run of it is a scan of its events.
       if (v.outcome === 'admit' && f.streamKey === HOST_MOMENTS) setImmediate(hostMomentsNow);
-      else if (v.outcome === 'admit' && listFlows(writer, REPO_ROOT).some((x) => x.key === f.streamKey))
+      else if (reserved) {
+        const entry = reserved;
         setImmediate(() => {
-          if (stopped) return;
-          const ac = new AbortController();
+          if (stopped) {
+            cycles.delete(entry);
+            return;
+          }
+          const ac = entry.ac;
           const cycleDeps = { writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log, signal: ac.signal };
           // FW-C-107: local pulse fills fixed templates, so its fire drafts the roundup without a model.
           const done = (
@@ -902,9 +981,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
                   )
                 : runFlowCycle(cycleDeps, { flow: f.streamKey, streamId: f.streamId, fireId: f.fireId })
           ).finally(() => cycles.delete(entry));
-          const entry = { flow: f.streamKey, ac, done };
-          cycles.add(entry);
+          entry.done = done;
         });
+      }
       return v;
     });
   const scheduler = createScheduler({ writer, log, onFire });
@@ -919,6 +998,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   };
   /** Flow cycles in flight: a stop kills each one and waits for its report before closing the store. */
   const cycles = new Set<{ flow: string; ac: AbortController; done: Promise<void> }>();
+  /** The tail of the admission queue: each fire waits for the one before it to be decided. */
+  let admissionTurn: Promise<void> = Promise.resolve();
   /** FW-C-097: the cycles above, counted by flow key. GET /v1/supervisor reports them as running. */
   const inFlight = (): Record<string, number> => {
     const out: Record<string, number> = {};

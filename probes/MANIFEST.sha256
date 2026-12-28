@@ -378,3 +378,4 @@ eef4178973cec8c6fa6c35979e6d5802cb37a49741007a67025f83974ebdbfaf  probes/ui/less
 1bed39299b261c2d78751fe1941d35f572d4881cc86d36ce69780b25a87f1c01  probes/security/aikido-findings.mjs
 4c906676fb81ed178468ae5b4abe648fa504237ace934e6f43612f52f773763b  probes/security/aikido-findings.spec.tsx
 f1aeddfad78affd32845502260297c52ec23b7277eef35cc07eb0e17565d4589  probes/flows/crm-sync-fresh-signature.mjs
+37d2d3d31a8faae797247684341b3c70a7b83fb412a1294965433aa4cadd0f94  probes/security/aikido-daemon-limits.test.ts
