@@ -11,7 +11,17 @@ import {
   rememberInvite,
 } from '../home/firstRun';
 import { HomePage } from '../home/HomePage';
-import { accessToken, chooseAccount, consumeRedirect, HOSTED, listAccounts } from '../hosted/auth';
+import {
+  acceptLanding,
+  accessToken,
+  chooseAccount,
+  consumeRedirect,
+  HOSTED,
+  landedUnasked,
+  listAccounts,
+  signedInEmail,
+  signOut,
+} from '../hosted/auth';
 import { useSiteOnly } from '../hosted/features';
 import { LegalPage, legalRouteOf } from '../legal/Legal';
 import { Logo } from '../ui-kit/Logo';
@@ -24,6 +34,7 @@ type Gate =
   | { kind: 'checking' }
   | { kind: 'unpaired'; notice?: string | null }
   | { kind: 'recovery' }
+  | { kind: 'confirm'; email: string | null; then: 'recovery' | 'check' }
   | { kind: 'join'; token: string }
   | { kind: 'name' }
   | { kind: 'paired'; pairedAt: string }
@@ -59,7 +70,11 @@ function Gated() {
   const linkError = landing.error;
   const site = useSiteOnly();
   const [gate, setGate] = useState<Gate>(() =>
-    landing.kind === 'recovery' ? { kind: 'recovery' } : { kind: 'checking' },
+    landing.kind && landedUnasked()
+      ? { kind: 'confirm', email: signedInEmail(), then: landing.kind === 'recovery' ? 'recovery' : 'check' }
+      : landing.kind === 'recovery'
+        ? { kind: 'recovery' }
+        : { kind: 'checking' },
   );
 
   const session = useCallback(() => {
@@ -106,7 +121,7 @@ function Gated() {
   );
 
   useEffect(() => {
-    if (landing.kind !== 'recovery') void check();
+    if (landing.kind !== 'recovery' && !landedUnasked()) void check();
     const off = onUnauthorized(() => setGate({ kind: 'unpaired' }));
     return () => {
       off();
@@ -127,6 +142,20 @@ function Gated() {
         ) : (
           <Pairing onPaired={() => void check()} />
         ))}
+      {gate.kind === 'confirm' && (
+        <ConfirmLanding
+          email={gate.email}
+          onContinue={() => {
+            acceptLanding();
+            if (gate.then === 'recovery') setGate({ kind: 'recovery' });
+            else void check();
+          }}
+          onDecline={() => {
+            acceptLanding();
+            void signOut().then(() => setGate({ kind: 'unpaired' }));
+          }}
+        />
+      )}
       {gate.kind === 'recovery' && <HomePage recovery onSignedIn={() => void check()} />}
       {gate.kind === 'join' && <JoinInvite token={gate.token} onJoined={joined} />}
       {gate.kind === 'name' && (
@@ -147,6 +176,31 @@ function Gated() {
         </RouterProvider>
       )}
     </PrefsProvider>
+  );
+}
+
+/** A sign-in link this browser did not ask for: say whose login it is before anything opens. */
+function ConfirmLanding({
+  email,
+  onContinue,
+  onDecline,
+}: {
+  email: string | null;
+  onContinue: () => void;
+  onDecline: () => void;
+}) {
+  return (
+    <main className="gate stack">
+      <Logo size={40} />
+      <h1>{email ? `Continue as ${email}?` : 'Continue with this sign-in?'}</h1>
+      <p>This sign-in link was not asked for in this browser. Continue only if this is your login.</p>
+      <button type="button" className="btn" onClick={onContinue}>
+        {email ? `Continue as ${email}` : 'Continue'}
+      </button>
+      <button type="button" className="btn btn-quiet" onClick={onDecline}>
+        That is not me
+      </button>
+    </main>
   );
 }
 

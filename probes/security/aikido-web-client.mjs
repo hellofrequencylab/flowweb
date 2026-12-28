@@ -9,7 +9,8 @@
 // Proves, in order:
 //   1. A malformed escape in a flow path, an invite link or the console's flow path matches nothing and never
 //      throws out of render (Aikido 1579651680, 1579651694).
-//   2. A landed sign-in link for another login does not replace the session signed in here (1579651752).
+//   2. A landed sign-in link for another login does not replace the session signed in here, and a link this
+//      browser did not ask for must be confirmed ("Continue as ...?") before it opens (1579651752).
 //   3. A wrong password and an unconfirmed email get the same sentence (1579651781).
 //   4. The console's saved conversation belongs to one login and one business, and sign-out clears it
 //      (1579651772).
@@ -50,5 +51,5 @@ await probe(NAME, async () => {
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   const failed = out.split('\n').filter((l) => /✗|×|FAIL|AssertionError|Error:/.test(l)).slice(0, 10);
   check(r.status === 0, `the web client checks failed (exit ${r.status}):\n${failed.join('\n') || out.slice(-800)}`);
-  check(/Tests\s+5 passed/.test(out), `expected 5 web client checks to pass:\n${out.slice(-400)}`);
+  check(/Tests\s+6 passed/.test(out), `expected 6 web client checks to pass:\n${out.slice(-400)}`);
 });

@@ -54,6 +54,21 @@ describe('FW-C-258 web client', () => {
     expect(location.hash).toBe('');
   });
 
+  it('2b. a link this browser did not ask for must be confirmed; a link it asked for signs in straight away', async () => {
+    let a = await auth();
+    history.replaceState(null, '', `/#access_token=${jwt('u3', 'them@example.com')}&refresh_token=r3&expires_in=3600`);
+    expect(a.consumeRedirect().kind).toBe('signin');
+    expect(a.landedUnasked()).toBe(true);
+    localStorage.clear();
+    a = await auth();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    await a.sendLink('me@example.com');
+    a = await auth();
+    history.replaceState(null, '', `/#access_token=${jwt('u4', 'me@example.com')}&refresh_token=r4&expires_in=3600`);
+    expect(a.consumeRedirect().kind).toBe('signin');
+    expect(a.landedUnasked()).toBe(false);
+  });
+
   it('3. a wrong password and an unconfirmed email answer with the same sentence', async () => {
     const a = await auth();
     const say: string[] = [];

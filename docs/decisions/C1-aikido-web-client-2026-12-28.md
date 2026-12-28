@@ -12,6 +12,6 @@ Part of the second Aikido pass. The Owner asked for zero warnings, and the audit
 | 1579651772 | `console/console-model.ts`, `hosted/auth.ts` | the console conversation is stored with its login and business, and sign-out clears it |
 | 1579651742 | `console/Console.tsx` | each proposal card shows the method, path and body it sends |
 
-## Needs the Owner: login CSRF (the rest of 1579651752)
+## Login CSRF (the rest of 1579651752): the Owner chose to confirm
 
-A signed-out person who opens an attacker's sign-in link still lands in the attacker's login. Refusing every link this tab did not ask for would close that, but it would also refuse a link opened on a second device. It would break `probes/ui/sign-in-methods`, which expects a link opened in a fresh tab to sign in. Options: (a) leave it as is; (b) show "Sign in as name@example.com?" with a button before keeping the session (default); (c) refuse links this browser did not ask for.
+On the decision card on 2026-12-28, the Owner chose: a sign-in link this browser did not ask for shows "Continue as name@example.com?", with a "That is not me" button that signs out, before anything opens. Links that this browser started are marked for an hour and sign in straight away: an emailed link, a password reset, Google or GitHub. A link opened on a second device still works, with one extra tap. `consumeRedirect` keeps its answers, so `probes/ui/sign-in-methods` is unchanged. `landedUnasked()` tells the shell (`shell/App.tsx`) to ask first.
