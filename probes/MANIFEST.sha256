@@ -373,3 +373,5 @@ eebbf9ec14b0965171cf4fe3e71abc996f13b31d83c3aecb4ba254909c6dbcb4  probes/ui/sign
 d70bb567a00adcb4d37f5288454fc6fd45794690aaa56d64b398ef814a1a942e  probes/flows/one-yes.spec.tsx
 eef4178973cec8c6fa6c35979e6d5802cb37a49741007a67025f83974ebdbfaf  probes/ui/less-to-learn.mjs
 64be67a9789359809b92014efe02d9a13726a49ea3056d2c2830c8d5cf6a415c  probes/ui/less-to-learn.spec.tsx
+1bed39299b261c2d78751fe1941d35f572d4881cc86d36ce69780b25a87f1c01  probes/security/aikido-findings.mjs
+4c906676fb81ed178468ae5b4abe648fa504237ace934e6f43612f52f773763b  probes/security/aikido-findings.spec.tsx

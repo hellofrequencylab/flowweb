@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 252,
+    "row_count": 253,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8974,6 +8974,39 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+    },
+    {
+      "id": "FW-C-255",
+      "title": "Aikido findings on the Today page: fwd reads open security findings with a read-only key and Today says how many are urgent",
+      "core_milestone": "C2",
+      "phase": 1,
+      "epic": "C2.2 Daily screens",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "agent",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28: 'deeply integrate with our Aikido account ... protect Frequency and be trackable with flowweb' (accepted on the decision card 'Accept the two new FlowWeb rows for the Aikido work?'). Aikido scans every repo (frequency-web, flowweb, hook and the rest). fwd reads its public REST API with a read-only API client (issues, repositories and pentests read only) whose `<client_id>:<client_secret>` lives behind the credential handle crd_aikido (the macOS keychain item, service flowweb, or $FW_HOME/creds/crd_aikido). It takes a client-credentials token from POST /api/oauth/token and reads every page of GET /api/public/v1/open-issue-groups, then answers GET /v1/security/findings with the open count, the critical and high counts and the five most urgent findings, each linking to its page in Aikido. FW_AIKIDO_URL points it at another host (the probe's stand-in). Without the key the route answers 404 not_configured and fwd never calls Aikido; when Aikido refuses, 502, and no answer or log ever holds the secret. fwd only reads: no ignore, snooze or write call. The Today panel shows '<n> urgent security findings' with a link to Aikido when n is above 0, and nothing otherwise. Frequency's own alert emails (frequency-web SEC-063) stay where they are; this row is the Owner's daily view. Build it after FW-C-254 lands: both touch Today.tsx.",
+      "acceptance": [
+        "GET /v1/security/findings answers the open, critical and high counts and the top five critical or high findings from every page Aikido returns.",
+        "Without crd_aikido it answers 404 not_configured and Aikido is never called; with the key refused it answers 502 and never echoes the secret.",
+        "fwd sends Aikido only the token POST and GET requests.",
+        "Today shows the urgent count with a link to Aikido, and nothing when it is 0 or the route is not set up."
+      ],
+      "verify_probe": "pnpm probe security/aikido-findings",
+      "files_hint": [
+        "packages/adapters/src/aikido/index.ts",
+        "packages/daemon/src/index.ts",
+        "packages/web/src/flows/Today.tsx",
+        "packages/web/src/api/types.ts",
+        "ledger/rows/FW-C-255.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-findings.mjs",
+        "probes/security/aikido-findings.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner accepted from a decision card 2026-12-28: Aikido integration"
     }
   ]
 }
