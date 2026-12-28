@@ -374,8 +374,12 @@ function verdicts(d: SupervisorDeps) {
     running_total: Object.values(live).reduce((a, n) => a + Math.max(0, n), 0),
     max_concurrent: d.maxConcurrent ?? DEFAULT_MAX_CONCURRENT,
   };
-  const ownerHolds = flowOwnerHolds(d.reader);
-  const flows = listFlows(d.reader, d.repoRoot).map(({ key, base, stream }) => {
+  const listed = listFlows(d.reader, d.repoRoot);
+  const ownerHolds = flowOwnerHolds(
+    d.reader,
+    listed.map((f) => f.key),
+  );
+  const flows = listed.map(({ key, base, stream }) => {
     const ref = flowRef(d.fwHome, key);
     let facts: EngineFacts | null = null;
     let engineError: string | null = null;
@@ -904,6 +908,13 @@ export function handOff(o: {
   if (killSwitch(w)) return held('kill_switch', 'The kill switch is engaged.');
   const s = readSettings(w);
   if (s.paused) return held('supervisor_paused', 'The Owner paused the Supervisor.');
+  // The owner hold binds an approved item too (Aikido 1579651712): a flow whose responsible role is
+  // off, or that has none, sends nothing, whoever pressed approve.
+  const ownerHold = flowOwnerHolds(
+    w,
+    listFlows(w, o.repoRoot).map((f) => f.key),
+  ).get(flow);
+  if (ownerHold) return held('owner_hold', ownerHold);
   let facts: EngineFacts | null = null;
   try {
     facts = engineFor(o.engines ?? ENGINES, o.repoRoot, o.fwHome, flow, o.now ?? new Date());

@@ -704,7 +704,11 @@ async function runCycle(d: CycleDeps, fire: CycleFire): Promise<void> {
             region: strOr(x.region),
             touch: typeof x.touch === 'number' ? x.touch : null,
           },
-          { ...gateCtx, payload: x.payload ?? x.event ?? null, source: strOr(x.source_text) },
+          // 🔴 NO PAYLOAD OR SOURCE FROM THE MODEL (Aikido 1579651786). drafts.json is the model's own
+          // output, so a payload or source_text in it is the model vouching for its own numbers: it
+          // could quote any figure and list it as its source. fwd gave this cycle no event of its own,
+          // so a number must be on the facts sheet. Hunt drafts are gated from fwd's screened leads.
+          { ...gateCtx, payload: null, source: null },
         );
         const handed =
           channel && !unaddressed && gate.ok
