@@ -124,8 +124,12 @@ function setup(o: Ctx): { site: string; secret: string } | { error: string; off?
   }
 }
 
-async function post(site: string, secret: string, body: string, now: Date): Promise<Record<string, unknown>> {
-  const ts = String(Math.floor(now.getTime() / 1000));
+/**
+ * FW-C-256: the timestamp is the moment of sending, never the start of the run. Frequency refuses a post more
+ * than five minutes from its clock, and a long daily sync used to stamp every post with its start time.
+ */
+async function post(site: string, secret: string, body: string): Promise<Record<string, unknown>> {
+  const ts = String(Math.floor(Date.now() / 1000));
   const res = await fetch(`${site}${PATH}`, {
     method: 'POST',
     headers: {
@@ -170,7 +174,7 @@ export async function syncDraft(o: Ctx & { id: string }): Promise<CrmState | nul
   if ('error' in cfg) state = { status: cfg.off ? 'off' : 'failed', at, error: cfg.error };
   else {
     try {
-      const a = await post(cfg.site, cfg.secret, JSON.stringify(payload), now);
+      const a = await post(cfg.site, cfg.secret, JSON.stringify(payload));
       state =
         a.status === 'synced'
           ? {
