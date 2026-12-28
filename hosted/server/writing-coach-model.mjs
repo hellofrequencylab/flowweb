@@ -24,6 +24,9 @@ export function writingModelAvailable(env = process.env) {
   return Boolean(key) && !isSignInToken(key);
 }
 
+/** A section id the editor writes: short, plain, never free text. */
+const SECTION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
 function buildContext(project, options) {
   const { content } = project;
   const included = content.sections.filter(section => !section.skipped);
@@ -58,8 +61,13 @@ function buildContext(project, options) {
     request: (options.request || '').slice(0, 1_000),
     skipped: (options.skipped || []).filter(kind => KINDS.includes(kind)),
   };
-  if ([data.title, data.reply, data.request, ...Object.values(brief),
-    ...sections.flatMap(section => [section.title, section.purpose, ...section.excerpts])].some(looksLikeSecret)) {
+  // Every string that reaches the provider is screened, the section ids and the format too: an id is
+  // client-written, so a key pasted into one would otherwise ride along untouched. An id that is not a
+  // short plain token is refused outright rather than screened.
+  if (sections.some(section => typeof section.id !== 'string' || !SECTION_ID.test(section.id))) return null;
+  if ([data.title, data.reply, data.request, data.format, data.source, ...Object.values(brief),
+    ...sections.flatMap(section => [section.id, section.title, section.purpose, ...section.excerpts])]
+    .some(value => typeof value === 'string' && looksLikeSecret(value))) {
     return null;
   }
   return { data, original: chosen };

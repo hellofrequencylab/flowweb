@@ -36,6 +36,9 @@ const SECRET_SHAPES = [
   /xox[abprs]-[A-Za-z0-9-]{10,}/,
   /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i,
+  /[?&#](?:access_token|token|api_?key|key|secret|password|pwd|sig|signature|auth|code)=[^\s&#]{8,}/i,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
 ];
 
 export function looksLikeSecret(text) {

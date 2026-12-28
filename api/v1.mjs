@@ -7,6 +7,7 @@
 // draft changes and flow controls in hosted/server/requests.mjs: the site queues them and the relay on
 // the Owner's machine applies them through fwd; the answer says it is queued, not done.
 import { freshEnvelope, resolveRead, routeOfUrl } from '../hosted/server/mirror.mjs';
+import { AI_RATE_LIMITED, takeAiSlot } from '../hosted/server/ai-quota.mjs';
 import { answerSetupQuestion } from '../hosted/server/assistant.mjs';
 import { answerConsole } from '../hosted/server/console.mjs';
 import { isSiteOnly, SITE_ONLY_MESSAGE, siteKind, siteOnlyAllows } from '../hosted/server/features.mjs';
@@ -258,6 +259,7 @@ async function handle(request) {
   // FW-C-085: the setup assistant. Nothing is stored or logged; a key-shaped question is refused unsent.
   // Before the business check: someone with no business yet is the person most likely to need it.
   if (path === '/assistant/setup' && method === 'POST') {
+    if (!takeAiSlot(user?.id)) return json(429, AI_RATE_LIMITED);
     const r = await answerSetupQuestion(await request.json().catch(() => ({})), { env: process.env });
     return json(r.status, r.body);
   }
@@ -268,6 +270,7 @@ async function handle(request) {
   // FW-C-092: the AI console on every page. It reads the mirror for this business and only proposes; a change is
   // made when the person confirms, through the same queued request the page's own control sends.
   if (path === '/assistant/console' && method === 'POST') {
+    if (!takeAiSlot(user?.id)) return json(429, AI_RATE_LIMITED);
     const store = mirrorStore(token, account.id);
     const read = async (p) => {
       const r = await resolveRead(p, new URLSearchParams(), store);
@@ -285,6 +288,7 @@ async function handle(request) {
   // FW-C-124: the first run. One sentence becomes a node; making it sends the same queued copy request the
   // Flows page sends. Nothing is stored or logged.
   if (path === '/assistant/start' && method === 'POST') {
+    if (!takeAiSlot(user?.id)) return json(429, AI_RATE_LIMITED);
     const r = await nodeFromPrompt(await request.json().catch(() => ({})), { env: process.env, role: account.role });
     return json(r.status, r.body);
   }
