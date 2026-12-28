@@ -34,7 +34,7 @@ type Gate =
   | { kind: 'checking' }
   | { kind: 'unpaired'; notice?: string | null }
   | { kind: 'recovery' }
-  | { kind: 'confirm'; email: string | null; then: 'recovery' | 'check' }
+  | { kind: 'confirm'; email: string | null; after: 'recovery' | 'check' }
   | { kind: 'join'; token: string }
   | { kind: 'name' }
   | { kind: 'paired'; pairedAt: string }
@@ -71,7 +71,7 @@ function Gated() {
   const site = useSiteOnly();
   const [gate, setGate] = useState<Gate>(() =>
     landing.kind && landedUnasked()
-      ? { kind: 'confirm', email: signedInEmail(), then: landing.kind === 'recovery' ? 'recovery' : 'check' }
+      ? { kind: 'confirm', email: signedInEmail(), after: landing.kind === 'recovery' ? 'recovery' : 'check' }
       : landing.kind === 'recovery'
         ? { kind: 'recovery' }
         : { kind: 'checking' },
@@ -147,7 +147,7 @@ function Gated() {
           email={gate.email}
           onContinue={() => {
             acceptLanding();
-            if (gate.then === 'recovery') setGate({ kind: 'recovery' });
+            if (gate.after === 'recovery') setGate({ kind: 'recovery' });
             else void check();
           }}
           onDecline={() => {
