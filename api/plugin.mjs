@@ -64,6 +64,33 @@ function refused(r, what) {
   return err(500, 'internal', `Could not ${what}.`);
 }
 
+/** The request body as text, or null once it passes `max` bytes (a declared length past it is refused unread). */
+export async function readBounded(request, max) {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > max) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const chunks = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(bytes);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 /** Frequency's server sends one funnel event for a linked Space. */
 async function receiveEvent(request, linkId) {
   const h = (name) => request.headers.get(name) ?? '';
@@ -71,8 +98,10 @@ async function receiveEvent(request, linkId) {
   const sig = h(HEADERS.signature);
   if (!ts || !sig) return json(401, { error: { code: 'unauthorized', reason: 'unsigned' } });
   if (h(HEADERS.link) !== linkId) return json(401, { error: { code: 'unauthorized', reason: 'unknown_link' } });
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return json(413, { error: { code: 'too_large', reason: 'bad_event' } });
+  // Aikido 1579651775: the body is read up to MAX_BODY and no further, so an unsigned caller cannot make the
+  // function hold a large body in memory before it is refused.
+  const raw = await readBounded(request, MAX_BODY);
+  if (raw === null) return json(413, { error: { code: 'too_large', reason: 'bad_event' } });
   let body;
   try {
     body = JSON.parse(raw);
@@ -82,6 +111,13 @@ async function receiveEvent(request, linkId) {
   const parsed = parseEvent(body);
   if (!parsed.ok)
     return json(400, { error: { code: 'validation_failed', reason: 'bad_event', message: parsed.reason } });
+  // Aikido 1579651710: the database keeps the raw body (the signature covers those exact bytes), so a field
+  // the documented list does not name is refused here rather than stored beside the ones it does.
+  const extra = Object.keys(body).filter((k) => !(k in parsed.event));
+  if (extra.length > 0)
+    return json(400, {
+      error: { code: 'validation_failed', reason: 'bad_event', message: `unknown field: ${extra[0].slice(0, 40)}` },
+    });
 
   const r = await supa('/rest/v1/rpc/fw_plugin_ingest', {
     method: 'POST',

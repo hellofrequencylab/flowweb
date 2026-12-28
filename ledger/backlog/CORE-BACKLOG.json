@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 256,
+    "row_count": 257,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 131
+    "new_core_rows": 132
   },
   "rows": [
     {
@@ -9066,6 +9066,43 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Reconcile outreach replies from both inboxes': get FlowWeb talking with the CRM"
+    },
+    {
+      "id": "FW-C-257",
+      "title": "The hosted site's Aikido findings stay fixed: no credential URL or contact detail reaches the model, model calls are metered, plugin events are bounded",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Six findings on the hosted site, none Tier 0: a URL carrying a user name and password, or a token in its query, passed the secret filter and went to Anthropic (1579651769); a Writer's Block section id was never screened, so a key typed into one rode along to the provider (1579651703); Kevin was sent the mirror with lead email addresses and phone numbers in it (1579651719); any signed-in person could call the setup assistant, Kevin and the first run without limit on the site's own key (1579651690); the plugin event endpoint read the whole body before checking its size (1579651775) and stored fields the documented list does not name (1579651710). Now: both copies of looksLikeSecret refuse credential URLs and AWS keys; section ids must be short plain tokens and every field is screened; email addresses and phone numbers are hidden from Kevin's context; each person gets 6 model calls a minute and 60 an hour (per server instance; a database-wide meter needs a migration and is the Owner's); plugin bodies are read up to 16 KB and no further, and an unknown field is refused.",
+      "acceptance": [
+        "A URL with a user name and password, a URL with a token in its query, and an AWS access key are refused as secrets by the server and the page; an ordinary link is not.",
+        "A section id holding a key stops model coaching before the provider is called; a plain id still reaches it.",
+        "Kevin's request carries no email address or phone number from the mirror.",
+        "The 7th model call by one person in a minute is refused with 429, and the setup assistant, Kevin and the first run each take a slot.",
+        "A funnel event body over 16 KB is refused without being read to the end, and an event with an undocumented field never reaches the database."
+      ],
+      "verify_probe": "pnpm probe security/aikido-hosted-limits",
+      "files_hint": [
+        "hosted/server/assistant.mjs",
+        "hosted/server/ai-quota.mjs",
+        "hosted/server/console.mjs",
+        "hosted/server/writing-coach-model.mjs",
+        "packages/web/src/setup/assistant.ts",
+        "api/v1.mjs",
+        "api/plugin.mjs",
+        "docs/decisions/C1-security-scan-2026-12-28.md",
+        "ledger/rows/FW-C-257.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-hosted-limits.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
     },
     {
       "id": "FW-C-258",
