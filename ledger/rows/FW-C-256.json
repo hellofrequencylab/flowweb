@@ -1,0 +1,27 @@
+{
+  "id": "FW-C-256",
+  "title": "Every lead in a long daily CRM sync reaches Frequency: each post is signed with the time it is sent",
+  "core_milestone": "C2",
+  "phase": 1,
+  "epic": "C2.2 Daily screens",
+  "priority": "P1",
+  "size": "S",
+  "lane": "flows",
+  "agent_suitability": "agent",
+  "gate": "none",
+  "depends_on": [],
+  "description": "Daniel, 2026-12-28: 'Take over and get flowweb talking with the crm'. The daily CRM sync at 2026-12-28 02:12Z posted 206 drafts one after another and signed every post with the time the run began. Frequency's /api/webhooks/flowweb-crm refuses a timestamp more than five minutes from its clock (lib/flowweb/claim.ts verifySignature), so once the run passed five minutes each later post got 401: 56 synced, 149 failed 'Frequency answered 401'. The Dec 16 run of 83 failures was likely the same cause, not secret drift. fwd now stamps each post when it sends it; the run's own time still decides which drafts need a sync and what crm.at says.",
+  "acceptance": [
+    "With a Frequency that answers each post slowly, every post the start-up sync sends carries a timestamp within a second or so of when it arrives, and every draft records crm synced.",
+    "flows/crm-sync still passes."
+  ],
+  "verify_probe": "pnpm probe flows/crm-sync-fresh-signature",
+  "files_hint": [
+    "packages/daemon/src/flows/crm.ts",
+    "ledger/rows/FW-C-256.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/flows/crm-sync-fresh-signature.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Reconcile outreach replies from both inboxes': get FlowWeb talking with the CRM"
+}
