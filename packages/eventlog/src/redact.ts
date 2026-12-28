@@ -12,6 +12,12 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]*/g, // GLOB '*sk-ant-*'
   /sk-proj-[A-Za-z0-9_-]*/g, // GLOB '*sk-proj-*'
   /ghp_[A-Za-z0-9]+/g, // GLOB '*ghp_[A-Za-z0-9]*'
+  // Aikido 1579651682: the other GitHub token kinds (OAuth, user-to-server, server-to-server,
+  // refresh), AWS temporary keys and the other Slack token kinds, which the adapters already redact.
+  // The trigger has no GLOB for these yet (schema.core.sql is Tier 0), so this is the only stop.
+  /gh[ousr]_[A-Za-z0-9]{20,}/g,
+  /ASIA[0-9A-Z]{16}/g,
+  /xox[as]-[A-Za-z0-9-]{8,}/g,
   /github_pat_[A-Za-z0-9_]*/g, // GLOB '*github_pat_*'
   /AKIA[0-9A-Z]{4}[0-9A-Z]*/g, // GLOB '*AKIA[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]*'
   /xox[bp]-[A-Za-z0-9-]*/g, // GLOB '*xox[bp]-*'
@@ -20,9 +26,9 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   /(?:-----)?BEGIN [\s\S]*?PRIVATE KEY(?:[\s\S]*?-----END [^-]*PRIVATE KEY-----|[\s\S]*$)/g,
 ];
 
-/** True when text still contains something the trigger would refuse (same GLOBs, as regexes). */
+/** True when text still contains something the trigger would refuse (same GLOBs, as regexes), or one of the shapes it does not know yet. */
 export function hasSecretShape(text: string): boolean {
-  return /sk-ant-|sk-proj-|ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{4}|xox[bp]-|BEGIN [\s\S]*PRIVATE KEY/.test(
+  return /sk-ant-|sk-proj-|ghp_[A-Za-z0-9]|gh[ousr]_[A-Za-z0-9]{20}|github_pat_|AKIA[0-9A-Z]{4}|ASIA[0-9A-Z]{16}|xox[bpas]-|BEGIN [\s\S]*PRIVATE KEY/.test(
     text,
   );
 }
