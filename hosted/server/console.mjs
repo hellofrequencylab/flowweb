@@ -122,7 +122,19 @@ async function contextFor(flow, read) {
       if (targeting) parts.push(`Targeting for ${k}: ${clip(targeting, 1800)}`);
     }
   }
-  return parts.join('\n\n');
+  // What the mirror holds is the business's own data, and the model needs its shape, not the people in it:
+  // key-shaped words, email addresses and phone numbers are hidden before any of it leaves this server.
+  // A do-not-contact change can still be proposed by lead_id.
+  return hideContacts(hideSecrets(parts.join('\n\n')));
+}
+
+/** Email addresses and phone numbers in mirrored text, replaced before the text reaches a model provider. */
+export function hideContacts(text) {
+  return String(text ?? '')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/(?<![\w.])\+?\d[\d ().-]{7,}\d(?![\w.])/g, (m) =>
+      m.replace(/\D/g, '').length >= 9 && (/^\+/.test(m) || /[ ().-]/.test(m)) && !/^\d{4}-\d{2}-\d{2}/.test(m) ? '[phone]' : m,
+    );
 }
 
 /**

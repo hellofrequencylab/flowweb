@@ -19,6 +19,9 @@ const SECRET_SHAPES: RegExp[] = [
   /xox[abprs]-[A-Za-z0-9-]{10,}/, // Slack tokens
   /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./, // a JWT
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i, // a URL carrying a user name and password
+  /[?&#](?:access_token|token|api_?key|key|secret|password|pwd|sig|signature|auth|code)=[^\s&#]{8,}/i, // a URL carrying a token in its query
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/, // AWS access keys, long-lived and temporary
 ];
 
 /** A long unbroken run of letters, digits and token punctuation with both letters and digits in it. */
