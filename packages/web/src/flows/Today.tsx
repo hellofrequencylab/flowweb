@@ -89,7 +89,8 @@ export function Today({ flow }: { flow: string }) {
 
   const copyOpen = (a: TodayAction) => {
     // Open first, inside the key press or click, so the browser does not block the new tab.
-    if (a.open_url) window.open(a.open_url, '_blank', 'noopener');
+    // Only web links: a `javascript:` or `data:` URL in an action must never run in this page.
+    if (a.open_url && /^https?:\/\//i.test(a.open_url)) window.open(a.open_url, '_blank', 'noopener');
     if (!a.body) return;
     navigator.clipboard
       ?.writeText(a.body)
