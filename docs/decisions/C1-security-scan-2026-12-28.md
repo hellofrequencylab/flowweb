@@ -26,3 +26,18 @@ The Owner asked for every Aikido finding to be fixed. This note sorts the 67 Flo
 | Timing attack, `overseer/index.ts:928` | `dial_hash` is a hash of the flow's settings, not a secret |
 | Timing attack, `probes/adapters/_shopify-cli-stub.mjs` | test stub |
 | Secret in `e2e/walking-skeleton.test.ts:28` | fake value for the test |
+
+## Second pass: the Aikido AI code audit (45 findings)
+
+The Owner asked for zero warnings. The audit's 45 FlowWeb findings are split into one row per area, each with its own probe, so each PR stays small enough to review. Two findings touch Tier 0 files and are listed under "Needs the Owner" below.
+
+### FW-C-257: the hosted site
+
+| Aikido | File | Fix |
+|---|---|---|
+| 1579651769 | `hosted/server/assistant.mjs` | `looksLikeSecret` (server and page copies) refuses a URL with `user:password@`, a URL with a token-like query value, and AWS `AKIA`/`ASIA` keys |
+| 1579651703 | `hosted/server/writing-coach-model.mjs` | section ids must be short plain tokens, and every field sent (ids, format, source) is screened |
+| 1579651719 | `hosted/server/console.mjs` | email addresses and phone numbers are hidden in Kevin's mirror context |
+| 1579651690 | `hosted/server/ai-quota.mjs`, `api/v1.mjs` | 6 model calls a minute and 60 an hour per person, 120 a minute per instance. Residual: the counts are per server instance. A meter that every instance shares needs a hosted migration, so it is the Owner's call |
+| 1579651775 | `api/plugin.mjs` | the event body is read up to 16 KB and no further |
+| 1579651710 | `api/plugin.mjs` | an event field that the documented list does not name is refused before the database |
