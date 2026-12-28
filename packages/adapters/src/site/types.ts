@@ -55,6 +55,7 @@ export type SiteErrorCode =
   | 'SITE_GRANT_STALE'
   | 'SITE_GRANT_EXPIRED'
   | 'SITE_GRANT_USED'
+  | 'SITE_BUSY'
   | 'SITE_PLATFORM';
 
 /** A refusal or failure. Messages say what was refused and why, in plain words. */

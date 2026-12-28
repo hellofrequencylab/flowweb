@@ -115,3 +115,21 @@ export function siteFwdCallFor(req) {
     ? post(`/proposals/${p.target}/publish`, { approval: a })
     : post(`/releases/${p.target}/restore`, { approval: a });
 }
+
+/**
+ * Aikido 1579651683: fwd's /sites lists every playground on the business's site, and the mirror served
+ * that list to everyone in the business, so a member could open another member's private, unfinished
+ * preview. Each person now sees only their own: a playground names its person by `personKey` (the first
+ * 10 hex characters of sha256 of their lowercased sign-in email), and the site page uses no other.
+ * `sha256Hex` is passed in so this stays pure. Anything that is not a list of sites is returned as is.
+ */
+export function ownPlaygroundsOnly(body, email, sha256Hex) {
+  const key = typeof email === 'string' && email.trim() ? sha256Hex(email.trim().toLowerCase()).slice(0, 10) : null;
+  const scope = (site) =>
+    site && typeof site === 'object' && Array.isArray(site.playgrounds)
+      ? { ...site, playgrounds: site.playgrounds.filter((p) => key !== null && p?.person_key === key) }
+      : site;
+  if (Array.isArray(body)) return body.map(scope);
+  if (body && typeof body === 'object' && Array.isArray(body.data)) return { ...body, data: body.data.map(scope) };
+  return body;
+}

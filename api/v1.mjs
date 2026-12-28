@@ -6,13 +6,14 @@
 // kill switch, answer a card) are refused with 501 and a reason, never faked. The exceptions are the
 // draft changes and flow controls in hosted/server/requests.mjs: the site queues them and the relay on
 // the Owner's machine applies them through fwd; the answer says it is queued, not done.
+import { createHash } from 'node:crypto';
 import { freshEnvelope, resolveRead, routeOfUrl } from '../hosted/server/mirror.mjs';
 import { AI_RATE_LIMITED, takeAiSlot } from '../hosted/server/ai-quota.mjs';
 import { answerSetupQuestion } from '../hosted/server/assistant.mjs';
 import { answerConsole } from '../hosted/server/console.mjs';
 import { isSiteOnly, SITE_ONLY_MESSAGE, siteKind, siteOnlyAllows } from '../hosted/server/features.mjs';
 import { requestOf } from '../hosted/server/requests.mjs';
-import { approvalRefusal, siteApprovalOf } from '../hosted/server/sites.mjs';
+import { approvalRefusal, ownPlaygroundsOnly, siteApprovalOf } from '../hosted/server/sites.mjs';
 import { nodeFromPrompt } from '../hosted/server/start.mjs';
 import { hostedAppRoutes } from '../hosted/server/writers-block.mjs';
 
@@ -414,6 +415,7 @@ async function handle(request) {
 
   try {
     const r = await resolveRead(path, params, mirrorStore(token, account.id));
+    if (path === '/sites') return json(r.status, ownPlaygroundsOnly(r.body, user.email, (t) => createHash('sha256').update(t).digest('hex')));
     return json(r.status, r.body);
   } catch (e) {
     return err(502, 'internal', String(e?.message ?? e));

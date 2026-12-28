@@ -379,3 +379,4 @@ eef4178973cec8c6fa6c35979e6d5802cb37a49741007a67025f83974ebdbfaf  probes/ui/less
 4c906676fb81ed178468ae5b4abe648fa504237ace934e6f43612f52f773763b  probes/security/aikido-findings.spec.tsx
 f1aeddfad78affd32845502260297c52ec23b7277eef35cc07eb0e17565d4589  probes/flows/crm-sync-fresh-signature.mjs
 b14f506b8e99c02f9edc8b3da90dafca567e218c9e247050f2dda69961fc3b4e  probes/security/aikido-hosted-limits.test.ts
+f81a2a11c6a465a09e5e9efdb399ace64b43c0942c2f1875f7edec364ad983c6  probes/security/aikido-sites.test.ts

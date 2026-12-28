@@ -87,6 +87,8 @@ export function guardSite(platform: SitePlatform, opts: GuardOptions = {}): Guar
     });
   const now = opts.now ?? (() => new Date());
   const isOwned = (path: string) => owned.some((r) => r.test(path));
+  // Copies being published right now. A write to one waits for nothing: it is refused (see publish).
+  const publishing = new Set<string>();
 
   const refuse = (code: SiteErrorCode, copyId: string | null, detail: string): never => {
     opts.onEvent?.({ type: 'site.refused', platform: platform.name, copy_id: copyId, code, detail });
@@ -122,6 +124,8 @@ export function guardSite(platform: SitePlatform, opts: GuardOptions = {}): Guar
           copyId,
           `refused to write to the live site (${copy.name}); write to a copy`,
         );
+      if (publishing.has(copyId))
+        refuse('SITE_BUSY', copyId, `${copy.name} is being published; write again once it is live`);
       for (const path of files.keys())
         if (!path || BAD_PATH.test(path))
           refuse('SITE_BAD_PATH', copyId, `refused an unsafe file path: ${path}`);
@@ -155,11 +159,31 @@ export function guardSite(platform: SitePlatform, opts: GuardOptions = {}): Guar
         refuse('SITE_GRANT_MISMATCH', copyId, `the approval was for copy ${grant.copy_id}, not ${copyId}`);
       if (!(Date.parse(grant.expires_at) > now().getTime()))
         refuse('SITE_GRANT_EXPIRED', copyId, `the approval expired at ${grant.expires_at}; ask again`);
-      if ((await contentHash(copyId)) !== grant.content_hash)
-        refuse('SITE_GRANT_STALE', copyId, `${copy.name} changed after it was approved; approve it again`);
-      if (!spend(grant.grant_id))
-        refuse('SITE_GRANT_USED', copyId, `approval ${grant.grant_id} was already used once`);
-      await platform.publish(copyId);
+      // 🔴 WHAT GOES LIVE IS WHAT WAS APPROVED (Aikido 1579651692). The content was hashed, then the
+      // platform was told to publish the copy as it is at that later moment, so a write in between went
+      // live under an approval for other content. Writes through this guard are refused while the copy
+      // is being published, and once it is live it is hashed again: content that differs from the grant
+      // is taken down by putting the previous live copy back, and the publish is refused.
+      if (publishing.has(copyId)) refuse('SITE_BUSY', copyId, `${copy.name} is already being published`);
+      publishing.add(copyId);
+      try {
+        if ((await contentHash(copyId)) !== grant.content_hash)
+          refuse('SITE_GRANT_STALE', copyId, `${copy.name} changed after it was approved; approve it again`);
+        if (!spend(grant.grant_id))
+          refuse('SITE_GRANT_USED', copyId, `approval ${grant.grant_id} was already used once`);
+        const previous = await liveCopy();
+        await platform.publish(copyId);
+        if ((await contentHash(copyId)) !== grant.content_hash) {
+          await platform.publish(previous.id);
+          refuse(
+            'SITE_GRANT_STALE',
+            copyId,
+            `${copy.name} changed while it was being published; ${previous.name} was put back live. Approve it again`,
+          );
+        }
+      } finally {
+        publishing.delete(copyId);
+      }
       opts.onEvent?.({
         type: 'site.published',
         platform: platform.name,
