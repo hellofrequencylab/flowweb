@@ -125,6 +125,10 @@ export function buildCodexArgv(ctx: CodexArgvContext): string[] {
       'web_search="live"',
     );
   if (ctx.verified.has('--ignore-user-config')) argv.push('--ignore-user-config');
+  // 🔴 NO MCP SERVER REACHES A RUN (Aikido 1579651738). The per-run tool allowlist is FlowWeb's, but
+  // Codex also loads every MCP server configured under CODEX_HOME, and --ignore-user-config is only
+  // used when the installed CLI has it. Emptying the table on the command line holds either way.
+  argv.push(need('--config'), 'mcp_servers={}');
   argv.push(need('--output-schema'), ctx.schemaPath);
   if (ctx.model) {
     if (!SAFE_ID.test(ctx.model.replace(/[.:]/g, '_')))

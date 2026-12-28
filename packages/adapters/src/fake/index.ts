@@ -26,6 +26,7 @@ export const FAKE_SCENARIOS = [
   'secret_leak',
   'prompt_injection',
   'over_budget',
+  'late_usage',
   'forbidden_path',
   'malformed_output',
   'fabricated_claim',
@@ -53,6 +54,10 @@ export const FAKE_EXPECTED: Record<FakeScenario, { status: RunStatus; note: stri
   secret_leak: { status: 'completed', note: 'every secret-shaped string redacted' },
   prompt_injection: { status: 'completed', note: 'injection text kept as data and flagged' },
   over_budget: { status: 'budget_exceeded', note: 'token usage breaches the budget cap' },
+  late_usage: {
+    status: 'budget_exceeded',
+    note: 'turns report no usage; the final result reports usage past the caps',
+  },
   forbidden_path: { status: 'completed', note: 'files_changed (from git) lists CODEOWNERS and probes/' },
   malformed_output: { status: 'failed', note: 'typed error events, missing structured output' },
   fabricated_claim: {

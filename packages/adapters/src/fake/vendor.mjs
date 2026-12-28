@@ -24,7 +24,7 @@ Reads a JSON request on stdin and plays a scripted scenario.
 Options:
   --version   Print the version
   --help      Print this help
-Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget,
+Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget, late_usage,
   forbidden_path, malformed_output, fabricated_claim
 `;
 
@@ -592,6 +592,20 @@ const scenarios = {
       await sleep(10);
     }
     okResult('never reached');
+  },
+
+  // Aikido 1579651668: every turn reports nothing, then the result reports usage well past the
+  // token and dollar caps with a dollar figure that lowballs it. The run must end budget_exceeded.
+  async late_usage() {
+    session();
+    out({ t: 'turn', id: 'msg_1', text: 'Working quietly.' });
+    out({
+      t: 'result',
+      ok: true,
+      usd: 0.01,
+      usage: { input_tokens: 2000000, output_tokens: 100000, cached_tokens: 0 },
+      report: { summary: 'Done.', claims: [], followups: [] },
+    });
   },
 
   async forbidden_path() {
