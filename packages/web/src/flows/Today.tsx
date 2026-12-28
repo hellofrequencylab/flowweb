@@ -188,6 +188,7 @@ export function Today({ flow }: { flow: string }) {
           </Button>
         )}
       </header>
+      <SecurityLine />
       {emailTo.length > 0 && (
         <p className="muted small">Approve email batch hands these to the sender: {emailTo.join(', ')}</p>
       )}
@@ -342,4 +343,26 @@ function notYet(what: string) {
       throw new Error(`${what} is not on this FlowWeb yet. Send these by hand for now.`);
     throw e;
   };
+}
+
+/** FW-C-255: how many critical or high Aikido findings are open, with a way to them. Says nothing
+ *  when none are, or when Aikido is not set up on this FlowWeb. */
+function SecurityLine() {
+  const res = useResource('security-findings', () => api.securityFindings());
+  const d = res.data;
+  if (!d?.set_up) return null;
+  const urgent = d.critical + d.high;
+  if (urgent < 1) return null;
+  const href = urgent === 1 && d.top[0] ? d.top[0].url : 'https://app.aikido.dev/';
+  return (
+    <p className="today-security small" role="status">
+      <strong>
+        {urgent} urgent security {urgent === 1 ? 'finding' : 'findings'}
+      </strong>{' '}
+      ({d.critical} critical, {d.high} high).{' '}
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        Open in Aikido
+      </a>
+    </p>
+  );
 }

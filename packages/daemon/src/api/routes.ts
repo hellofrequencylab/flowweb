@@ -48,6 +48,7 @@ import { meterView, readTurns } from '../overseer/meter.ts';
 import type { RewriteProposal } from '../overseer/rewrite.ts';
 import { type RunHost, RunHostStoppingError } from '../run-host.ts';
 import { isInside, RUN_ID_RE } from '../runtime/paths.ts';
+import { FindingsError, securityFindings } from '../security/findings.ts';
 import { setupReport } from '../setup/index.ts';
 import { readSiteSettings, saveSiteSettings } from '../site-settings.ts';
 import { spendRollup } from '../spend.ts';
@@ -718,6 +719,16 @@ export function buildRouter(deps: ApiDeps): Router {
     })),
   );
 
+  // FW-C-255: open Aikido findings, read with the read-only key behind crd_aikido. 404 when it is not set up.
+  r.get('/v1/security/findings', async () => {
+    try {
+      const data = await securityFindings({ fwHome: deps.fwHome, env: process.env });
+      return env(() => ({ data }));
+    } catch (e) {
+      if (!(e instanceof FindingsError)) throw e;
+      throw new ApiError(e.status, e.status === 404 ? 'not_configured' : 'unavailable', e.message);
+    }
+  });
   // FW-C-094: whether email sending, the Frequency link and Google Analytics are set up here. Presence only.
   r.get('/v1/connections', () => env(() => ({ data: connectionsOf(deps.fwHome, deps.repoRoot) })));
   // FW-C-095: the sender's settings from Settings (a browser session or the CLI). Never a password.

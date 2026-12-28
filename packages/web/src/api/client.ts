@@ -915,6 +915,19 @@ export const api = {
   },
 
   /** FW-C-105: the flow's Today list, ranked and cut at the day's size. */
+  /** FW-C-255: open Aikido findings. A fwd without the key, or without the route, answers null. */
+  async securityFindings(): Promise<
+    (V.SecurityFindings & { set_up: true }) | { set_up: false; data_as_of: string }
+  > {
+    try {
+      const e = await get<Omit<V.SecurityFindings, 'data_as_of'>>('/security/findings');
+      return { ...e.data, set_up: true, data_as_of: e.as_of };
+    } catch (err) {
+      if (err instanceof ApiError || err instanceof UnreachableError)
+        return { set_up: false, data_as_of: new Date().toISOString() };
+      throw err;
+    }
+  },
   async flowToday(key: string): Promise<V.TodayList> {
     const e = await get<Partial<Omit<V.TodayList, 'data_as_of'>>>(`/flows/${enc(key)}/today`);
     const d = e.data ?? {};

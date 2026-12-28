@@ -192,6 +192,8 @@ export function routeAdapter(
 ): Route {
   return routeWith(table, request, { ...opts, registry: opts.registry ?? adapterRegistry() });
 }
+export type { AikidoFinding, AikidoReadOptions, AikidoSummary } from './aikido/index.ts';
+export { AIKIDO_HANDLE, AIKIDO_URL, AikidoError, readAikidoFindings } from './aikido/index.ts';
 export {
   createShopifyCatalog,
   SHOPIFY_ADMIN_API_VERSION,
