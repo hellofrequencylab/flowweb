@@ -155,6 +155,9 @@ export function endRun(w: Writer, input: EndRunInput): SettleReport {
     const run = getRun(tx, input.run.id);
     const set = { ...(input.set ?? {}) };
     const cols = Object.keys(set);
+    // Column names go into the SQL text, so only plain identifiers are allowed through.
+    for (const c of cols)
+      if (!/^[a-z_][a-z0-9_]*$/.test(c)) throw new Error(`endRun: bad column name ${JSON.stringify(c)}`);
     // The spend trigger may already have killed the run: keep its status and failure class.
     const status = run.status === 'killed' ? 'killed' : input.to;
     const failure =

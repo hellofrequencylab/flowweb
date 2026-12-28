@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 252,
+    "row_count": 253,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -8974,6 +8974,36 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-21: full simplify pass on FlowWeb using the ChargeTech lessons"
+    },
+    {
+      "id": "FW-C-254",
+      "title": "The two real Aikido findings stay fixed: action links never run script, run updates never take SQL in a column name",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 (Aikido scan of the flowweb repo, accepted on the decision card 'Accept the two new FlowWeb rows for the Aikido work?'). Aikido flagged 65 things; two are real and live outside Tier 0. The Today panel opened an action's open_url with window.open whatever it held, so a javascript: or data: link written into a draft could run inside the FlowWeb page; now only http(s) and mailto links open. endRun put the keys of its `set` object straight into the UPDATE text; every caller passes fixed names today, but nothing stopped one that did not; now a key that is not a plain lower-case column name throws before any SQL runs. The other 63 findings are false positives, each with its reason in docs/decisions/C1-security-scan-2026-12-28.md, and the ci.yml persist-credentials change is Tier 0 and left to the Owner.",
+      "acceptance": [
+        "A Today action whose open_url is javascript: or data:, in any letter case, never reaches window.open; https and mailto links still open.",
+        "endRun throws on a set key holding SQL, before any statement runs, and a plain column name still reaches the UPDATE."
+      ],
+      "verify_probe": "pnpm probe security/aikido-scan-fixes",
+      "files_hint": [
+        "packages/web/src/flows/Today.tsx",
+        "packages/daemon/src/pipeline/records.ts",
+        "docs/decisions/C1-security-scan-2026-12-28.md",
+        "ledger/rows/FW-C-254.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-scan-fixes.mjs",
+        "probes/security/aikido-scan-fixes.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner accepted from a decision card 2026-12-28: Aikido scan findings"
     }
   ]
 }
