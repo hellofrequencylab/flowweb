@@ -129,3 +129,8 @@
 .today-skip:hover {
   background: var(--surface-hover);
 }
+/* FW-C-255: the urgent security line, only when Aikido has critical or high findings open. */
+.today-security {
+  margin: var(--space-2) 0;
+  color: var(--fail-600);
+}

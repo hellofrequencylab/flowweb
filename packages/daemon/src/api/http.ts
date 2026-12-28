@@ -5,6 +5,7 @@ import type { Reader } from '@fw/eventlog';
 
 export type ErrorCode =
   | 'not_found'
+  | 'not_configured'
   | 'validation_failed'
   | 'kill_switch_engaged'
   | 'stale_hash'

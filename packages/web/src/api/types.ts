@@ -750,6 +750,15 @@ export interface EmailQueueDraftStageResult {
 }
 
 /** FW-C-105: one action on the Today list, as GET /v1/flows/{key}/today answers it. */
+/** FW-C-255: open Aikido findings; null when Aikido is not set up or does not answer. */
+export interface SecurityFindings extends Envelope {
+  open: number;
+  critical: number;
+  high: number;
+  top: { id: number | string; title: string; severity: string; url: string }[];
+  checked_at: string;
+}
+
 export interface TodayAction {
   id: string;
   kind: 'cold' | 'sequence' | 'warm' | 'venue' | 'approve_lead' | 'show_up';
