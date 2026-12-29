@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 262,
+    "row_count": 263,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 137
+    "new_core_rows": 138
   },
   "rows": [
     {
@@ -9306,6 +9306,35 @@
         "ledger/rows/FW-C-263.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-sites.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-264",
+      "title": "The ledger and event log's Aikido findings stay fixed: a premise re-test refuses a dirty checkout, and the event log redacts every GitHub, AWS and Slack token kind the adapters know",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Two findings, neither Tier 0. (1) retestPremise ran the row's probe on the working tree and recorded the result against HEAD, so an uncommitted edit could park a row as already satisfied, or prove its premise, on a commit that says otherwise (1579651673). (2) The event log's redaction knew ghp_ and AKIA but not the other GitHub token kinds (gho_, ghu_, ghs_, ghr_), AWS temporary keys (ASIA) or Slack xoxa-/xoxs- tokens, which the adapters already redact (1579651682). Now: a re-test on a checkout with a tracked change or an untracked file that .gitignore does not cover is refused as DIRTY_WORKTREE and the row does not move; the event log redacts those shapes and hasSecretShape sees them. The database trigger in schema.core.sql has no GLOB for them yet; that is Tier 0 and left to the Owner.",
+      "acceptance": [
+        "A premise re-test on a checkout with an uncommitted change is refused and the row does not move.",
+        "The event log redacts gho_, ghu_, ghs_, ghr_, ASIA and xoxa-/xoxs- tokens, and hasSecretShape sees them."
+      ],
+      "verify_probe": "pnpm probe security/aikido-ledger-redact",
+      "files_hint": [
+        "packages/ledger/src/premise.ts",
+        "packages/ledger/src/git.ts",
+        "packages/eventlog/src/redact.ts",
+        "ledger/rows/FW-C-264.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-ledger-redact.mjs",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"

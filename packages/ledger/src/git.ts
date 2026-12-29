@@ -17,3 +17,12 @@ export function gitTrackedClean(dir: string): boolean {
   const r = git(dir, ['status', '--porcelain', '--untracked-files=no']);
   return r.ok && r.out === '';
 }
+
+/**
+ * True when nothing in the checkout differs from HEAD: no tracked change and no untracked file that
+ * .gitignore does not cover. A probe reads both, so either one changes what a result proves.
+ */
+export function gitWorktreeClean(dir: string): boolean {
+  const r = git(dir, ['status', '--porcelain', '--untracked-files=normal']);
+  return r.ok && r.out === '';
+}

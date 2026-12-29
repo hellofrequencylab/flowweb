@@ -7,7 +7,7 @@ import { nowIso, type Writer } from '@fw/eventlog';
 import { type Actor, ownerActor } from './bootstrap.ts';
 import { LedgerError } from './errors.ts';
 import { isLegalTransition, transitionRow } from './fsm.ts';
-import { gitHead } from './git.ts';
+import { gitHead, gitWorktreeClean } from './git.ts';
 import { codeFromRowId } from './ids.ts';
 import { executeCommandProbe, type ProbeRunResult, recordProbeResult, runnableProbe } from './probe.ts';
 import { getDbRow, type RowStatus } from './rows.ts';
@@ -46,6 +46,15 @@ export async function retestPremise(w: Writer, code: string, opts: PremiseOption
   const actor = opts.actor ?? ownerActor(w);
   const probe = runnableProbe(w, row, opts.repoDir, actor);
   const baseSha = gitHead(opts.repoDir) ?? null;
+  // 🔴 A RESULT NAMES ONLY THE COMMIT IT RAN ON (Aikido 1579651673). The probe ran on the working
+  // tree and its result was recorded against HEAD, so an uncommitted edit could park a row as already
+  // satisfied, or prove a premise, on a commit that says otherwise. A checkout with changes is refused.
+  if (baseSha !== null && !gitWorktreeClean(opts.repoDir))
+    throw new LedgerError(
+      'DIRTY_WORKTREE',
+      `${rowCode}: the checkout has uncommitted changes, so a probe result would not belong to ${baseSha.slice(0, 12)}. Commit or stash them, then re-test`,
+      { code: rowCode, base_sha: baseSha },
+    );
   const result = await executeCommandProbe(probe, {
     cwd: opts.repoDir,
     ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
