@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 261,
+    "row_count": 262,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 136
+    "new_core_rows": 137
   },
   "rows": [
     {
@@ -9271,6 +9271,41 @@
         "ledger/rows/FW-C-262.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-adapters.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-263",
+      "title": "The client sites' Aikido findings stay fixed: what goes live is what was approved, only your own playground is proposed or shown, a built fix stays inside its approved files",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Four site findings fixed here, none Tier 0. (1) guardSite hashed the copy and then told the platform to publish it as it was at that later moment, so a write in between went live under an approval for other content (1579651692). (2) proposeSiteChange took any copy id, so a helper could propose another member's private playground (1579651745). (3) A site fix built by the flow was pushed when it changed files the approved proposal did not name (1579651764). (4) The hosted /sites mirror served every member's playground preview to everyone in the business (1579651683). Now: writes through the guard are refused while a copy is being published, the copy is hashed again once live, and content that differs is taken down by putting the previous live copy back; a playground named for another person is refused (PROPOSE_NOT_YOURS); checkChange refuses a file outside the proposal's own list; the hosted answer keeps only the viewer's own playground. One finding needs a key the Owner holds and is written up in docs/decisions/C1-aikido-sites-2026-12-28.md: 1579651667 (fwd cannot tell a real flowweb.app approval from a forged one). Note: sites/publish-undo and sites/publish-live-edits fail on main as well, because their approvals are dated 2026-12-01 and have expired.",
+      "acceptance": [
+        "Content written while a copy is being published never stays live; the previous live copy is put back and the publish is refused.",
+        "Another person's playground cannot be proposed.",
+        "A built fix that changes a file its proposal does not name is not pushed.",
+        "The hosted site list carries only the viewer's own playground."
+      ],
+      "verify_probe": "pnpm probe security/aikido-sites",
+      "files_hint": [
+        "packages/adapters/src/site/guard.ts",
+        "packages/adapters/src/site/types.ts",
+        "packages/daemon/src/sites/propose.ts",
+        "packages/daemon/src/flows/site-build.ts",
+        "hosted/server/sites.mjs",
+        "api/v1.mjs",
+        "docs/decisions/C1-aikido-sites-2026-12-28.md",
+        "ledger/rows/FW-C-263.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-sites.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
