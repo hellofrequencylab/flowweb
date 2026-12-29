@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 257,
+    "row_count": 261,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 132
+    "new_core_rows": 136
   },
   "rows": [
     {
@@ -9100,6 +9100,141 @@
         "ledger/rows/FW-C-257.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-hosted-limits.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-258",
+      "title": "The web app's Aikido findings stay fixed: bad links never crash the page, sign-in links never swap logins, console history stays with its owner",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "L",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Six findings in packages/web, none Tier 0: a flow path or invite link with a malformed escape threw out of render and blanked the signed-in app (1579651680, 1579651694); a landed sign-in link for another login silently replaced the session signed in here (1579651752, the session-swapping half); a wrong password and an unconfirmed email answered with different sentences, so the answer said whether an email had a login (1579651781); the console kept one conversation in sessionStorage for whoever signed in next or whichever business was picked next (1579651772); a console proposal showed only the model's summary, not the request the button sends (1579651742). Now: every decode that came from the address fails closed; a link for a different login is refused with a plain sentence and the current session kept; one sentence covers both sign-in failures; the conversation is stored with its login and business and sign-out clears it; each proposal card shows its method, path and body. A sign-in link this browser did not ask for now asks 'Continue as name@example.com?' before it opens (the Owner's choice on 2026-12-28, the decision card 'How should FlowWeb handle a sign-in link opened while signed out?'), so an attacker's link cannot sign a signed-out person into the attacker's login without a word.",
+      "acceptance": [
+        "A malformed escape in a flow path, an invite link or the console's flow path matches nothing and never throws.",
+        "A sign-in link for a different login leaves the current session in place and says so, and a link this browser did not ask for asks Continue as ...? first.",
+        "A wrong password and an unconfirmed email get the same sentence.",
+        "The console's saved conversation shows only for the login and business that wrote it, and sign-out removes it.",
+        "A proposal card shows the method and path it will send."
+      ],
+      "verify_probe": "pnpm probe security/aikido-web-client",
+      "files_hint": [
+        "packages/web/src/shell/router.tsx",
+        "packages/web/src/home/firstRun.tsx",
+        "packages/web/src/hosted/auth.ts",
+        "packages/web/src/shell/App.tsx",
+        "packages/web/src/console/console-model.ts",
+        "packages/web/src/console/Console.tsx",
+        "docs/decisions/C1-aikido-web-client-2026-12-28.md",
+        "ledger/rows/FW-C-258.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-web-client.mjs",
+        "probes/security/aikido-web-client.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-259",
+      "title": "The daemon's Aikido findings stay fixed: pairing codes expire, a broken chain stops work, agent output is bounded, two fires cannot take one slot",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "L",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Six findings in packages/daemon, none Tier 0. (1) A printed pairing code never expired, so a code seen once worked forever (1579651674). (2) /v1/pair, the one route reached without a credential, had no clock or cap, so a caller who opened connections and never finished could hold the daemon (1579651684). (3) A chain that failed verification was logged but work kept running on a history nobody could trust (1579651763). (4) A site change request listed and read back every file the agent left before any limit applied (1579651691). (5) The run's diff, which the agent wrote, was buffered whole into memory and disk (1579651780). (6) A fire was admitted, then joined the in-flight set on the next tick, so two fires decided together both saw a free wip or spend slot (1579651774). Now: a code older than 15 minutes is discarded; /v1/pair has a 10 s clock and 8 at a time, past which it answers 503 unavailable; a failed chain engages the kill switch (updated_by system, event system.kill_switch_engaged), which only the Owner releases; the change-request walk stops at 5,000 entries or 32 deep, sizes are read before bytes, and reading stops past 40 changed files; exec takes maxOutput and the diff is capped at 20 M characters; fires are decided one at a time and an admitted flow fire takes its slot before the next decision. The admission change has no probe of its own here: driving two simultaneous fires needs a running daemon with a flow, and probes/flows/supervisor and probes/flows/fire, which cover admission, still pass.",
+      "acceptance": [
+        "A pairing code older than PAIR_CODE_TTL_MS is not accepted and is removed.",
+        "A failed chain verification engages the kill switch once, with its event.",
+        "A command past maxOutput is stopped and rejects; the run diff is bounded.",
+        "A change request whose agent leaves too many or too deeply nested files fails and makes no copy."
+      ],
+      "verify_probe": "pnpm probe security/aikido-daemon-limits",
+      "files_hint": [
+        "packages/daemon/src/auth.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/runtime/exec.ts",
+        "packages/daemon/src/pipeline/run-start.ts",
+        "packages/daemon/src/site/change-request.ts",
+        "docs/decisions/C1-aikido-daemon-2026-12-28.md",
+        "ledger/rows/FW-C-259.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-daemon-limits.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-260",
+      "title": "The Supervisor's Aikido findings stay fixed: an edited draft meets the gate again, approval meets the owner hold, a flow with no owner is held",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Five findings in packages/daemon/src/overseer and team, none Tier 0. (1) Editing a waiting draft kept the gate result of its old words, so new words that break a hard rule could be approved (1579651708). (2) Approving a draft handed it off even when the flow's responsible role was off (1579651712). (3) Once flows had owners, a flow nobody was assigned was not held at all (1579651724). (4) Two rewrites started together both passed the budget check, which reads spend recorded only when a run ends (1579651700). (5) The cycle let the model's own drafts.json supply the payload and source text that vouch for its numbers (1579651786). Now: an edit to a waiting or blocked draft runs the gate again and stores the new result, with the text that last passed as its source so only new numbers need sourcing; handOff applies the owner hold before anything else, approved or not; with any owner assigned, an unassigned flow is held with a plain sentence; one rewrite per flow runs at a time (CONFLICT busy); and the cycle's gate gets no payload or source from the model. The rewrite lock and the dropped provenance are covered by flows/draft-rewrite and flows/draft-gate, which still pass.",
+      "acceptance": [
+        "An edited waiting draft whose new words break a hard rule is gate_blocked; clean words keep it waiting.",
+        "With any flow owner assigned, a flow with none is held.",
+        "An Owner-approved item on a held flow is not handed off."
+      ],
+      "verify_probe": "pnpm probe security/aikido-overseer",
+      "files_hint": [
+        "packages/daemon/src/overseer/drafts.ts",
+        "packages/daemon/src/overseer/index.ts",
+        "packages/daemon/src/overseer/rewrite.ts",
+        "packages/daemon/src/overseer/cycle.ts",
+        "packages/daemon/src/team/ownership.ts",
+        "docs/decisions/C1-aikido-overseer-2026-12-28.md",
+        "ledger/rows/FW-C-260.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-overseer.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-261",
+      "title": "The flows' Aikido findings stay fixed: calendar fetches cannot be rebound to a private address, full country names are screened, the sender honours every do-not-contact list",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Three findings, none Tier 0. (1) fetchCalendar resolved the host and checked every address, then let fetch() resolve it again, so a name that answered a public address first and a private one second (DNS rebinding) was fetched at the private address (1579651728). (2) A hunt lead's country was kept only as a two-letter code, so 'Germany' or 'Ontario' became null and the lead passed the restricted-region screen (1579651768). (3) senders/email.mjs read do-not-contact only from the sending flow's own state.json, so a person on the shared list (neighborhood-activation) or on a copy's base flow's list was still emailed (1579651760). Now: the default calendar fetch goes through node:http(s) with a socket lookup that checks each address as it connects, so the address used is the one checked; a restricted country named in full, in English or its own language, or a UK nation or Canadian province, maps to its code; the sender reads the sending flow, the shared flow and a copy's base flow, as fwd's doNotContactList does. Note: flows/hunts, flows/hunt-reach and flows/idle-hunts fail on main as well, because their fake hunt events are now dated in the past.",
+      "acceptance": [
+        "A calendar name that rebinds to a private address between check and connect is refused and never reached.",
+        "A restricted country given as a full name is screened like its code; a place that is not restricted is not.",
+        "The email sender skips a person on the shared or the base flow's do-not-contact list."
+      ],
+      "verify_probe": "pnpm probe security/aikido-flows",
+      "files_hint": [
+        "packages/daemon/src/flows/event-intake.ts",
+        "packages/daemon/src/flows/hunts.ts",
+        "senders/email.mjs",
+        "docs/decisions/C1-aikido-flows-2026-12-28.md",
+        "ledger/rows/FW-C-261.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-flows.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"

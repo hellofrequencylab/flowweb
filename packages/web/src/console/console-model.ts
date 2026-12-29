@@ -1,5 +1,6 @@
 // FW-C-092: what the AI console knows about the page, kept apart from the screen so it can be tested plainly.
 import type { ConsoleProposal } from '../api/client';
+import { chosenAccount, signedInUserId } from '../hosted/auth';
 import { looksLikeSecret } from '../setup/assistant';
 import { type Route, routeOf } from '../shell/routes';
 
@@ -32,7 +33,14 @@ const FLOW_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** The flow in view: /flows/<key> (and anything under it), or ?flow=<key>. */
 export function flowOf(path: string, query: URLSearchParams): string | null {
   const m = /^\/flows\/([^/]+)/.exec(path);
-  const key = m ? decodeURIComponent(m[1]) : (query.get('flow') ?? '');
+  let key = query.get('flow') ?? '';
+  if (m) {
+    try {
+      key = decodeURIComponent(m[1]);
+    } catch {
+      return null; // a malformed escape is no flow, and must not throw out of render
+    }
+  }
   return FLOW_KEY.test(key) ? key : null;
 }
 
@@ -69,24 +77,36 @@ export type Turn = { at: number; who: 'you' | 'ai'; text: string; failed?: boole
 
 const STORE = 'fw.console.v1';
 
-export function loadTurns(): Turn[] {
+/**
+ * Whose conversation this is: the signed-in login and the business in view. A conversation is kept for one
+ * scope only, so signing out, signing in as someone else or switching business never shows the last
+ * person's turns (Aikido 1579651772).
+ */
+export function conversationScope(): string {
+  return `${signedInUserId() ?? 'local'}|${chosenAccount() ?? ''}`;
+}
+
+export function loadTurns(scope: string = conversationScope()): Turn[] {
   try {
-    const v = JSON.parse(sessionStorage.getItem(STORE) ?? 'null');
-    if (Array.isArray(v)) return v as Turn[];
+    const v = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as {
+      scope?: unknown;
+      turns?: unknown;
+    } | null;
+    if (v && v.scope === scope && Array.isArray(v.turns)) return v.turns as Turn[];
   } catch {
     /* no storage, or not ours */
   }
   return [];
 }
 
-export function saveTurns(turns: Turn[]) {
+export function saveTurns(turns: Turn[], scope: string = conversationScope()) {
   try {
     // A change in flight is not resumed after a reload; it reads as left open, so it can be pressed again.
     const calm = turns.slice(-40).map((t) => ({
       ...t,
       proposals: t.proposals?.map((p) => (p.state === 'busy' ? { ...p, state: 'open' as const } : p)),
     }));
-    sessionStorage.setItem(STORE, JSON.stringify(calm));
+    sessionStorage.setItem(STORE, JSON.stringify({ scope, turns: calm }));
   } catch {
     /* private window: the conversation lives only in this page */
   }
