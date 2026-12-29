@@ -91,6 +91,8 @@ export async function reviewProposal(
   if (!p) throw new SupervisorError('NOT_FOUND', `${FLOW_KEY} has no proposal ${id}`);
   if (p.state !== 'pr_open' || !p.branch || !p.pr_number)
     throw conflict(p.state, 'Only an open fix pull request is reviewed.');
+  // One review per pull request; only a failed one is tried again.
+  if (p.review && p.review.state !== 'failed') return p;
   const save = (review: Omit<Review, 'at'>): SiteProposal => {
     const next: SiteProposal = { ...p, review: { at: now.toISOString(), ...review } };
     saveProposal(d.fwHome, next);
@@ -140,7 +142,7 @@ export async function reviewProposal(
   let vendor = reviewer;
   try {
     const r = await runSiteEngine(d, {
-      id: `rev_${p.id}`.slice(0, 110),
+      id: `rev_${now.getTime()}_${p.id}`.slice(0, 110),
       dir,
       baseCommit: '0000000000000000000000000000000000000000',
       title: `${cfg.site.name} site improvement: second review of one fix`,
@@ -159,8 +161,9 @@ export async function reviewProposal(
     literals = r.literals;
     vendor = r.vendor;
     const out = join(dir, 'review.json');
-    raw = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
-    if (r.status !== 'completed') why = `the reviewer ended ${r.status}`;
+    // A reviewer that did not finish has no verdict, whatever it wrote.
+    if (r.status === 'completed' && existsSync(out)) raw = JSON.parse(readFileSync(out, 'utf8'));
+    else why = `the reviewer ended ${r.status}`;
   } catch (e) {
     why = `the reviewer could not run: ${(e as Error)?.message ?? e}`;
   } finally {
@@ -204,8 +207,11 @@ export async function reviewProposal(
     const url = (JSON.parse(posted.stdout) as { html_url?: unknown }).html_url;
     if (posted.code === 0 && typeof url === 'string') review.comment_url = url;
   } catch {
-    // the review is still stored; the comment is the only part missing
+    // handled below
   }
+  // The comment is the review's delivery: without it the review stays failed and is tried again.
+  if (!review.comment_url)
+    return save({ ...review, state: 'failed', summary: `Could not post the review on the pull request.` });
   const seat = cfg.review?.alert_seat;
   if (review.state === 'object' && seat && typeof seat.team === 'string' && typeof seat.role === 'string') {
     const name = `Fix PR review: ${vendor} objects to "${p.title.slice(0, 60)}" (${p.pr_url ?? p.branch}): ${review.concerns.join('; ')}`;

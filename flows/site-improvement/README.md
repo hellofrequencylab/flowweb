@@ -46,7 +46,7 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    for Codex's change and the other way round, or `review.adapter`) reads the proposal, the diff and the
    branch, and writes concur or object. fwd posts that as one comment on the pull request and stores it on
    the proposal; an objection gives `review.alert_seat` (the Fixer) a to-do. It is advice only: FlowWeb never
-   approves or merges. Re-run one with `POST /v1/flows/site-improvement/proposals/{id}/review`.
+   approves or merges. A review that failed (the reviewer did not finish or the comment could not be posted) is tried again the next day, or now with `POST /v1/flows/site-improvement/proposals/{id}/review`.
 
 Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`, and `watch/history.jsonl` + `watch/alerts.json`.
 Building needs `git` and `gh` signed in to GitHub on fwd's machine (or `FW_GH_BIN`).

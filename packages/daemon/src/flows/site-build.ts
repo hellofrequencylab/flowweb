@@ -407,9 +407,13 @@ export async function runSiteImprovement(
       if (stop(e)) break;
     }
   }
-  // FW-C-278: a second vendor reads each new pull request before the Owner does.
+  // Refresh what became of open pull requests first, so a merged or closed one is not reviewed.
+  await checkOutcomes(d, now).catch((e) =>
+    log(`site-improvement: outcome check failed: ${(e as Error)?.message ?? e}`),
+  );
+  // FW-C-278: a second vendor reads each new pull request before the Owner does; a failed review is retried.
   for (const p of listProposals(d.fwHome)
-    .filter((x) => x.state === 'pr_open' && !x.review)
+    .filter((x) => x.state === 'pr_open' && (!x.review || x.review.state === 'failed'))
     .slice(0, 3)) {
     try {
       await reviewProposal(d, p.id, now);
@@ -418,8 +422,5 @@ export async function runSiteImprovement(
       if (stop(e)) break;
     }
   }
-  await checkOutcomes(d, now).catch((e) =>
-    log(`site-improvement: outcome check failed: ${(e as Error)?.message ?? e}`),
-  );
   return { proposals, built, skipped };
 }
