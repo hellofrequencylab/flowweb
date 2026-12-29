@@ -2,7 +2,7 @@
 // session cookie), a token file for the CLI (Bearer), and the DNS-rebinding and cross-origin guards.
 // Files live in $FW_HOME/pairing/ with mode 0600; only hashes of session tokens are stored.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import { sha256Hex } from '@fw/eventlog';
@@ -10,6 +10,8 @@ import { sha256Hex } from '@fw/eventlog';
 export const SESSION_COOKIE = 'fw_session';
 /** Wrong codes allowed before the pending code is burned (a new one needs `fwd --pair`). */
 export const MAX_PAIR_ATTEMPTS = 10;
+/** How long a printed pairing code stays good (Aikido 1579651674). `fwd --pair` prints a fresh one. */
+export const PAIR_CODE_TTL_MS = 15 * 60 * 1000;
 const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30;
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ'; // no 0/O, 1/I/L, U
 
@@ -77,8 +79,13 @@ export class PairingStore {
     }
   }
 
-  pendingCode(): string | undefined {
+  /** The code waiting to be typed, or undefined. A code older than PAIR_CODE_TTL_MS is discarded. */
+  pendingCode(now = Date.now()): string | undefined {
     try {
+      if (now - statSync(this.codePath).mtimeMs > PAIR_CODE_TTL_MS) {
+        rmSync(this.codePath, { force: true });
+        return undefined;
+      }
       return readFileSync(this.codePath, 'utf8').trim() || undefined;
     } catch {
       return undefined;
