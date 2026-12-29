@@ -11,7 +11,7 @@ export const SESSION_COOKIE = 'fw_session';
 /** Wrong codes allowed before the pending code is burned (a new one needs `fwd --pair`). */
 export const MAX_PAIR_ATTEMPTS = 10;
 /** How long a printed pairing code stays good (Aikido 1579651674). `fwd --pair` prints a fresh one. */
-export const PAIR_CODE_TTL_MS = 15 * 60 * 1000;
+export const PAIR_CODE_TTL_MS = 10 * 60 * 1000;
 const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30;
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ'; // no 0/O, 1/I/L, U
 
