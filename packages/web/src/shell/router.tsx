@@ -40,6 +40,15 @@ export function useRouter() {
   return c;
 }
 
+/** decodeURIComponent, or null when the text is not a valid escape sequence. */
+export function safeDecode(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Match "/runs/:id" against a path. Returns params or null. */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const a = pattern.split('/').filter(Boolean);
@@ -47,8 +56,13 @@ export function match(pattern: string, path: string): Record<string, string> | n
   if (a.length !== b.length) return null;
   const out: Record<string, string> = {};
   for (let i = 0; i < a.length; i++) {
-    if (a[i].startsWith(':')) out[a[i].slice(1)] = decodeURIComponent(b[i]);
-    else if (a[i] !== b[i]) return null;
+    if (a[i].startsWith(':')) {
+      // A malformed escape (/runs/%E0) would throw out of render and blank the signed-in app; such a
+      // path matches nothing instead (Aikido 1579651680).
+      const value = safeDecode(b[i]);
+      if (value === null) return null;
+      out[a[i].slice(1)] = value;
+    } else if (a[i] !== b[i]) return null;
   }
   return out;
 }

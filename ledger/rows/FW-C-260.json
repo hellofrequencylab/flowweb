@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-260",
+  "title": "The Supervisor's Aikido findings stay fixed: an edited draft meets the gate again, approval meets the owner hold, a flow with no owner is held",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "M",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Five findings in packages/daemon/src/overseer and team, none Tier 0. (1) Editing a waiting draft kept the gate result of its old words, so new words that break a hard rule could be approved (1579651708). (2) Approving a draft handed it off even when the flow's responsible role was off (1579651712). (3) Once flows had owners, a flow nobody was assigned was not held at all (1579651724). (4) Two rewrites started together both passed the budget check, which reads spend recorded only when a run ends (1579651700). (5) The cycle let the model's own drafts.json supply the payload and source text that vouch for its numbers (1579651786). Now: an edit to a waiting or blocked draft runs the gate again and stores the new result, with the text that last passed as its source so only new numbers need sourcing; handOff applies the owner hold before anything else, approved or not; with any owner assigned, an unassigned flow is held with a plain sentence; one rewrite per flow runs at a time (CONFLICT busy); and the cycle's gate gets no payload or source from the model. The rewrite lock and the dropped provenance are covered by flows/draft-rewrite and flows/draft-gate, which still pass.",
+  "acceptance": [
+    "An edited waiting draft whose new words break a hard rule is gate_blocked; clean words keep it waiting.",
+    "With any flow owner assigned, a flow with none is held.",
+    "An Owner-approved item on a held flow is not handed off."
+  ],
+  "verify_probe": "pnpm probe security/aikido-overseer",
+  "files_hint": [
+    "packages/daemon/src/overseer/drafts.ts",
+    "packages/daemon/src/overseer/index.ts",
+    "packages/daemon/src/overseer/rewrite.ts",
+    "packages/daemon/src/overseer/cycle.ts",
+    "packages/daemon/src/team/ownership.ts",
+    "docs/decisions/C1-aikido-overseer-2026-12-28.md",
+    "ledger/rows/FW-C-260.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-overseer.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}

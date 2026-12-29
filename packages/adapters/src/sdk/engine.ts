@@ -550,8 +550,26 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
 
     const report = sanitizeReport(resultItem?.report);
     appendInjection(injection, report.injection_suspected ?? []);
-    const finalUsage = resultItem?.usage ?? usage;
-    const cost = costRecord(finalUsage, resultItem?.usd, driver.pricing);
+    // 🔴 THE LARGER OF WHAT WAS COUNTED AND WHAT THE VENDOR CLAIMS (Aikido 1579651668). The vendor's
+    // final telemetry used to replace the running count outright, so a result that reported less than
+    // the turns added up to (or reported nothing per turn and everything at the end) was never checked
+    // against the caps. Each field is the larger of the two, the dollar figure is the larger of the
+    // reported and the estimated, and the caps are checked once more on that total below.
+    const reportedUsage = resultItem?.usage ?? usage;
+    const finalUsage: TokenUsage = {
+      input_tokens: Math.max(usage.input_tokens, reportedUsage.input_tokens),
+      output_tokens: Math.max(usage.output_tokens, reportedUsage.output_tokens),
+      cached_tokens: Math.max(usage.cached_tokens, reportedUsage.cached_tokens),
+    };
+    const counted = costRecord(finalUsage, resultItem?.usd, driver.pricing);
+    const cost = {
+      ...counted,
+      usd: Math.max(counted.usd, runningUsd, estimateUsd(finalUsage, driver.pricing)),
+    };
+    const overTokens =
+      typeof input.budget.max_tokens === 'number' &&
+      finalUsage.input_tokens + finalUsage.output_tokens > input.budget.max_tokens;
+    const overUsd = typeof input.budget.max_usd === 'number' && cost.usd > input.budget.max_usd;
 
     let status: RunStatus;
     let failure: FailureClass | null = null;
@@ -568,7 +586,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
     } else if (spawnError) {
       status = 'failed';
       failure = 'adapter';
-    } else if (vendorBudgetStop) {
+    } else if (vendorBudgetStop || overTokens || overUsd) {
       status = 'budget_exceeded';
       failure = 'budget';
     } else if (exitCode !== 0) {
