@@ -208,6 +208,8 @@ export interface SupervisorControls {
   /** FW-C-221: build an approved proposal into a draft pull request; check merged ones a week on. */
   buildSite?(proposalId: string): Promise<SiteProposal>;
   checkSite?(): Promise<{ merged: number; closed: number; checked: number }>;
+  /** FW-C-278: a second vendor reviews one open fix pull request and comments on it. */
+  reviewSite?(proposalId: string): Promise<SiteProposal>;
   /** FW-C-277: the daily site read, now, on fwd's writer. */
   senseSite?(): ReturnType<typeof siteImprovement.runSense>;
   /** FW-C-275: the Site watcher's check of pages and errors, now. */
@@ -1089,6 +1091,17 @@ export function buildRouter(deps: ApiDeps): Router {
     if (!c?.buildSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host site builds');
     try {
       const data = await c.buildSite(params.id ?? '');
+      return env(() => ({ data }));
+    } catch (e) {
+      throw draftError(e);
+    }
+  });
+  r.post(`${siteBase}/proposals/{id}/review`, async ({ req, params }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.reviewSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host site reviews');
+    try {
+      const data = await c.reviewSite(params.id ?? '');
       return env(() => ({ data }));
     } catch (e) {
       throw draftError(e);

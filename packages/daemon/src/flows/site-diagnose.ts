@@ -53,6 +53,19 @@ export interface SiteProposal {
   merged_at?: string;
   /** FW-C-221: a week after the merge, whether the finding's number moved. */
   check?: { at: string; verdict: 'improved' | 'no_change' | 'worse'; before: unknown; after: unknown };
+  /** FW-C-278: the vendor that built the change and the commit it was built on, for the second review. */
+  built_by?: string;
+  base_commit?: string;
+  /** FW-C-278: a second vendor's read of the pull request: concur, object, or why there was none. */
+  review?: {
+    at: string;
+    state: 'concur' | 'object' | 'skipped' | 'failed';
+    vendor?: string;
+    summary: string;
+    concerns: string[];
+    comment_url?: string;
+    task_id?: string;
+  };
   note?: string;
 }
 

@@ -1,0 +1,44 @@
+{
+  "id": "FW-C-278",
+  "title": "A second AI vendor reviews every fix pull request the site-improvement flow opens",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-221"
+  ],
+  "description": "Web department step 5. When the flow opens a fix pull request, the vendor that did not build it (Claude for Codex's change and the other way round, or the config's review.adapter) reads the proposal, the diff and a read-only checkout of the branch and writes concur or object with its concerns. fwd stores the review on the proposal, posts it as one comment on the pull request, and an objection gives the Fixer seat one to-do. The review is advice: FlowWeb never approves or merges.",
+  "acceptance": [
+    "POST /v1/flows/site-improvement/proposals/{id}/review (Owner only) reviews a pr_open proposal and answers it with review {state, vendor, summary, concerns, comment_url}; any other state answers 409",
+    "The review is posted as one comment on the pull request through gh api issues/{n}/comments",
+    "An objection gives review.alert_seat one 'Fix PR review:' to-do; a concurrence makes none",
+    "A proposal whose builder is unknown is skipped without a comment",
+    "No call approves or merges, and main does not move"
+  ],
+  "verify_probe": "pnpm probe flows/site-review",
+  "files_hint": [
+    "packages/daemon/src/flows/site-review.ts",
+    "packages/daemon/src/flows/site-build.ts",
+    "packages/daemon/src/flows/site-diagnose.ts",
+    "packages/daemon/src/flows/site-engine.ts",
+    "packages/daemon/src/flows/site-improvement.ts",
+    "packages/daemon/src/overseer/meter.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/test/site-review.test.ts",
+    "packages/adapters/src/fake/index.ts",
+    "packages/adapters/src/fake/vendor.mjs",
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "ledger/rows/FW-C-278.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/flows/site-review.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': a nearly automated web department; the plan's step 5 has a Codex verifier on every Fixer PR. Owner chose 'Build it in order'."
+}

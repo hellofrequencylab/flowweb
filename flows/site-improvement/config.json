@@ -65,5 +65,12 @@
       "team": "frequency",
       "role": "support-lead"
     }
+  },
+  "review": {
+    "adapter": null,
+    "alert_seat": {
+      "team": "frequency",
+      "role": "fixer"
+    }
   }
 }

@@ -42,6 +42,12 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    new bug, high or urgent ticket gives `support.alert_seat` (the Support lead) a to-do naming it. Open the
    ticket in Frequency's admin console to read it.
 
+9. **Second review** (FW-C-278). When a fix opens a pull request, the vendor that did not build it (Claude
+   for Codex's change and the other way round, or `review.adapter`) reads the proposal, the diff and the
+   branch, and writes concur or object. fwd posts that as one comment on the pull request and stores it on
+   the proposal; an objection gives `review.alert_seat` (the Fixer) a to-do. It is advice only: FlowWeb never
+   approves or merges. Re-run one with `POST /v1/flows/site-improvement/proposals/{id}/review`.
+
 Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`, and `watch/history.jsonl` + `watch/alerts.json`.
 Building needs `git` and `gh` signed in to GitHub on fwd's machine (or `FW_GH_BIN`).
 To read errors, store a Vercel token with read access as credential `crd_vercellogs` and make sure the

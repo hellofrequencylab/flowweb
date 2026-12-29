@@ -44,6 +44,8 @@ export interface SiteImprovementConfig {
   pull_hour: number;
   /** FW-C-277: who gets a to-do when members file a new bug report or an urgent ticket. */
   support?: { alert_seat?: { team: string; role: string } | null };
+  /** FW-C-278: the second review of each fix: which vendor (default: the one that did not build it) and who hears an objection. */
+  review?: { adapter?: string | null; alert_seat?: { team: string; role: string } | null };
   /** FW-C-275: the Site watcher's hourly check (site-watch.ts reads it). */
   watch?: Record<string, unknown>;
   /** FW-C-220: sticking points diagnosed a day (at most 5); FW-C-221: approved fixes built a day (at most 3). */
