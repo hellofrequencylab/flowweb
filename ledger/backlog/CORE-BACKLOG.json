@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 268,
+    "row_count": 269,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 143
+    "new_core_rows": 144
   },
   "rows": [
     {
@@ -9496,6 +9496,35 @@
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-console-history.mjs",
         "probes/security/aikido-console-history.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-271",
+      "title": "The office the console's CEO reads, and the page text, reach the model with no keys, emails or phone numbers",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-257"
+      ],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651719 open: the flow context in hosted/server/console.mjs went through hideSecrets and hideContacts, but the office context (seats, to-do names) was sent with neither, and the page text with only the first. Now both go through both filters.",
+      "acceptance": [
+        "An email address, phone number or key in an office to-do or in the page text in view never reaches the model provider."
+      ],
+      "verify_probe": "pnpm probe security/aikido-console-office",
+      "files_hint": [
+        "hosted/server/console.mjs",
+        "docs/decisions/C1-aikido-console-office-2026-12-29.md",
+        "ledger/rows/FW-C-271.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-console-office.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"

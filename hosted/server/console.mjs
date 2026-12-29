@@ -182,7 +182,9 @@ async function officeContext(team, read) {
     `Shared Staff seats: ${(b.staff ?? []).map(seat).join('; ') || 'none yet'}. Built-in helpers: ${(office.pool ?? []).map((p) => p.name).join(', ')}.`,
     `Open to-dos: ${[...(b.ceo_items ?? []), ...(b.staff_items ?? []), ...(b.departments ?? []).flatMap((d) => d.items ?? [])].filter((i) => i?.kind === 'task' && i.status !== 'done').map(todo).join('; ') || 'none'}.`,
   ];
-  return { ceo: String(b.ceo?.name ?? 'the CEO'), text: clip(lines.join('\n'), MAX_CONTEXT) };
+  // Aikido 1579651719: the office is business data from the mirror like the flow context above, so it goes
+  // through the same two filters before it reaches the model: no secrets, no contact details.
+  return { ceo: String(b.ceo?.name ?? 'the CEO'), text: hideContacts(hideSecrets(clip(lines.join('\n'), MAX_CONTEXT))) };
 }
 
 /** The proposals a person in this role may confirm, each checked by the site's own request rules. */
@@ -261,7 +263,7 @@ export async function answerConsole(body, { env = {}, fetchImpl = fetch, role = 
     `Page: ${clip(String(p.name ?? 'unknown'), 80)} at ${clip(String(p.path ?? '/'), 200)}`,
     p.heading ? `Heading: ${clip(String(p.heading), 200)}` : '',
     flow ? `Flow in view: ${flow}` : 'No single flow is in view.',
-    `What the page shows:\n${hideSecrets(clip(String(p.text ?? ''), MAX_PAGE_TEXT))}`,
+    `What the page shows:\n${hideContacts(hideSecrets(clip(String(p.text ?? ''), MAX_PAGE_TEXT)))}`,
   ]
     .filter(Boolean)
     .join('\n');
