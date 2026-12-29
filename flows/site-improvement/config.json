@@ -55,6 +55,7 @@
       "hellofrequencylab/flowweb"
     ],
     "every_hours": 6,
+    "gh_user": "hellofrequencylab",
     "alert_seat": {
       "team": "frequency",
       "role": "security-officer"

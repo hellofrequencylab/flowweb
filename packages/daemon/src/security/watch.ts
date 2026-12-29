@@ -18,6 +18,8 @@ export interface SecurityConfig {
   repos: string[];
   every_hours: number;
   alert_seat: { team: string; role: string } | null;
+  /** The gh account to read alerts as, when the Mac's active gh account is another one (FW-C-280). */
+  gh_user: string | null;
 }
 
 export type Level = 'critical' | 'high' | 'medium' | 'low';
@@ -47,6 +49,7 @@ export interface SecurityReading {
 
 const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const SEAT = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const GH_USER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const RANK: Record<Level, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const MAX_FINDINGS = 200;
 const MAX_KNOWN = 2_000;
@@ -63,6 +66,7 @@ export function securityConfig(cfg: unknown): SecurityConfig | null {
     : [];
   const seat = s.alert_seat as { team?: unknown; role?: unknown } | null | undefined;
   const hours = s.every_hours;
+  const ghUser = typeof s.gh_user === 'string' && GH_USER.test(s.gh_user) ? s.gh_user : null;
   return {
     repos: repos.slice(0, 10),
     every_hours:
@@ -75,6 +79,7 @@ export function securityConfig(cfg: unknown): SecurityConfig | null {
       SEAT.test(seat.role)
         ? { team: seat.team, role: seat.role }
         : null,
+    gh_user: ghUser,
   };
 }
 
@@ -113,6 +118,22 @@ async function ghList(env: NodeJS.ProcessEnv, path: string): Promise<unknown[]> 
   const v = JSON.parse(res.stdout) as unknown;
   if (!Array.isArray(v)) throw new Error('gh api answered something other than a list');
   return v;
+}
+
+/**
+ * The environment gh reads alerts with. With gh_user set, gh is asked for that signed-in account's token and
+ * runs with it as GH_TOKEN, so the alerts are read as the repos' owner whichever account is active. The token
+ * stays in this process's memory and is never written or logged.
+ */
+async function ghEnv(env: NodeJS.ProcessEnv, user: string | null): Promise<NodeJS.ProcessEnv> {
+  if (!user) return env;
+  const bin = env.FW_GH_BIN || 'gh';
+  const res = await execArgv(bin, ['auth', 'token', '--user', user], { env, timeoutMs: 30_000 });
+  const token = res.code === 0 ? res.stdout.trim() : '';
+  if (!token || /\s/.test(token)) {
+    throw new Error(`gh has no signed-in account ${user} (run gh auth login for it)`);
+  }
+  return { ...env, GH_TOKEN: token };
 }
 
 type Obj = Record<string, unknown>;
@@ -202,14 +223,25 @@ export async function runSecurityRead(o: {
         ? { ok: false, at, skipped: 'no Aikido key here' }
         : { ok: false, at, error: clip((e as Error)?.message ?? e, 200) };
   }
+  let gh: NodeJS.ProcessEnv | null = null;
+  let ghError = '';
+  try {
+    gh = await ghEnv(env, s.gh_user);
+  } catch (e) {
+    ghError = clip((e as Error)?.message ?? e, 200);
+  }
   for (const repo of s.repos) {
     for (const [kind, path, map] of [
       ['dependabot', `repos/${repo}/dependabot/alerts?state=open&per_page=100`, fromDependabot],
       ['code_scanning', `repos/${repo}/code-scanning/alerts?state=open&per_page=100`, fromCodeScanning],
     ] as const) {
       const key = `${kind}:${repo}`;
+      if (!gh) {
+        sources[key] = { ok: false, at, error: ghError };
+        continue;
+      }
       try {
-        findings.push(...map(repo, await ghList(env, path)));
+        findings.push(...map(repo, await ghList(gh, path)));
         sources[key] = { ok: true, at };
       } catch (e) {
         sources[key] = { ok: false, at, error: clip((e as Error)?.message ?? e, 200) };

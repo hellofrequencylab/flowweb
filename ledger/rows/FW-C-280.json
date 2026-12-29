@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-280",
+  "title": "The security watch reads GitHub's alerts as the repos' owner, whichever gh account the Mac has active",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-276"
+  ],
+  "description": "On the Owner's Mac gh is signed in to two accounts and the active one cannot see the security alerts on the hellofrequencylab repos (GitHub shows them only to repo admins), so every Dependabot and code scanning read answered 403 and the Security officer had nothing to report. The flow config's security section now names gh_user. fwd asks gh for that signed-in account's token and reads the alerts with it, without changing the Mac's active account for anything else. The token stays in memory; a missing account is a recorded error per source, never zero.",
+  "acceptance": [
+    "With security.gh_user set, fwd runs gh auth token --user <it> and every alert read carries that token as GH_TOKEN",
+    "The token is never written under $FW_HOME/security/ or printed",
+    "When gh has no such account, each GitHub source records an error naming it and no alert read runs",
+    "The repo's flow config reads as hellofrequencylab"
+  ],
+  "verify_probe": "pnpm probe security/security-gh-user",
+  "files_hint": [
+    "packages/daemon/src/security/watch.ts",
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "ledger/rows/FW-C-280.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/security-gh-user.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': the security watch found no readable source on the Mac. The coordinator picked the fwd change over switching the Mac's active gh account."
+}

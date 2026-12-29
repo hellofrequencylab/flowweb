@@ -34,7 +34,9 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    in `security.repos`, its open Dependabot and code scanning alerts with `gh api`, into one list ranked critical
    first (`GET /v1/security/reading`, and the office briefing). A critical or high finding it has not seen before
    gives the Security officer a to-do that runs. It never dismisses or changes an alert. Read now:
-   `POST /v1/security/read`. Files: `$FW_HOME/security/reading.json` and `known.json`.
+   `POST /v1/security/read`. Files: `$FW_HOME/security/reading.json` and `known.json`. GitHub shows these
+   alerts only to the repos' admins, so `security.gh_user` names the signed-in gh account to read them as
+   (FW-C-280); fwd asks `gh auth token --user <it>` and the Mac's active gh account stays as it is.
 
 8. **Support** (FW-C-277). Frequency's site-health answer carries a support signal (frequency-web LIVE-4988):
    open tickets by type, the pages bug reports come from, and the newest tickets as number, type, priority and
