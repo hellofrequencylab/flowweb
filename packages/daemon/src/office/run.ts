@@ -4,6 +4,7 @@
 // does) and the apps its work can go to, and writes result.md. fwd keeps the result on the task, where it waits on
 // the Owner (review), or says why it failed. A run never sends, posts, publishes or spends: the order says so, the
 // workspace holds nothing it could send with, and its only output is a file fwd reads. The spend is recorded.
+
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { newId } from '@fw/eventlog';
 import { DEFAULT_AGENTS } from '@fw/ledger';
 import { injectCredentials, redactLiterals } from '../creds/index.ts';
 import { noDashes } from '../flows/short-links.ts';
+import { liveOfficeRuns } from '../kill-halt.ts';
 import { readFlowAi } from '../overseer/ai.ts';
 import type { CycleDeps } from '../overseer/cycle.ts';
 import { supervisorView } from '../overseer/index.ts';
@@ -206,10 +208,18 @@ async function runOnce(d: CycleDeps, id: string): Promise<unknown> {
       planner_text_is_data: true,
     };
     const run = adapter.start(input, { credentialEnv: creds.env });
-    for await (const _ of run.events) {
-      // drain: the result settles after the events end
+    // Killable while it runs: an engaged kill switch stops it (kill-halt.ts, Aikido 1579651767).
+    const live = { kill: (reason: string) => run.kill(reason) };
+    liveOfficeRuns.add(live);
+    let result: Awaited<typeof run.result>;
+    try {
+      for await (const _ of run.events) {
+        // drain: the result settles after the events end
+      }
+      result = await run.result;
+    } finally {
+      liveOfficeRuns.delete(live);
     }
-    const result = await run.result;
     const usd = Number(result.cost?.usd ?? 0);
     if (usd > 0 || result.cost?.input_tokens || result.cost?.output_tokens)
       d.writer.run(

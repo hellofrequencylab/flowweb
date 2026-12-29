@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 271,
+    "row_count": 272,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 146
+    "new_core_rows": 147
   },
   "rows": [
     {
@@ -9588,6 +9588,39 @@
         "ledger/rows/FW-C-272.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-adapters-floor.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-273",
+      "title": "Engaging the kill switch stops the runs, flow cycles and office runs already going",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-265"
+      ],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido 1579651767: engaging the kill switch changed settings and stopped new work, but a run, a flow cycle or an office task already going carried on. Now an engage aborts every run in the RunHost (the pipeline kills each vendor process group and records it killed), aborts every flow cycle's controller and kills every office adapter run. A watcher reads the setting every two seconds, so an engage fwd did not make itself is honoured too, and each halt is recorded as an event.",
+      "acceptance": [
+        "With the kill switch engaged, every run in flight, every flow cycle and every office adapter run is stopped.",
+        "The run host stays open, so run-start's own kill-switch check is what refuses new runs."
+      ],
+      "verify_probe": "pnpm probe security/aikido-kill-halt",
+      "files_hint": [
+        "packages/daemon/src/kill-halt.ts",
+        "packages/daemon/src/run-host.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/office/run.ts",
+        "docs/decisions/C1-aikido-kill-halt-2026-12-29.md",
+        "ledger/rows/FW-C-273.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-kill-halt.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
