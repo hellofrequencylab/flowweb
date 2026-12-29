@@ -74,7 +74,7 @@ function load(): Session | null {
 // 1579651772). It leaves whenever that login does: a sign-out here, one in another tab, a session that
 // cannot be renewed, or another login taking its place.
 const TAB_HISTORY = ['fw.console.v1', 'fw.setup-assistant.v1'];
-function forgetTabHistory() {
+export function forgetTabHistory() {
   try {
     for (const k of TAB_HISTORY) sessionStorage.removeItem(k);
   } catch {
@@ -475,7 +475,15 @@ try {
 export function chosenAccount(): string | null {
   return chosen;
 }
+// The console is mounted once for every page, so it is told when the business changes rather than
+// noticing on some later render (Aikido 1579651772): its conversation switches with the business.
+const accountListeners = new Set<() => void>();
+export function onAccountChange(fn: () => void): () => void {
+  accountListeners.add(fn);
+  return () => accountListeners.delete(fn);
+}
 export function chooseAccount(id: string | null): void {
+  const changed = chosen !== id;
   chosen = id;
   try {
     if (id) localStorage.setItem(CHOSEN, id);
@@ -483,6 +491,7 @@ export function chooseAccount(id: string | null): void {
   } catch {
     /* storage blocked: the choice lasts for this page only */
   }
+  if (changed) for (const fn of accountListeners) fn();
 }
 
 /** Forgets the session here and ends it at Supabase. */

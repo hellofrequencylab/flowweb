@@ -1,5 +1,6 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError, api, ownerWrite } from '../api/client';
+import { chosenAccount, onAccountChange } from '../hosted/auth';
 import { looksLikeSecret } from '../setup/assistant';
 import { useRouter } from '../shell/router';
 import { Button } from '../ui-kit/Button';
@@ -96,6 +97,8 @@ export function Console() {
   const flow = flowOf(loc.path, loc.query);
   const name = pageName(loc.path);
   const [open, setOpen] = useState(false);
+  // Re-render when the business changes, so the scope below is read again (Aikido 1579651772).
+  useSyncExternalStore(onAccountChange, chosenAccount, chosenAccount);
   const scope = conversationScope();
   const [turns, setTurns] = useState<Turn[]>(() => loadTurns(scope));
   const [shownScope, setShownScope] = useState(scope);

@@ -1,5 +1,6 @@
 // The checks for FW-C-269; run by probes/security/aikido-console-history.mjs (not on its own). Tier 0.
 // hosted/auth.ts reads its settings when it loads, so each check loads a fresh copy under the hosted env.
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SUPA = 'https://supa.example';
@@ -62,6 +63,36 @@ describe('FW-C-269 the console conversation leaves with its login', () => {
     );
     await a.signInWithPassword('them@example.com', 'a-password-here');
     expect(a.signedInUserId()).toBe('u2');
+    expect(sessionStorage.getItem(KEPT)).toBeNull();
+  });
+
+  it('4. switching business re-renders the open console with that business\'s conversation', async () => {
+    const { a } = await signedInWithHistory();
+    const m = await import('../../packages/web/src/console/console-model');
+    a.chooseAccount('acct-1');
+    m.saveTurns([{ at: 2, who: 'you', text: 'first business question' }]);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    const { RouterProvider } = await import('../../packages/web/src/shell/router');
+    const { Console } = await import('../../packages/web/src/console/Console');
+    const view = render(
+      <RouterProvider>
+        <Console />
+      </RouterProvider>,
+    );
+    fireEvent.click(view.getByLabelText('Open AI console'));
+    expect(view.container.textContent).toContain('first business question');
+    act(() => a.chooseAccount('acct-2'));
+    expect(view.container.textContent).not.toContain('first business question');
+    view.unmount();
+  });
+
+  it('5. signing out of a local (paired) browser clears it too', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_FW_HOSTED', '');
+    sessionStorage.setItem(KEPT, JSON.stringify({ scope: 'local|', turns: [{ at: 1, who: 'you', text: 'x' }] }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+    const { api } = await import('../../packages/web/src/api/client');
+    await api.signOut().catch(() => undefined);
     expect(sessionStorage.getItem(KEPT)).toBeNull();
   });
 });

@@ -9356,11 +9356,14 @@
       "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651772 open: the console conversation was cleared only when the Owner pressed Sign out. A sign-out in another tab, a session that could not be renewed, or another login signing in on the same tab left the last person's conversation in sessionStorage. Now hosted/auth.ts clears the console and setup assistant history on every one of those.",
       "acceptance": [
         "A sign-out in another tab, a session the server will not renew, and another login signing in each clear the console history kept in the tab.",
+        "Switching business re-renders the open console with that business's own conversation, and a local (paired) sign-out clears the history too.",
         "Switching business still keeps each business's own conversation."
       ],
       "verify_probe": "pnpm probe security/aikido-console-history",
       "files_hint": [
         "packages/web/src/hosted/auth.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/console/Console.tsx",
         "docs/decisions/C1-aikido-console-history-2026-12-29.md",
         "ledger/rows/FW-C-269.json",
         "ledger/backlog/CORE-BACKLOG.json",
