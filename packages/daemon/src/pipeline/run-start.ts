@@ -44,7 +44,7 @@ import {
 import { GhHost, type GitHost, GitHostError, LocalBareHost } from '../edge-git/index.ts';
 import { checkRunArtifact } from '../runtime/artifact-guard.ts';
 import { branchChanges, branchManifests, branchPatch } from '../runtime/branch-diff.ts';
-import { ExecError, execOk, git } from '../runtime/exec.ts';
+import { ExecError, ExecOutputTooLarge, execOk, git } from '../runtime/exec.ts';
 import { quarantineBranch } from '../runtime/quarantine.ts';
 import {
   type ControlName,
@@ -1094,11 +1094,21 @@ async function execute(c: ExecCtx): Promise<void> {
     throw new RunFailure('no_artifact', 'the run made no commit on its branch');
   const changes = await branchChanges(c.repoDir, baseSha, headSha);
   const tier0 = [...new Set([...TIER0_PATHS, ...order.scope.forbidden])];
+  // The same cap as the evidence diff below (Aikido 1579651780): the agent wrote this patch, so it
+  // is bounded before it is held, and a patch past the cap fails the run here as a policy failure.
+  let patch: string;
+  try {
+    patch = await branchPatch(c.repoDir, baseSha, headSha, MAX_DIFF_CHARS);
+  } catch (e) {
+    if (e instanceof ExecOutputTooLarge)
+      throw new RunFailure('policy', `the run's diff is larger than ${MAX_DIFF_CHARS} characters`);
+    throw e;
+  }
   const verdict = evaluateDiffPolicy({
     changes,
     allowedFiles: order.scope.touches,
     tier0Paths: tier0,
-    patch: await branchPatch(c.repoDir, baseSha, headSha),
+    patch,
     manifests: await branchManifests(c.repoDir, baseSha, headSha, changes, (p) => isDependencyManifest(p)),
     rowSize: getDbRow(c.w, c.rowId).size,
     allowNewDependencies: order.constraints.no_new_dependencies === false,

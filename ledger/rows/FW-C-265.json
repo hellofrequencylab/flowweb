@@ -1,0 +1,34 @@
+{
+  "id": "FW-C-265",
+  "title": "The daemon's Aikido retest gaps stay closed: pairing codes last ten minutes, a site change request leaves nothing behind and counts every folder and byte, and the policy diff is bounded",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "M",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-259"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest of FW-C-259 on 2026-12-29 kept three findings open. (1) A pairing code lasted 15 minutes and the finding asks for 10 at most (1579651674). (2) A site change request left the agent's folder on disk for good, counted only files against its walk limit, and never added up sizes (1579651691). (3) The diff the policy stage reads was not bounded like the evidence diff (1579651780). Now: PAIR_CODE_TTL_MS is 10 minutes; each request works in its own folder, removed on every way out, and every entry (folders too) counts, with a 64 MB total read from lstat before any byte; branchPatch takes maxOutput and a patch past MAX_DIFF_CHARS fails the run as a policy failure.",
+  "acceptance": [
+    "A pairing code older than ten minutes is refused.",
+    "A site change request whose agent leaves thousands of empty folders, or files too large in total, fails without reading them, and no request leaves its folder behind.",
+    "The policy-stage diff is bounded: past the limit git is stopped and the call rejects."
+  ],
+  "verify_probe": "pnpm probe security/aikido-daemon-bounds",
+  "files_hint": [
+    "packages/daemon/src/auth.ts",
+    "packages/daemon/src/site/change-request.ts",
+    "packages/daemon/src/runtime/branch-diff.ts",
+    "packages/daemon/src/pipeline/run-start.ts",
+    "docs/decisions/C1-aikido-daemon-bounds-2026-12-29.md",
+    "ledger/rows/FW-C-265.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-daemon-bounds.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}
