@@ -1,0 +1,31 @@
+{
+  "id": "FW-C-270",
+  "title": "A Frequency funnel event is stored only when every field in it was checked: no inherited names, no nested values",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-257"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651710 open: the extra-field check in api/plugin.mjs used `in`, which passes inherited names like __proto__ and constructor, and the raw body (which the database must keep, since the signature covers its bytes) could carry a nested object inside a documented field. Now the check is an own-key test and every documented value must be a plain string, number or boolean.",
+  "acceptance": [
+    "An event with a field named __proto__, constructor or toString is refused with 400 and never reaches the database.",
+    "An event whose documented field holds an object or a list is refused.",
+    "A plain documented event is still stored."
+  ],
+  "verify_probe": "pnpm probe security/aikido-plugin-fields",
+  "files_hint": [
+    "api/plugin.mjs",
+    "docs/decisions/C1-aikido-plugin-fields-2026-12-29.md",
+    "ledger/rows/FW-C-270.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-plugin-fields.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}
