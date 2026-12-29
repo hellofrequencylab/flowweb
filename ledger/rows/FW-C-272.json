@@ -1,0 +1,32 @@
+{
+  "id": "FW-C-272",
+  "title": "A vendor that reports far less usage than it visibly wrote cannot keep a run under its token cap",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-267"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651668 open: FW-C-267 caught a vendor that reports nothing, but a vendor reporting a tiny positive number was still trusted. The engine now counts the characters it saw go in (prompt, tool results) and out (turn text, tool calls), turns them into a token floor at four characters a token, and never lets a run's usage sit below it.",
+  "acceptance": [
+    "A run whose reported usage is far below the text it visibly wrote ends budget_exceeded once that text passes the token cap.",
+    "An ordinary run still completes."
+  ],
+  "verify_probe": "pnpm probe security/aikido-adapters-floor",
+  "files_hint": [
+    "packages/adapters/src/sdk/engine.ts",
+    "packages/adapters/src/fake/index.ts",
+    "packages/adapters/src/fake/vendor.mjs",
+    "docs/decisions/C1-aikido-usage-floor-2026-12-29.md",
+    "ledger/rows/FW-C-272.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-adapters-floor.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}

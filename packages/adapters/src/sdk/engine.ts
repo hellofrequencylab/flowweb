@@ -34,6 +34,9 @@ import type {
 } from './types.ts';
 
 /** What a vendor parser extracts from one stdout line. Everything in here is untrusted data. */
+/** A conservative characters-per-token ratio for the floor under vendor usage (English text runs near 4). */
+const CHARS_PER_TOKEN = 4;
+
 export type VendorItem =
   | { kind: 'session'; session_id: string; model?: string }
   | {
@@ -237,6 +240,17 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
   let errorCount = 0;
   let usage: TokenUsage = { ...ZERO_USAGE };
   let runningUsd = 0;
+  /**
+   * What FlowWeb saw pass in each direction, in characters: the prompt and tool results in, the turns' text
+   * and tool calls out. About four characters make a token, so this is a floor the vendor's own figures are
+   * never allowed under: understated telemetry cannot hide spend FlowWeb itself watched (Aikido 1579651668).
+   */
+  const seen = { in: 0, out: 0 };
+  const seenUsage = (): TokenUsage => ({
+    input_tokens: Math.ceil(seen.in / CHARS_PER_TOKEN),
+    output_tokens: Math.ceil(seen.out / CHARS_PER_TOKEN),
+    cached_tokens: 0,
+  });
   /** Turns the vendor reported with no usage at all: spend that cannot be counted (Aikido 1579651668). */
   let unmeteredTurns = 0;
   let sessionId: string | undefined;
@@ -307,7 +321,9 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
     const tl = turnLimit(input);
     if (turns > tl) return breach('turns', tl, turns);
     const maxTokens = input.budget.max_tokens;
-    const tokens = usage.input_tokens + usage.output_tokens;
+    const floor = seenUsage();
+    const tokens =
+      Math.max(usage.input_tokens, floor.input_tokens) + Math.max(usage.output_tokens, floor.output_tokens);
     if (typeof maxTokens === 'number' && tokens > maxTokens) return breach('tokens', maxTokens, tokens);
     const maxUsd = input.budget.max_usd;
     if (typeof maxUsd === 'number' && runningUsd > maxUsd) return breach('usd', maxUsd, runningUsd);
@@ -356,6 +372,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
         const stepUsd = estimateUsd(delta, driver.pricing);
         runningUsd += stepUsd;
         if (item.text) lastTurnText = item.text;
+        seen.out += item.text?.length ?? 0;
         const step = emitStep('model_turn', item.text, {
           tokens_in: delta.input_tokens + delta.cached_tokens,
           tokens_out: delta.output_tokens,
@@ -375,6 +392,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
         } catch {
           content = JSON.stringify({ name: item.name });
         }
+        seen.out += content.length;
         emitStep('tool_call', content, { tool_name: item.name, tool_call_id: tcl });
         const inp = item.input as Record<string, unknown> | null;
         if (/^(bash|shell)$/i.test(item.name) && inp && typeof inp.command === 'string') {
@@ -383,6 +401,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
         return;
       }
       case 'tool_result': {
+        seen.in += item.text?.length ?? 0;
         const step = emitStep('tool_result', item.text, {
           tool_call_id: toolCallId(item.id),
           is_error: item.is_error,
@@ -446,6 +465,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
       gitEnv = buildSandboxEnv({ home });
 
       emitStep('prompt', prepared.prompt);
+      seen.in += prepared.prompt.length;
       if (killedReason) throw new AdapterError('internal', 'killed before spawn');
 
       const parse = driver.createParser();
@@ -559,9 +579,10 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
     // against the caps. Each field is the larger of the two, the dollar figure is the larger of the
     // reported and the estimated, and the caps are checked once more on that total below.
     const reportedUsage = resultItem?.usage ?? usage;
+    const floor = seenUsage();
     const finalUsage: TokenUsage = {
-      input_tokens: Math.max(usage.input_tokens, reportedUsage.input_tokens),
-      output_tokens: Math.max(usage.output_tokens, reportedUsage.output_tokens),
+      input_tokens: Math.max(usage.input_tokens, reportedUsage.input_tokens, floor.input_tokens),
+      output_tokens: Math.max(usage.output_tokens, reportedUsage.output_tokens, floor.output_tokens),
       cached_tokens: Math.max(usage.cached_tokens, reportedUsage.cached_tokens),
     };
     const counted = costRecord(finalUsage, resultItem?.usd, driver.pricing);
