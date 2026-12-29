@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import { type Halted, haltLiveWork, watchKillSwitch } from './kill-halt.ts';
 import { setDuty, startDuties } from './office/duties.ts';
 import { advanceGoals, setGoal } from './office/goals.ts';
 import { advanceJobs, dispatch } from './office/jobs.ts';
@@ -268,6 +269,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
 
   // ---- chain check, cached ---------------------------------------------------------------
   let chain: ChainStatus = { ok: null, head_seq: null, head_hash: null, verified_at: null, failed_seq: null };
+  // Set once the runs and the cycles exist (below). The chain check runs first, before anything is in
+  // flight, so the placeholder has nothing to stop.
+  let haltNow: (why: string) => void = () => {};
   const verifyChainNow = (): ChainStatus => {
     const v = store.verifyChain();
     const verified_at = new Date().toISOString();
@@ -297,7 +301,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       // kill switch itself (schema.core.sql, section 10): nothing new runs on a log nobody can trust, and the
       // cascade trigger halts what is running. Only the Owner releases it (Aikido 1579651763).
       try {
-        engageKillSwitchForChain(writer, v.seq, v.reason);
+        if (engageKillSwitchForChain(writer, v.seq, v.reason)) haltNow('the event chain failed verification');
       } catch (e) {
         log(`could not engage the kill switch after the chain failure: ${(e as Error).message}`);
       }
@@ -998,6 +1002,45 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   };
   /** Flow cycles in flight: a stop kills each one and waits for its report before closing the store. */
   const cycles = new Set<{ flow: string; ac: AbortController; done: Promise<void> }>();
+
+  // ---- kill switch: stop what is already running (Aikido 1579651767) ------------------------
+  const recordHalt = (h: Halted, why: string) => {
+    log(
+      `kill switch: stopped ${h.runs} run(s), ${h.cycles} flow cycle(s), ${h.office} office run(s) (${why})`,
+    );
+    try {
+      writer.appendEvent({
+        type: 'system.kill_switch_engaged',
+        actor_kind: 'system',
+        actor_id: 'fwd',
+        idempotency_key: `kill_switch:halt:${Date.now()}`,
+        payload: {
+          // The reason the switch was engaged stays the reason: status shows the latest one.
+          reason: String(
+            (
+              JSON.parse(
+                writer.get<{ value: string }>("SELECT value FROM settings WHERE key = 'kill_switch'")
+                  ?.value ?? '{}',
+              ) as { reason?: unknown }
+            ).reason ?? why,
+          ).slice(0, 500),
+          cause: 'halt',
+          runs_halted: h.runs,
+          cycles_halted: h.cycles,
+          office_halted: h.office,
+        },
+      });
+    } catch (e) {
+      log(`kill switch: could not record the halt: ${(e as Error).message}`);
+    }
+  };
+  haltNow = (why) => {
+    const h = haltLiveWork({ runs, cycles }, `interrupted: the kill switch is engaged (${why})`);
+    if (h.runs + h.cycles + h.office > 0) recordHalt(h, why);
+  };
+  const stopKillWatch = watchKillSwitch(writer, { runs, cycles }, (h) =>
+    recordHalt(h, 'the setting is engaged'),
+  );
   /** The tail of the admission queue: each fire waits for the one before it to be decided. */
   let admissionTurn: Promise<void> = Promise.resolve();
   /** FW-C-097: the cycles above, counted by flow key. GET /v1/supervisor reports them as running. */
@@ -1038,6 +1081,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     }
     clearInterval(chainTimer);
     clearInterval(decisionTimer);
+    stopKillWatch();
     clearInterval(adsTimer);
     clearInterval(senseTimer);
     clearInterval(dutiesTimer);

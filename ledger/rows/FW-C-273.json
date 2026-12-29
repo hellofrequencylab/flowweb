@@ -1,0 +1,33 @@
+{
+  "id": "FW-C-273",
+  "title": "Engaging the kill switch stops the runs, flow cycles and office runs already going",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-265"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido 1579651767: engaging the kill switch changed settings and stopped new work, but a run, a flow cycle or an office task already going carried on. Now an engage aborts every run in the RunHost (the pipeline kills each vendor process group and records it killed), aborts every flow cycle's controller and kills every office adapter run. A watcher reads the setting every two seconds, so an engage fwd did not make itself is honoured too, and each halt is recorded as an event.",
+  "acceptance": [
+    "With the kill switch engaged, every run in flight, every flow cycle and every office adapter run is stopped.",
+    "The run host stays open, so run-start's own kill-switch check is what refuses new runs."
+  ],
+  "verify_probe": "pnpm probe security/aikido-kill-halt",
+  "files_hint": [
+    "packages/daemon/src/kill-halt.ts",
+    "packages/daemon/src/run-host.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/office/run.ts",
+    "docs/decisions/C1-aikido-kill-halt-2026-12-29.md",
+    "ledger/rows/FW-C-273.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-kill-halt.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}
