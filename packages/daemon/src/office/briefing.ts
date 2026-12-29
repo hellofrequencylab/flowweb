@@ -74,7 +74,14 @@ export function briefing(
       const v = siteImprovementView(d.repoRoot, d.fwHome);
       if (!v) return null;
       const findings = Array.isArray(v.findings) ? v.findings.slice(0, 10) : [];
-      return { site: v.site, day: v.day, last_pull: v.last_pull, findings, watch: v.watch ?? null };
+      return {
+        site: v.site,
+        day: v.day,
+        last_pull: v.last_pull,
+        findings,
+        watch: v.watch ?? null,
+        support: v.support ?? null,
+      };
     }),
     // FW-C-276: the Security officer's last read of Aikido, Dependabot and code scanning, critical first.
     security_findings: part(() => {

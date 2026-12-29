@@ -12,7 +12,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Writer } from '@fw/eventlog';
 import { CredentialError, resolveCredential } from '../creds/index.ts';
+import { changeTask } from '../office/tasks.ts';
 import { execArgv } from '../runtime/exec.ts';
 import { writeJsonAtomic } from './neighborhood-admin.ts';
 import { sign } from './outcomes.ts';
@@ -40,13 +42,15 @@ export interface SiteImprovementConfig {
     quiet_days: number;
   };
   pull_hour: number;
+  /** FW-C-277: who gets a to-do when members file a new bug report or an urgent ticket. */
+  support?: { alert_seat?: { team: string; role: string } | null };
   /** FW-C-275: the Site watcher's hourly check (site-watch.ts reads it). */
   watch?: Record<string, unknown>;
   /** FW-C-220: sticking points diagnosed a day (at most 5); FW-C-221: approved fixes built a day (at most 3). */
   propose?: { per_day: number; builds_per_day?: number };
 }
 
-export type FindingKind = 'error' | 'funnel_step' | 'metric_drop' | 'tracking' | 'friction';
+export type FindingKind = 'error' | 'funnel_step' | 'metric_drop' | 'tracking' | 'friction' | 'support';
 export type FindingState = 'open' | 'proposed' | 'declined' | 'fixed';
 
 export interface Finding {
@@ -176,9 +180,25 @@ type Window = {
   }[];
   evidence?: Record<string, unknown>;
 };
+/** FW-C-277: Frequency's support signal (LIVE-4988): closed keys only, null when its ticket read failed. */
+export type SupportSignal = {
+  window_days?: number;
+  open?: number;
+  open_by_type?: Record<string, number>;
+  new_in_window?: number;
+  bug_routes?: { route: string; open_bugs: number }[];
+  recent?: {
+    ref: number;
+    type: string;
+    priority: string;
+    status: string;
+    route: string | null;
+    created_at: string;
+  }[];
+};
 export type Reading = {
   day: string;
-  analytics: { current: Window; baseline: Window } | null;
+  analytics: { current: Window; baseline: Window; support?: SupportSignal | null } | null;
   errors: ErrorCluster[] | null;
 };
 
@@ -253,6 +273,24 @@ export function findStickingPoints(r: Reading, cfg: SiteImprovementConfig['find'
       score: (inv.affected ?? 1) * (inv.kind === 'coverage' ? 1 : 2),
     });
   }
+  // FW-C-277: pages members filed open bug reports from. The ticket numbers point the owner at the admin console.
+  const support = r.analytics?.support;
+  for (const b of support?.bug_routes ?? []) {
+    if (typeof b?.route !== 'string' || !(num(b.open_bugs) > 0)) continue;
+    const route = b.route.slice(0, 120);
+    const tickets = (support?.recent ?? [])
+      .filter((t) => t.type === 'bug' && t.route === route && Number.isInteger(t.ref))
+      .map((t) => t.ref)
+      .slice(0, 10);
+    out.push({
+      id: `support-${short(route)}`,
+      kind: 'support',
+      title: `Members reported ${num(b.open_bugs)} open bug${num(b.open_bugs) === 1 ? '' : 's'} on ${route}`,
+      where: route,
+      evidence: { open_bugs: num(b.open_bugs), tickets },
+      score: num(b.open_bugs) * 15,
+    });
+  }
   return out.sort((x, y) => y.score - x.score || x.id.localeCompare(y.id)).slice(0, cfg.max_findings);
 }
 
@@ -322,8 +360,13 @@ async function pullAnalytics(
         data: null,
         status: { ok: false, at, error: 'the site answered without current and baseline' },
       };
+    const support = 'support' in j ? (isObj(j.support) ? (j.support as SupportSignal) : null) : undefined;
     return {
-      data: { current: j.current as Window, baseline: j.baseline as Window },
+      data: {
+        current: j.current as Window,
+        baseline: j.baseline as Window,
+        ...(support === undefined ? {} : { support }),
+      },
       status: { ok: true, at },
     };
   } catch (e) {
@@ -415,7 +458,15 @@ export async function runSense(o: {
   fwHome: string;
   env?: NodeJS.ProcessEnv;
   now?: Date;
-}): Promise<{ ok: boolean; findings: number; open: number; sources: Record<string, SourceStatus> }> {
+  /** FW-C-277: with fwd's writer, a new bug report or urgent ticket gives the support seat a to-do. */
+  writer?: Writer;
+}): Promise<{
+  ok: boolean;
+  findings: number;
+  open: number;
+  sources: Record<string, SourceStatus>;
+  tasks?: string[];
+}> {
   const now = o.now ?? new Date();
   const env = o.env ?? process.env;
   const dir = flowDir(o.fwHome);
@@ -443,7 +494,51 @@ export async function runSense(o: {
   writeJsonAtomic(join(dir, 'findings.json'), { updated_at: now.toISOString(), day, findings: merged });
   writeJsonAtomic(join(dir, 'pull.json'), { ok: true, at: now.toISOString(), sources });
   const open = merged.filter((f) => f.state === 'open' && f.last_seen === day).length;
-  return { ok: true, findings: merged.filter((f) => f.last_seen === day).length, open, sources };
+  const tasks = supportTasks(o.fwHome, cfg, an.data?.support, o.writer);
+  return { ok: true, findings: merged.filter((f) => f.last_seen === day).length, open, sources, tasks };
+}
+
+/**
+ * FW-C-277: tickets the support seat has not been told about. A new open bug report, or any new high or urgent
+ * ticket, makes one to-do naming the ticket numbers and pages; the Support lead writes it up and the owner opens
+ * the ticket in Frequency's admin console. Tickets already seen never make a second to-do. A failed ticket read
+ * (null) changes nothing.
+ */
+function supportTasks(
+  fwHome: string,
+  cfg: SiteImprovementConfig,
+  support: SupportSignal | null | undefined,
+  writer: Writer | undefined,
+): string[] {
+  const seat = cfg.support?.alert_seat;
+  if (!support || !Array.isArray(support.recent)) return [];
+  const knownPath = join(flowDir(fwHome), 'support-known.json');
+  const known = new Set(readJson<{ refs?: number[] }>(knownPath)?.refs ?? []);
+  const fresh = support.recent.filter(
+    (t) =>
+      Number.isInteger(t.ref) &&
+      !known.has(t.ref) &&
+      (t.type === 'bug' || t.priority === 'high' || t.priority === 'urgent'),
+  );
+  const tasks: string[] = [];
+  if (fresh.length && writer && seat && typeof seat.team === 'string' && typeof seat.role === 'string') {
+    const list = fresh
+      .slice(0, 5)
+      .map((t) => `#${t.ref} (${t.type}${t.route ? ` on ${t.route}` : ''})`)
+      .join(', ');
+    const name = `Support: ${fresh.length} new ticket${fresh.length === 1 ? '' : 's'} to look at: ${list}`;
+    try {
+      const { task } = changeTask(writer, seat.team, seat.role, { name: name.slice(0, 200), run: true });
+      if (task) tasks.push(task.id);
+    } catch {
+      return [];
+    }
+  }
+  if (writer || !seat) {
+    for (const t of support.recent) if (Number.isInteger(t.ref)) known.add(t.ref);
+    writeJsonAtomic(knownPath, { refs: [...known].slice(-2000) });
+  }
+  return tasks;
 }
 
 /** GET /v1/flows/site-improvement: the config's site, the last pull, and the findings, newest first. */
@@ -467,5 +562,8 @@ export function siteImprovementView(repoRoot: string, fwHome: string): Record<st
     day: f?.day ?? null,
     findings: f?.findings ?? [],
     watch: watchView(repoRoot, fwHome),
+    support: f?.day
+      ? (readJson<Reading>(join(dir, 'readings', `${f.day}.json`))?.analytics?.support ?? null)
+      : null,
   };
 }

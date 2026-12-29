@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 275,
+    "row_count": 276,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -9729,6 +9729,43 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': on alert for security vulnerabilities. Owner chose 'Build it in order'."
+    },
+    {
+      "id": "FW-C-277",
+      "title": "Bug reports members file on Frequency become findings and a to-do for the Support lead",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "M",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-219",
+        "FW-C-275"
+      ],
+      "description": "Web department step 4. Frequency's site-health answer now carries a support signal (frequency-web LIVE-4988): open tickets by type, the pages open bug reports come from, and the newest tickets as closed keys. The daily read turns each such page into a support finding with its ticket numbers, the flow view and office briefing carry the signal, and a ticket not seen before that is a bug, or high or urgent, gives the Support lead seat one to-do naming it. No member text reaches FlowWeb.",
+      "acceptance": [
+        "Each page in the support signal's bug_routes becomes one finding of kind support listing its open bug tickets",
+        "GET /v1/flows/site-improvement answers the last reading's support signal",
+        "A new bug, high or urgent ticket gives the alert seat one 'Support:' to-do naming it; seen tickets and new normal questions make none",
+        "A support signal of null makes no to-do and the read still succeeds"
+      ],
+      "verify_probe": "pnpm probe flows/site-support",
+      "files_hint": [
+        "packages/daemon/src/flows/site-improvement.ts",
+        "packages/daemon/src/office/briefing.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "flows/site-improvement/config.json",
+        "flows/site-improvement/README.md",
+        "ledger/rows/FW-C-277.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/flows/site-support.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': on alert for customer support and bug reports and repairs. Owner chose 'Build it in order'."
     }
   ]
 }

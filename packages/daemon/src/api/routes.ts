@@ -208,6 +208,8 @@ export interface SupervisorControls {
   /** FW-C-221: build an approved proposal into a draft pull request; check merged ones a week on. */
   buildSite?(proposalId: string): Promise<SiteProposal>;
   checkSite?(): Promise<{ merged: number; closed: number; checked: number }>;
+  /** FW-C-277: the daily site read, now, on fwd's writer. */
+  senseSite?(): ReturnType<typeof siteImprovement.runSense>;
   /** FW-C-275: the Site watcher's check of pages and errors, now. */
   watchSite?(): Promise<unknown>;
   /** FW-C-276: the Security officer's read of Aikido and GitHub alerts, now. */
@@ -792,11 +794,10 @@ export function buildRouter(deps: ApiDeps): Router {
   );
   // FW-C-219: read the site's numbers and errors now and rank the sticking points (fwd also does it daily).
   r.post(`/v1/flows/${siteImprovement.FLOW_KEY}/sense`, async () => {
-    const data = await siteImprovement.runSense({
-      repoRoot: deps.repoRoot,
-      fwHome: deps.fwHome,
-      env: process.env,
-    });
+    // FW-C-277: fwd's own read carries its writer, so a new support ticket can give the support seat a to-do.
+    const data = deps.supervisor?.senseSite
+      ? await deps.supervisor.senseSite()
+      : await siteImprovement.runSense({ repoRoot: deps.repoRoot, fwHome: deps.fwHome, env: process.env });
     if (!data.ok)
       throw new ApiError(
         502,

@@ -365,13 +365,20 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   // Due at or after the config's hour when today has no reading. A failed read is recorded in the flow's
   // pull.json and retried at the next check; it never stops the daemon.
   let senseBusy = false;
+  // FW-C-277: the read runs on fwd's writer; a new support ticket's to-do runs like any office to-do.
+  const senseSiteNow = async () => {
+    const s = await siteImprovement.runSense({ repoRoot: REPO_ROOT, fwHome, env: process.env, writer });
+    for (const id of s.tasks ?? [])
+      void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+    return s;
+  };
   const senseSite = async (): Promise<void> => {
     if (senseBusy) return;
     const cfg = siteImprovement.loadConfig(REPO_ROOT, fwHome);
     if (!cfg || !siteImprovement.pullDue(fwHome, cfg, new Date())) return;
     senseBusy = true;
     try {
-      const s = await siteImprovement.runSense({ repoRoot: REPO_ROOT, fwHome, env: process.env });
+      const s = await senseSiteNow();
       log(
         s.ok
           ? `site-improvement: ${s.findings} sticking point(s) today, ${s.open} open`
@@ -820,6 +827,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       checkSite: () => checkOutcomes({ repoRoot: REPO_ROOT, fwHome, env: process.env, log }),
       // FW-C-275: the Site watcher's check, now; an alert's to-do runs like any office to-do.
       watchSite: () => watchSiteNow(),
+      senseSite: () => senseSiteNow(),
       // FW-C-276: the Security officer's read, now.
       readSecurity: () => readSecurityNow(),
       // FW-C-109: event intake asks the flow's engine only when its parsers find no event.
