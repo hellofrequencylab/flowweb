@@ -36,6 +36,12 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    gives the Security officer a to-do that runs. It never dismisses or changes an alert. Read now:
    `POST /v1/security/read`. Files: `$FW_HOME/security/reading.json` and `known.json`.
 
+8. **Support** (FW-C-277). Frequency's site-health answer carries a support signal (frequency-web LIVE-4988):
+   open tickets by type, the pages bug reports come from, and the newest tickets as number, type, priority and
+   page. No member text leaves Frequency. Each bug page becomes a `support` finding with its ticket numbers, and a
+   new bug, high or urgent ticket gives `support.alert_seat` (the Support lead) a to-do naming it. Open the
+   ticket in Frequency's admin console to read it.
+
 Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`, and `watch/history.jsonl` + `watch/alerts.json`.
 Building needs `git` and `gh` signed in to GitHub on fwd's machine (or `FW_GH_BIN`).
 To read errors, store a Vercel token with read access as credential `crd_vercellogs` and make sure the

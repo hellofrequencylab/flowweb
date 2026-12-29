@@ -59,5 +59,11 @@
       "team": "frequency",
       "role": "security-officer"
     }
+  },
+  "support": {
+    "alert_seat": {
+      "team": "frequency",
+      "role": "support-lead"
+    }
   }
 }
