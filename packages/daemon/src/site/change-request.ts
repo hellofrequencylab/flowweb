@@ -13,7 +13,7 @@
 //     must be bound to; going live is Propose and Publish (FW-C-180, FW-C-181).
 // Every refusal and every file left out is reported through onEvent.
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, opendirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   findSecrets,
@@ -74,31 +74,49 @@ export interface ChangeRequestReply {
   model: string | null;
 }
 
-/** At most this many entries are listed from what the agent left (Aikido 1579651691). */
+/** At most this many entries, folders included, are listed from what the agent left (Aikido 1579651691). */
 export const MAX_WALK_ENTRIES = 5_000;
 /** Folders deeper than this are not descended: no real site nests this far. */
 export const MAX_WALK_DEPTH = 32;
+/** The whole of what the agent left may not add up to more than this (Aikido 1579651691). */
+export const MAX_WALK_BYTES = 64_000_000;
 
 class TooMuchOutput extends Error {}
 
 /**
  * Every entry under `root`, links reported and never followed.
  *
- * BOUNDED BEFORE IT IS BUILT (Aikido 1579651691). The agent controls this folder, so a run that
- * writes a million files or a deeply nested tree used to be listed in full, in memory, before any
- * limit was checked. Past MAX_WALK_ENTRIES or MAX_WALK_DEPTH the walk stops and the request fails.
+ * BOUNDED BEFORE IT IS BUILT (Aikido 1579651691). The agent controls this folder. Every entry counts
+ * against MAX_WALK_ENTRIES, folders as well as files, so a million empty folders stop the walk as
+ * surely as a million files. A folder is read one entry at a time (`opendirSync`), so one folder
+ * holding a million names is never listed into memory whole. Sizes add up against MAX_WALK_BYTES
+ * from lstat, before any byte is read. Past any limit the request fails.
  */
-function walk(root: string, rel = '', out: { path: string; plain: boolean; size: number }[] = [], depth = 0) {
+function walk(
+  root: string,
+  rel = '',
+  out: { path: string; plain: boolean; size: number }[] = [],
+  depth = 0,
+  seen = { entries: 0, bytes: 0 },
+) {
   if (depth > MAX_WALK_DEPTH) throw new TooMuchOutput('the folders are nested too deep');
-  for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
-    if (out.length >= MAX_WALK_ENTRIES) throw new TooMuchOutput('too many files');
-    const path = rel ? `${rel}/${e.name}` : e.name;
-    // A link is never followed: a linked folder or file is reported, not read.
-    if (e.isDirectory()) walk(root, path, out, depth + 1);
-    else {
-      const st = lstatSync(join(root, path));
-      out.push({ path, plain: e.isFile() && st.nlink === 1, size: st.size });
+  const dir = opendirSync(join(root, rel));
+  try {
+    for (let e = dir.readSync(); e !== null; e = dir.readSync()) {
+      seen.entries += 1;
+      if (seen.entries > MAX_WALK_ENTRIES) throw new TooMuchOutput('too many files');
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      // A link is never followed: a linked folder or file is reported, not read.
+      if (e.isDirectory()) walk(root, path, out, depth + 1, seen);
+      else {
+        const st = lstatSync(join(root, path));
+        seen.bytes += st.size;
+        if (seen.bytes > MAX_WALK_BYTES) throw new TooMuchOutput('the files are too large in total');
+        out.push({ path, plain: e.isFile() && st.nlink === 1, size: st.size });
+      }
     }
+  } finally {
+    dir.closeSync();
   }
   return out;
 }
@@ -145,8 +163,27 @@ function workOrder(id: string, d: ChangeRequestDeps, text: string, owned: string
   } as unknown as VendorAdapterInput['work_order'];
 }
 
-/** Runs one plain-word change request. Never throws for a refusal: the reply says what happened. */
+/**
+ * Runs one plain-word change request. Never throws for a refusal: the reply says what happened.
+ *
+ * NOTHING THE AGENT LEAVES OUTLIVES THE REQUEST (Aikido 1579651691). The request works in a folder of
+ * its own under `workRoot`, which the agent may fill while it runs, and that folder is removed on
+ * every way out: a reply, a refusal or a throw.
+ */
 export async function requestSiteChange(
+  d: ChangeRequestDeps,
+  o: { text: unknown; requester: string; copyId?: string; ownedPaths?: readonly string[] },
+): Promise<ChangeRequestReply> {
+  mkdirSync(d.workRoot, { recursive: true, mode: 0o700 });
+  const workRoot = mkdtempSync(join(d.workRoot, 'req-'));
+  try {
+    return await runChangeRequest({ ...d, workRoot }, o);
+  } finally {
+    rmSync(workRoot, { recursive: true, force: true });
+  }
+}
+
+async function runChangeRequest(
   d: ChangeRequestDeps,
   o: { text: unknown; requester: string; copyId?: string; ownedPaths?: readonly string[] },
 ): Promise<ChangeRequestReply> {

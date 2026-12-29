@@ -133,6 +133,17 @@ export function decide(f: FlowFacts, s: SupervisorFacts): Verdict {
     return { state: 'running', gate: null, reason: `${f.running} run(s) in flight.` };
   if (!f.due) return held('not_due', 'Nothing is due: no scheduled or manual run is waiting.');
   if (f.running >= f.wip_limit) return held('wip', `Already at its limit of ${f.wip_limit} run(s) at once.`);
+  // 🔴 A CAPPED FLOW RUNS ONE UNMETERED CYCLE AT A TIME (Aikido 1579651774). The cap is checked
+  // against spend already counted, and a cycle's spend is counted only when it ends. With a wip limit
+  // above one, every cycle admitted beside a running one saw the same unspent cap, so N cycles could
+  // spend N times what was left. A flow with a dollar or turn cap now waits for the cycle in flight to
+  // be metered before the next one starts; past the cap by at most one cycle, which its own run
+  // budget bounds. An uncapped (Autopilot) flow keeps its wip limit.
+  if (f.running > 0 && f.caps && (f.caps.max_usd !== null || f.caps.max_turns !== null))
+    return held(
+      'budget',
+      'A run is still in flight and its spend is not counted yet. With a spend cap, the next run waits for it.',
+    );
   if (s.running_total >= s.max_concurrent)
     return held('machine_busy', `The machine is at its limit of ${s.max_concurrent} run(s) at once.`);
   return { state: 'ready', gate: null, reason: 'Due, and every gate is clear.' };
