@@ -1,0 +1,30 @@
+{
+  "id": "FW-C-266",
+  "title": "A flow with a spend cap waits for its run in flight to be counted before it starts another",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-259"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651774 open: a flow's spend is counted only when a run ends, so with a WIP limit above one every fire admitted beside a running one saw the same unspent cap. Now decide() holds the next fire on the budget gate while a run is in flight and the flow has a dollar or turn cap. Flows without a cap keep their WIP limit.",
+  "acceptance": [
+    "With a dollar or turn cap and one run in flight, the next due fire is held on the budget gate.",
+    "With the same cap and nothing in flight, the flow starts."
+  ],
+  "verify_probe": "pnpm probe security/aikido-supervisor-spend",
+  "files_hint": [
+    "packages/daemon/src/overseer/gates.ts",
+    "docs/decisions/C1-aikido-supervisor-spend-2026-12-29.md",
+    "ledger/rows/FW-C-266.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-supervisor-spend.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}
