@@ -184,7 +184,10 @@ async function officeContext(team, read) {
   ];
   // Aikido 1579651719: the office is business data from the mirror like the flow context above, so it goes
   // through the same two filters before it reaches the model: no secrets, no contact details.
-  return { ceo: String(b.ceo?.name ?? 'the CEO'), text: hideContacts(hideSecrets(clip(lines.join('\n'), MAX_CONTEXT))) };
+  // Aikido 1579651719 retest: the CEO's name is office data too, and it is written into the system
+  // prompt on its own (officePrompt), so it gets the same two filters and a short ceiling.
+  const ceo = hideContacts(hideSecrets(clip(String(b.ceo?.name ?? ''), 80))).trim() || 'the CEO';
+  return { ceo, text: hideContacts(hideSecrets(clip(lines.join('\n'), MAX_CONTEXT))) };
 }
 
 /** The proposals a person in this role may confirm, each checked by the site's own request rules. */
