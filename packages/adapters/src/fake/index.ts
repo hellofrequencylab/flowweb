@@ -41,6 +41,7 @@ export const FAKE_SCENARIOS = [
   'site_change',
   'site_diagnose',
   'site_fix',
+  'site_review',
 ] as const;
 
 export type FakeScenario = (typeof FAKE_SCENARIOS)[number];
@@ -106,6 +107,10 @@ export const FAKE_EXPECTED: Record<FakeScenario, { status: RunStatus; note: stri
   site_fix: {
     status: 'completed',
     note: 'a site fix: edits the first tracked file in the worktree and commits it',
+  },
+  site_review: {
+    status: 'completed',
+    note: 'a second review: review.json from change.diff, objecting to an added console.log, no commit',
   },
 };
 

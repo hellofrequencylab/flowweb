@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import { reviewProposal } from './flows/site-review.ts';
 import * as siteWatch from './flows/site-watch.ts';
 import { type Halted, haltLiveWork, watchKillSwitch } from './kill-halt.ts';
 import { setDuty, startDuties } from './office/duties.ts';
@@ -823,7 +824,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       diagnoseSite: (id) =>
         diagnoseFinding({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
       // FW-C-221: build an approved fix into a draft pull request now, and check what became of earlier ones.
-      buildSite: (id) => buildProposal({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
+      // FW-C-278: a fix that opened a pull request is read by a second vendor before it answers.
+      buildSite: async (id) => {
+        const deps = { writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log };
+        const p = await buildProposal(deps, id);
+        if (p.state !== 'pr_open') return p;
+        return reviewProposal(deps, id).catch((e) => {
+          log(`site-improvement: review of ${id} failed: ${(e as Error)?.message ?? e}`);
+          return p;
+        });
+      },
+      reviewSite: (id) => reviewProposal({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
       checkSite: () => checkOutcomes({ repoRoot: REPO_ROOT, fwHome, env: process.env, log }),
       // FW-C-275: the Site watcher's check, now; an alert's to-do runs like any office to-do.
       watchSite: () => watchSiteNow(),

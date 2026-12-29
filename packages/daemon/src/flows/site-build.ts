@@ -29,6 +29,7 @@ import {
 } from './site-diagnose.ts';
 import { conflict, flowGate, runSiteEngine } from './site-engine.ts';
 import { type Finding, FLOW_KEY, flowDir, loadConfig, localDay, runSense } from './site-improvement.ts';
+import { reviewProposal } from './site-review.ts';
 
 /** Paths a fix may never change. Schema and deploy changes go to the Owner by hand. */
 export const FORBIDDEN = [
@@ -166,6 +167,7 @@ export async function buildProposal(d: CycleDeps, id: string, now: Date = new Da
     const base = git(dir, ['rev-parse', 'HEAD']);
     let literals: string[] = [];
     let summary = '';
+    let vendor = '';
     try {
       const r = await runSiteEngine(d, {
         id: `bld_${p.id}`.slice(0, 110),
@@ -184,6 +186,7 @@ export async function buildProposal(d: CycleDeps, id: string, now: Date = new Da
         item: p.id,
       });
       literals = r.literals;
+      vendor = r.vendor;
       summary = r.status === 'completed' ? '' : `the engine ended ${r.status}: ${r.summary}`;
     } catch (e) {
       return fail(`the engine could not run: ${(e as Error)?.message ?? e}`);
@@ -249,6 +252,8 @@ export async function buildProposal(d: CycleDeps, id: string, now: Date = new Da
       pr_url: made.html_url,
       pr_number: typeof made.number === 'number' ? made.number : undefined,
       built_at: now.toISOString(),
+      built_by: vendor,
+      base_commit: base,
     };
     saveProposal(d.fwHome, next);
     return next;
@@ -402,8 +407,20 @@ export async function runSiteImprovement(
       if (stop(e)) break;
     }
   }
+  // Refresh what became of open pull requests first, so a merged or closed one is not reviewed.
   await checkOutcomes(d, now).catch((e) =>
     log(`site-improvement: outcome check failed: ${(e as Error)?.message ?? e}`),
   );
+  // FW-C-278: a second vendor reads each new pull request before the Owner does; a failed review is retried.
+  for (const p of listProposals(d.fwHome)
+    .filter((x) => x.state === 'pr_open' && (!x.review || x.review.state === 'failed'))
+    .slice(0, 3)) {
+    try {
+      await reviewProposal(d, p.id, now);
+    } catch (e) {
+      skipped.push(`${p.id} review: ${(e as Error)?.message ?? e}`);
+      if (stop(e)) break;
+    }
+  }
   return { proposals, built, skipped };
 }

@@ -24,7 +24,7 @@ Reads a JSON request on stdin and plays a scripted scenario.
 Options:
   --version   Print the version
   --help      Print this help
-Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget, late_usage, silent_usage,
+Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, site_review, fail, hang, secret_leak, prompt_injection, over_budget, late_usage, silent_usage,
   understated_usage,
   forbidden_path, malformed_output, fabricated_claim
 `;
@@ -217,6 +217,46 @@ const scenarios = {
       usd: 0.0088,
       artifacts: [{ kind: 'commit', ref: sha }],
       report: { summary: 'one fix committed', claims: [], followups: [] },
+    });
+  },
+
+  // FW-C-278: a second review. Reads change.diff and objects when the change adds a console.log line.
+  async site_review() {
+    session();
+    const cwd = process.cwd();
+    let diff = '';
+    try {
+      diff = readFileSync(join(cwd, 'change.diff'), 'utf8');
+    } catch {}
+    const noisy = diff.split('\n').some((l) => l.startsWith('+') && l.includes('console.log'));
+    out({
+      t: 'turn',
+      id: 'msg_1',
+      text: 'Reading the proposal and the change.',
+      usage: { input_tokens: 1000, output_tokens: 250, cached_tokens: 0 },
+    });
+    writeFileSync(
+      join(cwd, 'review.json'),
+      JSON.stringify(
+        noisy
+          ? {
+              verdict: 'object',
+              summary: 'The fix works but also leaves a debug line in production code.',
+              concerns: ['Remove the console.log the change adds.'],
+            }
+          : {
+              verdict: 'concur',
+              summary: 'The change fixes what the proposal says and nothing else.',
+              concerns: [],
+            },
+      ),
+    );
+    out({
+      t: 'result',
+      ok: true,
+      usd: 0.003,
+      artifacts: [{ kind: 'file', ref: 'review.json' }],
+      report: { summary: 'reviewed one change', claims: [], followups: [] },
     });
   },
 

@@ -44,6 +44,8 @@ export interface SiteImprovementConfig {
   pull_hour: number;
   /** FW-C-277: who gets a to-do when members file a new bug report or an urgent ticket. */
   support?: { alert_seat?: { team: string; role: string } | null };
+  /** FW-C-278: the second review of each fix: which vendor (default: the one that did not build it) and who hears an objection. */
+  review?: { adapter?: string | null; alert_seat?: { team: string; role: string } | null };
   /** FW-C-275: the Site watcher's hourly check (site-watch.ts reads it). */
   watch?: Record<string, unknown>;
   /** FW-C-220: sticking points diagnosed a day (at most 5); FW-C-221: approved fixes built a day (at most 3). */
@@ -275,11 +277,15 @@ export function findStickingPoints(r: Reading, cfg: SiteImprovementConfig['find'
   }
   // FW-C-277: pages members filed open bug reports from. The ticket numbers point the owner at the admin console.
   const support = r.analytics?.support;
+  // A closed ticket in the recent list is not evidence of an open bug (Frequency's open states).
+  const OPEN_TICKET = new Set(['open', 'in_progress', 'waiting']);
   for (const b of support?.bug_routes ?? []) {
     if (typeof b?.route !== 'string' || !(num(b.open_bugs) > 0)) continue;
     const route = b.route.slice(0, 120);
     const tickets = (support?.recent ?? [])
-      .filter((t) => t.type === 'bug' && t.route === route && Number.isInteger(t.ref))
+      .filter(
+        (t) => OPEN_TICKET.has(t.status) && t.type === 'bug' && t.route === route && Number.isInteger(t.ref),
+      )
       .map((t) => t.ref)
       .slice(0, 10);
     out.push({

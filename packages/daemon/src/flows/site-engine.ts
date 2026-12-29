@@ -48,18 +48,21 @@ export interface SiteRun {
   scenario: string;
   step: Step;
   item: string;
+  /** FW-C-278: run this vendor rather than the flow's own (the second review). FW_VENDOR still wins. */
+  adapter?: string;
 }
 
 export async function runSiteEngine(
   d: CycleDeps,
   o: SiteRun,
-): Promise<{ status: string; summary: string; literals: string[] }> {
+): Promise<{ status: string; summary: string; literals: string[]; vendor: string }> {
   const stream = flowStream(d.repoRoot, FLOW_KEY) ?? {};
   const projectId = String(stream.project_id ?? '');
   const streamId = String(stream.id ?? '');
   const engine = flowEngine(d.repoRoot, FLOW_KEY, d.fwHome);
   const adapterName =
     d.env.FW_VENDOR ??
+    o.adapter ??
     engine.adapter ??
     chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
   if (!isAdapterName(adapterName)) throw conflict('engine_failed', `unknown adapter ${adapterName}`);
@@ -167,5 +170,10 @@ export async function runSiteEngine(
     },
     d.log,
   );
-  return { status: String(result.status), summary: String(result.summary ?? ''), literals: creds.literals };
+  return {
+    status: String(result.status),
+    summary: String(result.summary ?? ''),
+    literals: creds.literals,
+    vendor: adapterName,
+  };
 }
