@@ -181,15 +181,16 @@ function teamPayload(p) {
       return { error: 'send one valid to-do change' };
     payload.task = t;
   }
-  // FW-C-233: the seat's daily duty, on its own ({ name, time, on, notes } or { remove: true }).
+  // FW-C-233: the seat's daily duty, on its own ({ name, time, days, on, notes } or { remove: true }; FW-C-279 days).
   if ('duty' in p) {
     const d = p.duty;
     if (Object.keys(payload).length !== 2 || !d || typeof d !== 'object' || Array.isArray(d) ||
-        !Object.keys(d).length || Object.keys(d).some((k) => !['name', 'time', 'on', 'notes', 'remove'].includes(k)) ||
+        !Object.keys(d).length || Object.keys(d).some((k) => !['name', 'time', 'on', 'days', 'notes', 'remove'].includes(k)) ||
         ('remove' in d && (d.remove !== true || Object.keys(d).length !== 1)) ||
         ('name' in d && (typeof d.name !== 'string' || !d.name.trim() || d.name.trim().length > 200)) ||
         ('time' in d && (typeof d.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time))) ||
         ('on' in d && typeof d.on !== 'boolean') ||
+        ('days' in d && d.days !== null && (!Array.isArray(d.days) || !d.days.length || d.days.some((x) => !['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].includes(x)))) ||
         ('notes' in d && d.notes !== null && (typeof d.notes !== 'string' || d.notes.length > 4000)))
       return { error: 'send one valid duty change' };
     payload.duty = d;

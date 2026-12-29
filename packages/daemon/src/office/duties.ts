@@ -15,6 +15,9 @@ export const DUTIES_KEY = 'office_duties';
 const MAX_NAME = 200;
 export const MAX_NOTES = 4000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** FW-C-279: the days of the week a duty may run on, Monday first. */
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
 
 export interface Duty {
   /** What the seat does each day, as the to-do's name. */
@@ -22,6 +25,8 @@ export interface Duty {
   /** Local time on the Owner's machine, HH:MM. */
   time: string;
   on: boolean;
+  /** FW-C-279: the weekdays it runs on (a Friday scan, a Monday review), or null for every day. */
+  days?: Weekday[] | null;
   /** What the seat should keep in mind (a list of subscriptions, which sites to read), or null. */
   notes: string | null;
   /** The local day (YYYY-MM-DD) the duty last made its to-do, and that to-do's id. */
@@ -82,8 +87,8 @@ export function setDuty(w: Writer, team: string, role: string, change: unknown):
     throw new TeamError('INVALID', 'Send one duty change');
   const c = change as Record<string, unknown>;
   const keys = Object.keys(c);
-  if (!keys.length || keys.some((k) => !['name', 'time', 'on', 'notes', 'remove'].includes(k)))
-    throw new TeamError('INVALID', "Send a duty's name, time, on and notes, or remove");
+  if (!keys.length || keys.some((k) => !['name', 'time', 'on', 'days', 'notes', 'remove'].includes(k)))
+    throw new TeamError('INVALID', "Send a duty's name, time, on and notes, its days, or remove");
   if ('remove' in c && (c.remove !== true || keys.length !== 1))
     throw new TeamError('INVALID', 'Remove a duty on its own');
   if ('name' in c && (typeof c.name !== 'string' || !c.name.trim() || c.name.trim().length > MAX_NAME))
@@ -91,6 +96,9 @@ export function setDuty(w: Writer, team: string, role: string, change: unknown):
   if ('time' in c && (typeof c.time !== 'string' || !TIME.test(c.time)))
     throw new TeamError('INVALID', 'A duty time is HH:MM');
   if ('on' in c && typeof c.on !== 'boolean') throw new TeamError('INVALID', 'on is true or false');
+  const days = 'days' in c ? cleanDays(c.days) : undefined;
+  if (days === false)
+    throw new TeamError('INVALID', `Duty days are null (every day) or a list of ${WEEKDAYS.join(', ')}`);
   if ('notes' in c && c.notes !== null && (typeof c.notes !== 'string' || c.notes.length > MAX_NOTES))
     throw new TeamError('INVALID', `Duty notes are text of up to ${MAX_NOTES} characters`);
   return w.transaction((tx) => {
@@ -105,11 +113,14 @@ export function setDuty(w: Writer, team: string, role: string, change: unknown):
         throw new TeamError('INVALID', 'A new duty needs a name and a time');
       const notes =
         'notes' in c ? (typeof c.notes === 'string' && c.notes.trim() ? c.notes.trim() : null) : null;
+      const nextDays = days !== undefined ? days : (cur?.days ?? null);
       const next: Duty = {
         name: typeof c.name === 'string' ? c.name.trim().replace(/\s+/g, ' ') : (cur as Duty).name,
         time: typeof c.time === 'string' ? c.time : (cur as Duty).time,
         on: typeof c.on === 'boolean' ? c.on : (cur?.on ?? true),
         notes: 'notes' in c ? notes : (cur?.notes ?? null),
+        // A daily duty keeps no days key, so it reads as it always has.
+        ...(nextDays ? { days: nextDays } : {}),
         last_day: cur?.last_day ?? null,
         last_task: cur?.last_task ?? null,
       };
@@ -121,6 +132,18 @@ export function setDuty(w: Writer, team: string, role: string, change: unknown):
   });
 }
 
+/** A duty's days: null (every day), the weekdays in week order, or false when they are not weekdays. Pure. */
+export function cleanDays(v: unknown): Weekday[] | null | false {
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.length === 0 || v.some((d) => !(WEEKDAYS as readonly unknown[]).includes(d)))
+    return false;
+  const set = new Set(v as Weekday[]);
+  return set.size === WEEKDAYS.length ? null : WEEKDAYS.filter((d) => set.has(d));
+}
+
+/** The machine's local day of the week. */
+export const weekdayOf = (now: Date): Weekday => WEEKDAYS[(now.getDay() + 6) % 7]!;
+
 /** The machine's local day and time, which is when the Owner means "every day at 7:30". */
 export function localNow(now: Date): { day: string; time: string } {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -130,7 +153,7 @@ export function localNow(now: Date): { day: string; time: string } {
   };
 }
 
-/** The duties due now: on, held by an agent, past their time, and not yet done today. */
+/** The duties due now: on, held by an agent, on one of its days, past its time, and not yet done today. */
 export function dutiesDue(r: Reader, now: Date): { team: string; role: string; duty: Duty }[] {
   const { day, time } = localNow(now);
   const holders = readHolders(r);
@@ -141,6 +164,7 @@ export function dutiesDue(r: Reader, now: Date): { team: string; role: string; d
         duty?.on === true &&
         duty.time <= time &&
         duty.last_day !== day &&
+        (!duty.days || duty.days.includes(weekdayOf(now))) &&
         (holders[team]?.[role] ?? 'agent') === 'agent'
       )
         out.push({ team, role, duty });
