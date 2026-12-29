@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 279,
+    "row_count": 280,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -9878,6 +9878,36 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': the security watch found no readable source on the Mac. The coordinator picked the fwd change over switching the Mac's active gh account."
+    },
+    {
+      "id": "FW-C-281",
+      "title": "The security watch asks gh for the named account's token even when fwd inherits a GitHub token",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-280"
+      ],
+      "description": "gh answers `gh auth token --user X` with GH_TOKEN or GITHUB_TOKEN when either is set in its environment, whatever account is asked for. If fwd ever started with one of them (a shell export, a launchd variable), the security watch would read alerts with that token instead of the repos' owner and get 403 or the wrong repos. fwd now drops GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN and GITHUB_ENTERPRISE_TOKEN from the environment of that one lookup. Raised by Aikido's review of FW-C-280 (PR #527).",
+      "acceptance": [
+        "The gh auth token lookup runs with no GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN in its environment",
+        "Every alert read carries the named account's token as GH_TOKEN even when fwd inherited a stale one",
+        "Neither token is written under $FW_HOME/security/ or printed"
+      ],
+      "verify_probe": "pnpm probe security/security-gh-env",
+      "files_hint": [
+        "packages/daemon/src/security/watch.ts",
+        "ledger/rows/FW-C-281.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/security-gh-env.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department' (\"Fix everything and continue to fully mature the set up\"); the follow-up promised on PR #527."
     }
   ]
 }

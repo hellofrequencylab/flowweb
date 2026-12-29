@@ -125,10 +125,15 @@ async function ghList(env: NodeJS.ProcessEnv, path: string): Promise<unknown[]> 
  * runs with it as GH_TOKEN, so the alerts are read as the repos' owner whichever account is active. The token
  * stays in this process's memory and is never written or logged.
  */
+const INHERITED_GH_TOKENS = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'];
+
 async function ghEnv(env: NodeJS.ProcessEnv, user: string | null): Promise<NodeJS.ProcessEnv> {
   if (!user) return env;
   const bin = env.FW_GH_BIN || 'gh';
-  const res = await execArgv(bin, ['auth', 'token', '--user', user], { env, timeoutMs: 30_000 });
+  // gh answers `auth token` with an inherited token whatever account is asked for, so the lookup runs without them.
+  const lookupEnv = { ...env };
+  for (const k of INHERITED_GH_TOKENS) delete lookupEnv[k];
+  const res = await execArgv(bin, ['auth', 'token', '--user', user], { env: lookupEnv, timeoutMs: 30_000 });
   const token = res.code === 0 ? res.stdout.trim() : '';
   if (!token || /\s/.test(token)) {
     throw new Error(`gh has no signed-in account ${user} (run gh auth login for it)`);
