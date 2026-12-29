@@ -2,7 +2,7 @@
 // `pnpm probe adapters/local-model`.
 // Tier 0.
 // Surface: createAdapter('local', { local: { url, model, files, schema } }) from packages/adapters/src/index.ts,
-// run against a stub of Ollama's POST /api/chat on 127.0.0.1. No model and no outside network.
+// run against a stub of POST /v1/chat/completions on 127.0.0.1. No model and no outside network.
 //
 // Proves:
 //   1. 'local' is a registered adapter with no credential, and the router can never give it a ledger run.
@@ -29,14 +29,17 @@ async function withStub(text: string, body: (url: string, dir: string, seen: Rec
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
       seen.push({ path: req.url, ...JSON.parse(raw) });
-      res.end(`${JSON.stringify({ message: { content: text }, done: true, prompt_eval_count: 50, eval_count: 7 })}\n`);
+      const say = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+      say({ choices: [{ delta: { content: text }, finish_reason: 'stop' }] });
+      say({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 7 } });
+      res.end('data: [DONE]\n\n');
     });
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const dir = mkdtempSync(join(tmpdir(), 'fw-probe-local-'));
   writeFileSync(join(dir, 'reply.json'), '{"untrusted_text":"How much is it?"}\n');
   try {
-    await body(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, dir, seen);
+    await body(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, dir, seen);
   } finally {
     server.closeAllConnections();
     server.close();
@@ -80,7 +83,7 @@ test('one job: asked once with the file as data and no tools, the answer is writ
     expect(result.cost?.usd).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, 'intent.json'), 'utf8'))).toEqual({ intent: 'asks_price' });
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ path: '/api/chat', model: 'small:4b' });
+    expect(seen[0]).toMatchObject({ path: '/v1/chat/completions', model: 'small:4b' });
     expect(seen[0]).not.toHaveProperty('tools');
     expect(JSON.stringify(seen[0]?.messages)).toContain('How much is it?');
   });

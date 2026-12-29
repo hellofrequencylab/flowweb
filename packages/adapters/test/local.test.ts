@@ -1,4 +1,4 @@
-// The local adapter against a stub of Ollama's chat API: no model and no network beyond 127.0.0.1.
+// The local adapter against a stub of the OpenAI chat API: no model and no network beyond 127.0.0.1.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -38,19 +38,23 @@ async function stub(reply: Reply): Promise<string> {
       seen.push({ path: req.url, ...body });
       const r = reply(body);
       res.writeHead(r.status ?? 200, { 'content-type': 'application/x-ndjson' });
-      for (const l of r.lines ?? []) res.write(`${JSON.stringify(l)}\n`);
-      if (!r.hang) res.end();
+      for (const l of r.lines ?? []) res.write(`data: ${JSON.stringify(l)}\n\n`);
+      if (!r.hang) res.end(r.status ? '' : 'data: [DONE]\n\n');
     });
   });
   server = s;
   await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
-  return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}/v1`;
 }
 
-const answer = (text: string, extra: Record<string, unknown> = {}) => ({
+const delta = (content: string, finish_reason: string | null = null) => ({
+  choices: [{ delta: { content }, finish_reason }],
+});
+const answer = (text: string, finish = 'stop') => ({
   lines: [
-    { message: { content: text.slice(0, 5) } },
-    { message: { content: text.slice(5) }, done: true, prompt_eval_count: 120, eval_count: 9, ...extra },
+    delta(text.slice(0, 5)),
+    delta(text.slice(5), finish),
+    { choices: [], usage: { prompt_tokens: 120, completion_tokens: 9 } },
   ],
 });
 
@@ -81,7 +85,9 @@ describe('local adapter', () => {
     const schema = { type: 'object', properties: { intent: { enum: ['asks_price', 'no'] } } };
     const url = await stub(() => answer('{"intent":"asks_price"}'));
     const input = job();
-    const c = await collect(local(url, { schema }).start(input));
+    const c = await collect(
+      local(url, { schema, extra: { reasoning_effort: 'none', model: 'other' } }).start(input),
+    );
     commonChecks(c);
     expect(c.result.status).toBe('completed');
     expect(c.result.adapter).toMatchObject({ vendor: 'local', name: 'local', model: 'small:4b' });
@@ -91,7 +97,12 @@ describe('local adapter', () => {
       intent: 'asks_price',
     });
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ path: '/api/chat', model: 'small:4b', format: schema, think: false });
+    expect(seen[0]).toMatchObject({
+      path: '/v1/chat/completions',
+      model: 'small:4b',
+      reasoning_effort: 'none',
+      response_format: { type: 'json_schema', json_schema: { schema } },
+    });
     const prompt = ((seen[0]?.messages ?? []) as { content: string }[])[0]?.content ?? '';
     expect(prompt).toContain('Pick one label');
     expect(prompt).toContain('<<<FILE reply.json');
@@ -102,12 +113,9 @@ describe('local adapter', () => {
   test.each([
     ['an answer that is not JSON', () => answer('I think they want the price.')],
     ['an answer that is a list', () => answer('["asks_price"]')],
-    [
-      'an answer cut off at the length limit',
-      () => answer('{"intent":"asks_price"}', { done_reason: 'length' }),
-    ],
+    ['an answer cut off at the length limit', () => answer('{"intent":"asks_price"}', 'length')],
     ['a server error', () => ({ status: 500, lines: [{ error: 'model not found' }] })],
-    ['a stream that ends early', () => ({ lines: [{ message: { content: '{"intent"' } }] })],
+    ['a stream that ends early', () => ({ lines: [delta('{"intent"')] })],
   ])('%s fails the run and writes nothing', async (_name, reply) => {
     const input = job();
     const c = await collect(local(await stub(reply)).start(input));
@@ -117,12 +125,12 @@ describe('local adapter', () => {
   });
 
   test('no server fails the run instead of hanging', async () => {
-    const c = await collect(local('http://127.0.0.1:9').start(job()));
+    const c = await collect(local('http://127.0.0.1:9/v1').start(job()));
     expect(c.result.status).toBe('failed');
   });
 
   test('a server that never answers is stopped at the wall clock', async () => {
-    const url = await stub(() => ({ lines: [{ message: { content: '{' } }], hang: true }));
+    const url = await stub(() => ({ lines: [delta('{')], hang: true }));
     const c = await collect(local(url).start(job((i) => (i.caps.max_wall_clock_s = 1))));
     expect(c.result.status).toBe('timeout');
   });

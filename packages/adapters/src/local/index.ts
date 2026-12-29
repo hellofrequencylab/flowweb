@@ -1,4 +1,5 @@
-// Local adapter: a model on the Owner's own machine, through Ollama's chat API.
+// Local adapter: a model on the Owner's own machine, through any server that speaks the OpenAI chat API
+// (Ollama, llama.cpp, vLLM).
 //
 // A small model cannot drive an agent CLI, so this adapter does one thing: it puts the named input files
 // in the prompt, asks once, and writes the one JSON file the work order names. The model has no tools, no
@@ -20,7 +21,7 @@ import type {
 } from '../sdk/types.ts';
 
 export interface LocalAdapterOptions {
-  /** The model server, for example http://127.0.0.1:11434. */
+  /** The model server's OpenAI-compatible base address, for example http://127.0.0.1:11434/v1. */
   url?: string;
   /** The model's name on that server, for example qwen3.5:4b. */
   model?: string;
@@ -28,13 +29,14 @@ export interface LocalAdapterOptions {
   files?: string[];
   /** JSON schema the server holds the answer to. Default: any JSON object. */
   schema?: Record<string, unknown>;
+  /** Extra request fields the server needs, for example { reasoning_effort: 'none' } to turn thinking off. */
+  extra?: Record<string, unknown>;
 }
 
-export const LOCAL_DEFAULT_URL = 'http://127.0.0.1:11434';
+export const LOCAL_DEFAULT_URL = 'http://127.0.0.1:11434/v1';
 /** Longest prompt sent. More than this is refused, never cut, so the model cannot answer on half a text. */
 export const LOCAL_MAX_PROMPT = 16_000;
-const NUM_CTX = 8192;
-const NUM_PREDICT = 2048;
+const MAX_TOKENS = 2048;
 const VERSION = '1.0.0';
 const RUNNER = fileURLToPath(new URL('./run.mjs', import.meta.url));
 const PLAIN_FILE = /^[A-Za-z0-9_-]+\.[a-z]+$/;
@@ -121,9 +123,9 @@ export function createLocalAdapter(options: LocalAdapterOptions = {}): VendorAda
           url: options.url ?? LOCAL_DEFAULT_URL,
           model,
           prompt,
-          format: options.schema ?? 'json',
-          num_ctx: NUM_CTX,
-          num_predict: NUM_PREDICT,
+          ...(options.schema ? { schema: options.schema } : {}),
+          max_tokens: MAX_TOKENS,
+          extra: options.extra ?? {},
           out,
         }),
         credentialEnv: {},
