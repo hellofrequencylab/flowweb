@@ -32,5 +32,21 @@
   "propose": {
     "per_day": 2,
     "builds_per_day": 1
+  },
+  "watch": {
+    "every_minutes": 60,
+    "pages": [
+      "/",
+      "/events",
+      "/start/host",
+      "/create-a-space"
+    ],
+    "spike_ratio": 3,
+    "min_errors": 10,
+    "timeout_ms": 15000,
+    "alert_seat": {
+      "team": "frequency",
+      "role": "site-watcher"
+    }
   }
 }

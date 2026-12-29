@@ -207,6 +207,8 @@ export interface SupervisorControls {
   /** FW-C-221: build an approved proposal into a draft pull request; check merged ones a week on. */
   buildSite?(proposalId: string): Promise<SiteProposal>;
   checkSite?(): Promise<{ merged: number; closed: number; checked: number }>;
+  /** FW-C-275: the Site watcher's check of pages and errors, now. */
+  watchSite?(): Promise<unknown>;
 }
 
 /** The body of POST /v1/runs, checked. */
@@ -1076,6 +1078,14 @@ export function buildRouter(deps: ApiDeps): Router {
     } catch (e) {
       throw draftError(e);
     }
+  });
+  // FW-C-275: check the site's pages and the last hour's errors now (fwd also does it every hour).
+  r.post(`${siteBase}/watch`, async ({ req }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.watchSite) throw new ApiError(501, 'not_implemented', 'this fwd does not host the site watch');
+    const data = await c.watchSite();
+    return env(() => ({ data }));
   });
   r.post(`${siteBase}/check`, async ({ req }) => {
     ownerOnly(req);

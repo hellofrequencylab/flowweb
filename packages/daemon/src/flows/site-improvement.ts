@@ -16,6 +16,7 @@ import { CredentialError, resolveCredential } from '../creds/index.ts';
 import { execArgv } from '../runtime/exec.ts';
 import { writeJsonAtomic } from './neighborhood-admin.ts';
 import { sign } from './outcomes.ts';
+import { watchView } from './site-watch.ts';
 
 export const FLOW_KEY = 'site-improvement';
 const DAY = 86_400_000;
@@ -39,6 +40,8 @@ export interface SiteImprovementConfig {
     quiet_days: number;
   };
   pull_hour: number;
+  /** FW-C-275: the Site watcher's hourly check (site-watch.ts reads it). */
+  watch?: Record<string, unknown>;
   /** FW-C-220: sticking points diagnosed a day (at most 5); FW-C-221: approved fixes built a day (at most 3). */
   propose?: { per_day: number; builds_per_day?: number };
 }
@@ -331,11 +334,13 @@ async function pullAnalytics(
   }
 }
 
-async function pullErrors(
+/** FW-C-275: the Site watcher reads its own shorter window through `since`. */
+export async function pullErrors(
   cfg: SiteImprovementConfig,
   fwHome: string,
   env: NodeJS.ProcessEnv,
   now: Date,
+  since?: string,
 ): Promise<{ data: ErrorCluster[] | null; status: SourceStatus }> {
   const at = now.toISOString();
   const e = cfg.sources.errors;
@@ -349,7 +354,7 @@ async function pullErrors(
   }
   const bin = env.FW_VERCEL_CLI_BIN || 'vercel';
   const args = ['logs', '--project', e.project, '--scope', e.scope, '--environment', 'production'];
-  args.push('--query', 'level:error', '--since', logWindow(e.since), '--json');
+  args.push('--query', 'level:error', '--since', logWindow(since ?? e.since), '--json');
   try {
     const res = await execArgv(bin, args, { env: { ...env, VERCEL_TOKEN: token }, timeoutMs: 120_000 });
     if (res.code !== 0) {
@@ -461,5 +466,6 @@ export function siteImprovementView(repoRoot: string, fwHome: string): Record<st
     last_pull: readJson(join(dir, 'pull.json')),
     day: f?.day ?? null,
     findings: f?.findings ?? [],
+    watch: watchView(repoRoot, fwHome),
   };
 }

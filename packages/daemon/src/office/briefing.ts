@@ -73,7 +73,7 @@ export function briefing(
       const v = siteImprovementView(d.repoRoot, d.fwHome);
       if (!v) return null;
       const findings = Array.isArray(v.findings) ? v.findings.slice(0, 10) : [];
-      return { site: v.site, day: v.day, last_pull: v.last_pull, findings };
+      return { site: v.site, day: v.day, last_pull: v.last_pull, findings, watch: v.watch ?? null };
     }),
     my_open_to_dos: part(() =>
       readTasks(d.reader)

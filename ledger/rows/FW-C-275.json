@@ -1,0 +1,38 @@
+{
+  "id": "FW-C-275",
+  "title": "The Site watcher checks Frequency every hour and raises an alert when a page goes down or errors jump",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "M",
+  "lane": "workstreams",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-219",
+    "FW-C-233"
+  ],
+  "description": "Web department step 2. The site-improvement flow reads the site once a day, so an outage or an error storm waits until the next morning. An hourly watch fetches a few key pages and counts the last hour's production errors, keeps a history, and opens one alert when a page fails twice in a row or errors reach three times the usual hour. Opening an alert gives the Site watcher seat a to-do that runs; a healthy check closes it. Unreadable logs are recorded as unknown, never zero.",
+  "acceptance": [
+    "fwd checks the configured pages and the last hour's errors on its own, then every hour, and on POST /v1/flows/site-improvement/watch",
+    "A page that fails two checks in a row opens one page_down alert with a 'Site alert:' to-do on the alert seat; a healthy check closes it",
+    "An hour with errors at or over min_errors and three times the earlier average opens one error_spike alert",
+    "Unreadable logs record errors as null and leave an open spike alert open"
+  ],
+  "verify_probe": "pnpm probe flows/site-watch",
+  "files_hint": [
+    "packages/daemon/src/flows/site-watch.ts",
+    "packages/daemon/src/flows/site-improvement.ts",
+    "packages/daemon/src/office/briefing.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "ledger/rows/FW-C-275.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/flows/site-watch.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': agents constantly monitoring the site, on alert for traffic drop offs or jam ups, bug reports and repairs. Owner chose 'Build it in order' and an hourly watch on the Mac."
+}
