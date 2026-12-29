@@ -9346,7 +9346,7 @@
       "phase": 1,
       "epic": "C1.2 Gates",
       "priority": "P2",
-      "size": "S",
+      "size": "M",
       "lane": "security",
       "agent_suitability": "pair",
       "gate": "none",
