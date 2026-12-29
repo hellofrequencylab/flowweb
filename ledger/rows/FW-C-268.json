@@ -1,0 +1,31 @@
+{
+  "id": "FW-C-268",
+  "title": "Every flow has a responsible member who must be available, even on an install that has not assigned any",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-260"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings') and his card of 2026-12-29 ('Build two, ignore guidance'). Aikido's retest kept 1579651724 open: with no flow assignments at all, the owner rule was off and every flow ran with nobody responsible. Now the Owner's own seat (the CEO on the main team) answers for every flow until assignments are made, so turning it off holds every flow, approved items included. The daemon's review and host-moments checks pass the flow key so they meet the same rule.",
+  "acceptance": [
+    "With no assignments and the CEO seat off, every flow is held and an approved item is not handed off.",
+    "With no assignments and the CEO seat on, nothing is held."
+  ],
+  "verify_probe": "pnpm probe security/aikido-flow-owner",
+  "files_hint": [
+    "packages/daemon/src/team/ownership.ts",
+    "packages/daemon/src/daemon.ts",
+    "docs/decisions/C1-aikido-flow-owner-2026-12-29.md",
+    "ledger/rows/FW-C-268.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-flow-owner.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}

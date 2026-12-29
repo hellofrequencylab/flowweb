@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 266,
+    "row_count": 267,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 141
+    "new_core_rows": 142
   },
   "rows": [
     {
@@ -9431,6 +9431,37 @@
         "ledger/rows/FW-C-267.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-adapters-unmetered.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-268",
+      "title": "Every flow has a responsible member who must be available, even on an install that has not assigned any",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-260"
+      ],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings') and his card of 2026-12-29 ('Build two, ignore guidance'). Aikido's retest kept 1579651724 open: with no flow assignments at all, the owner rule was off and every flow ran with nobody responsible. Now the Owner's own seat (the CEO on the main team) answers for every flow until assignments are made, so turning it off holds every flow, approved items included. The daemon's review and host-moments checks pass the flow key so they meet the same rule.",
+      "acceptance": [
+        "With no assignments and the CEO seat off, every flow is held and an approved item is not handed off.",
+        "With no assignments and the CEO seat on, nothing is held."
+      ],
+      "verify_probe": "pnpm probe security/aikido-flow-owner",
+      "files_hint": [
+        "packages/daemon/src/team/ownership.ts",
+        "packages/daemon/src/daemon.ts",
+        "docs/decisions/C1-aikido-flow-owner-2026-12-29.md",
+        "ledger/rows/FW-C-268.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-flow-owner.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
