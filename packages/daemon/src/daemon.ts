@@ -84,6 +84,7 @@ import {
   type SnapshotSource,
 } from './runtime/site-snapshot.ts';
 import { createScheduler, type OnFire, type Scheduler } from './scheduler/index.ts';
+import * as securityWatch from './security/watch.ts';
 import { askForMember } from './site/ask.ts';
 import { projectProposals, proposeForProject } from './sites/propose-project.ts';
 import { createSiteHost } from './sites/site-host.ts';
@@ -424,6 +425,41 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_SITE_WATCH_CHECK_MS) || 5 * 60_000,
   );
   watchTimer.unref();
+  // ---- security read: Aikido, Dependabot and code scanning, every few hours (FW-C-276) -------------
+  // A read that finds a new critical or high finding gives the Security officer seat a to-do that runs here.
+  let securityBusy: Promise<securityWatch.ReadResult> | null = null;
+  const readSecurityNow = async (): Promise<securityWatch.ReadResult> => {
+    while (securityBusy) await securityBusy.catch(() => undefined);
+    const p = securityWatch.runSecurityRead({ repoRoot: REPO_ROOT, fwHome, writer, env: process.env });
+    securityBusy = p;
+    try {
+      const r = await p;
+      if (r.new_urgent.length) log(`security: ${r.new_urgent.length} new critical or high finding(s)`);
+      for (const id of r.tasks)
+        void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+      return r;
+    } finally {
+      securityBusy = null;
+    }
+  };
+  const readSecurity = async (): Promise<void> => {
+    if (securityBusy) return;
+    const s = securityWatch.securityConfig(siteImprovement.loadConfig(REPO_ROOT, fwHome));
+    if (!s || !securityWatch.securityDue(fwHome, s, new Date())) return;
+    try {
+      const r = await readSecurityNow();
+      if (!r.ok) log('security: no source could be read');
+    } catch (e) {
+      log(`security: error: ${(e as Error)?.message ?? e}`);
+    }
+  };
+  const firstSecurity = setTimeout(() => void readSecurity(), 8_000);
+  firstSecurity.unref();
+  const securityTimer = setInterval(
+    () => void readSecurity(),
+    Number(process.env.FW_SECURITY_CHECK_MS) || 15 * 60_000,
+  );
+  securityTimer.unref();
   // ---- daily duties (FW-C-233) ------------------------------------------------------------------
   // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
   // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
@@ -784,6 +820,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       checkSite: () => checkOutcomes({ repoRoot: REPO_ROOT, fwHome, env: process.env, log }),
       // FW-C-275: the Site watcher's check, now; an alert's to-do runs like any office to-do.
       watchSite: () => watchSiteNow(),
+      // FW-C-276: the Security officer's read, now.
+      readSecurity: () => readSecurityNow(),
       // FW-C-109: event intake asks the flow's engine only when its parsers find no event.
       extractEvents: (key, text) =>
         extractWithEngine({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, key, text),

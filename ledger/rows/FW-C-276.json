@@ -1,0 +1,37 @@
+{
+  "id": "FW-C-276",
+  "title": "The Security officer reads every open security finding into one list and raises the new urgent ones",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "M",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-255",
+    "FW-C-275"
+  ],
+  "description": "Web department step 3. Aikido, Dependabot and code scanning each keep their own list, and nothing in FlowWeb looked at the GitHub ones. Every few hours fwd reads Aikido and, for each configured repository, its open Dependabot and code scanning alerts through gh, into one list ranked critical first that the office briefing carries. A critical or high finding it has not seen before gives the Security officer seat a to-do that runs. It never dismisses or changes an alert, and a read where every source fails leaves the last reading as it was.",
+  "acceptance": [
+    "fwd reads Aikido (skipped without a key) and each repo's open Dependabot and code scanning alerts on its own, every every_hours, and on POST /v1/security/read",
+    "GET /v1/security/reading lists the findings critical first with counts and each source's state",
+    "A new critical or high finding gives the alert seat one 'Security:' to-do; a repeat or a new medium or low one does not",
+    "With every source failing, POST answers 502 and the reading is unchanged"
+  ],
+  "verify_probe": "pnpm probe security/security-watch",
+  "files_hint": [
+    "packages/daemon/src/security/watch.ts",
+    "packages/daemon/src/office/briefing.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/src/daemon.ts",
+    "flows/site-improvement/config.json",
+    "flows/site-improvement/README.md",
+    "ledger/rows/FW-C-276.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/security-watch.mjs",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': on alert for security vulnerabilities. Owner chose 'Build it in order'."
+}

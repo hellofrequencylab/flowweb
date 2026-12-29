@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 274,
+    "row_count": 275,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -9692,6 +9692,43 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': agents constantly monitoring the site, on alert for traffic drop offs or jam ups, bug reports and repairs. Owner chose 'Build it in order' and an hourly watch on the Mac."
+    },
+    {
+      "id": "FW-C-276",
+      "title": "The Security officer reads every open security finding into one list and raises the new urgent ones",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-255",
+        "FW-C-275"
+      ],
+      "description": "Web department step 3. Aikido, Dependabot and code scanning each keep their own list, and nothing in FlowWeb looked at the GitHub ones. Every few hours fwd reads Aikido and, for each configured repository, its open Dependabot and code scanning alerts through gh, into one list ranked critical first that the office briefing carries. A critical or high finding it has not seen before gives the Security officer seat a to-do that runs. It never dismisses or changes an alert, and a read where every source fails leaves the last reading as it was.",
+      "acceptance": [
+        "fwd reads Aikido (skipped without a key) and each repo's open Dependabot and code scanning alerts on its own, every every_hours, and on POST /v1/security/read",
+        "GET /v1/security/reading lists the findings critical first with counts and each source's state",
+        "A new critical or high finding gives the alert seat one 'Security:' to-do; a repeat or a new medium or low one does not",
+        "With every source failing, POST answers 502 and the reading is unchanged"
+      ],
+      "verify_probe": "pnpm probe security/security-watch",
+      "files_hint": [
+        "packages/daemon/src/security/watch.ts",
+        "packages/daemon/src/office/briefing.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/daemon/src/daemon.ts",
+        "flows/site-improvement/config.json",
+        "flows/site-improvement/README.md",
+        "ledger/rows/FW-C-276.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/security-watch.mjs",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': on alert for security vulnerabilities. Owner chose 'Build it in order'."
     }
   ]
 }
