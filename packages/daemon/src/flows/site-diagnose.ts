@@ -164,6 +164,7 @@ export async function ensureMirror(
       '--single-branch',
       '--branch',
       'main',
+      '--',
       url,
       dir,
     ]);

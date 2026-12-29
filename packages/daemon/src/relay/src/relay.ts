@@ -210,10 +210,31 @@ export function relayOwed(w: Writer, opts: { olderThanHours?: number; now?: Date
   return report;
 }
 
+/**
+ * The body of the first fenced block (```, an optional json tag, then a line break), as the regex
+ * /```(?:json)?\s*\n([\s\S]*?)```/i found it, but in one pass: a pasted reply full of backticks or blank
+ * lines made that regex slow.
+ */
+function firstFence(text: string): string | null {
+  for (let i = text.indexOf('```'); i >= 0; i = text.indexOf('```', i + 1)) {
+    let j = i + 3;
+    if (text.slice(j, j + 4).toLowerCase() === 'json') j += 4;
+    let lastBreak = -1;
+    while (j < text.length && /\s/.test(text[j]!)) {
+      if (text[j] === '\n') lastBreak = j;
+      j++;
+    }
+    if (lastBreak < 0) continue;
+    const close = text.indexOf('```', lastBreak + 1);
+    return close < 0 ? null : text.slice(lastBreak + 1, close);
+  }
+  return null;
+}
+
 /** The first fenced JSON block, else the first balanced JSON object in the text. */
 export function extractJson(text: string): unknown {
-  const fenced = /```(?:json)?\s*\n([\s\S]*?)```/i.exec(text);
-  const candidates = fenced ? [fenced[1]!] : [];
+  const fenced = firstFence(text);
+  const candidates = fenced === null ? [] : [fenced];
   for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
     let depth = 0;
     let inString = false;
