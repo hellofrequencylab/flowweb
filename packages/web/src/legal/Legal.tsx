@@ -16,7 +16,7 @@ export function legalRouteOf(path: string): LegalRoute | null {
   return null;
 }
 
-const UPDATED = 'November 10, 2026';
+const UPDATED = 'December 29, 2026';
 const CONTACT = 'hello@frequencylocal.com';
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
@@ -128,6 +128,11 @@ const PRIVACY: Section[] = [
         <li>
           <strong>Basic technical data:</strong> the sign-in session your browser keeps, and standard server
           logs (such as time and errors) that our hosting keeps for security.
+        </li>
+        <li>
+          <strong>Visit counts:</strong> which pages of flowweb.app are viewed, the site that sent you, and
+          your rough country and device type, counted by Vercel Web Analytics. It uses no cookies, and we drop
+          query strings and sign-in or invite links before anything is counted.
         </li>
       </ul>
     ),

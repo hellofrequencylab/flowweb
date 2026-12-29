@@ -1,0 +1,34 @@
+{
+  "id": "FW-C-282",
+  "title": "flowweb.app counts its visits, so the web department has a traffic source for it",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P2",
+  "size": "S",
+  "lane": "web",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-275"
+  ],
+  "description": "Step 7 of the web department plan needs a traffic source for flowweb.app; Vercel Web Analytics was off and the API answered 404. The Owner's Vercel project now has Web Analytics on (included plan), and the hosted site loads Vercel's counting script from its own origin (/_vercel/insights/script.js, no new package). The local fwd UI never loads it. Every counted view keeps only the path: query strings are dropped and /c/, /invite/ and /auth/ paths are cut to their first segment so no token reaches the counts. The privacy page says what is counted and that it uses no cookies.",
+  "acceptance": [
+    "The hosted build loads /_vercel/insights/script.js once; the local UI never loads it",
+    "Counted views carry no query string and no token-carrying path",
+    "No package is added",
+    "The privacy page names Vercel Web Analytics and says it uses no cookies"
+  ],
+  "verify_probe": "pnpm probe ui/hosted-visits",
+  "files_hint": [
+    "packages/web/src/hosted/visits.ts",
+    "packages/web/src/main.tsx",
+    "packages/web/src/legal/Legal.tsx",
+    "ledger/rows/FW-C-282.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/ui/hosted-visits.mjs",
+    "probes/ui/hosted-visits.spec.tsx",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': \"Fix everything and continue to fully mature the set up\"; the plan's step 7 (flowweb.app joins) waited on a traffic source."
+}
