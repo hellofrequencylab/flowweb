@@ -5,6 +5,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Writer } from '@fw/eventlog';
+import { checkDraft, type GateCtx, gateFields } from '../flows/draft-gate.ts';
+import { readFacts } from '../flows/facts.ts';
+import { loadFlow } from '../flows/neighborhood-activation.ts';
 import { dncMatch, doNotContactList } from '../flows/opt-out.ts';
 import { type RejectCode, rejectFields, rejectView } from '../flows/reject-reasons.ts';
 import { keepEdit } from '../flows/voice-note.ts';
@@ -218,6 +221,33 @@ export function restoreDraft(o: { repoRoot: string; fwHome: string; flow: string
   return view(next);
 }
 
+/**
+ * The gate's context for a draft checked again after an edit: the facts sheet, the flow's do-not-contact
+ * list, its link hosts and whether it requires a tagged link. Read from disk only, no fetch. The text
+ * the draft held when it last passed is given as its source, so a number the gate already accepted
+ * there stays accepted; only what the edit added must be sourced.
+ */
+function editGateCtx(repoRoot: string, fwHome: string, flow: string, priorText: string): GateCtx {
+  const read = (p: string) => {
+    try {
+      return JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  };
+  const dnc = read(join(fwHome, 'flows', flow, 'state.json')).do_not_contact;
+  const offer = loadFlow(repoRoot, fwHome, new Date())?.cfg.offer.url ?? '';
+  const site = process.env.FW_FREQUENCY_URL || offer;
+  const host = URL.canParse(site) ? new URL(site).hostname : '';
+  return {
+    facts: readFacts(fwHome) as Record<string, unknown> | null,
+    doNotContact: Array.isArray(dnc) ? dnc.map(String) : [],
+    linkHosts: host ? [host] : [],
+    requireLink: read(join(repoRoot, 'flows', flow, 'config.json')).gate === true,
+    source: priorText,
+  };
+}
+
 /** Longest subject or body an edit may write. */
 export const MAX_DRAFT_FIELD = 20_000;
 
@@ -259,6 +289,37 @@ export function editDraft(o: {
   // FW-C-167: his change to a waiting draft's words is kept for the "How I write" note to learn from.
   if (has(o.body) && doc.status === 'waiting_for_owner' && typeof doc.body === 'string')
     keepEdit(o.fwHome, { flow: o.flow, draft_id: o.id, before: doc.body, after: o.body as string });
+  // 🔴 THE GATE RAN ON THE OLD WORDS (Aikido 1579651708). A waiting draft kept its pass after an edit,
+  // so new words that break a hard rule could be approved on the strength of a check they never met.
+  // A waiting or gate-blocked draft is checked again: a block makes it gate_blocked, a pass makes a
+  // blocked draft wait for the Owner again, and the new result replaces the old one either way.
+  if (doc.status === 'waiting_for_owner' || doc.status === 'gate_blocked') {
+    const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
+    const prior = `${typeof doc.subject === 'string' ? doc.subject : ''}\n${typeof doc.body === 'string' ? doc.body : ''}`;
+    const gate = checkDraft(
+      {
+        body: String(next.body ?? ''),
+        subject: str(next.subject),
+        channel: str(doc.channel),
+        send_via: str(doc.send_via),
+        lead_id: str(doc.lead_id),
+        to: str(doc.to),
+        contact_url: str(doc.contact_url),
+        country: str(doc.country),
+        region: str(doc.region),
+        touch: typeof doc.touch === 'number' ? doc.touch : null,
+      },
+      editGateCtx(o.repoRoot, o.fwHome, o.flow, doc.status === 'waiting_for_owner' ? prior : ''),
+    );
+    const { gate: _old, ...rest } = next as Record<string, unknown>;
+    const gated = {
+      ...rest,
+      status: gate.ok ? 'waiting_for_owner' : 'gate_blocked',
+      ...gateFields(gate, next.edited_at),
+    };
+    save(path, gated);
+    return view(gated);
+  }
   save(path, next);
   return view(next);
 }
