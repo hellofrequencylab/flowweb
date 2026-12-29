@@ -28,6 +28,7 @@ export const FAKE_SCENARIOS = [
   'over_budget',
   'late_usage',
   'silent_usage',
+  'understated_usage',
   'forbidden_path',
   'malformed_output',
   'fabricated_claim',
@@ -62,6 +63,10 @@ export const FAKE_EXPECTED: Record<FakeScenario, { status: RunStatus; note: stri
   silent_usage: {
     status: 'budget_exceeded',
     note: 'neither the turns nor the result report any usage or cost, so the spend is unknown',
+  },
+  understated_usage: {
+    status: 'budget_exceeded',
+    note: 'usage is reported, far under the text the run visibly wrote; the floor from what was seen wins',
   },
   forbidden_path: { status: 'completed', note: 'files_changed (from git) lists CODEOWNERS and probes/' },
   malformed_output: { status: 'failed', note: 'typed error events, missing structured output' },

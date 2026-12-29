@@ -25,6 +25,7 @@ Options:
   --version   Print the version
   --help      Print this help
 Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget, late_usage, silent_usage,
+  understated_usage,
   forbidden_path, malformed_output, fabricated_claim
 `;
 
@@ -604,6 +605,28 @@ const scenarios = {
       ok: true,
       usd: 0.01,
       usage: { input_tokens: 2000000, output_tokens: 100000, cached_tokens: 0 },
+      report: { summary: 'Done.', claims: [], followups: [] },
+    });
+  },
+
+  // Aikido 1579651668 (retest): a vendor that does report usage, but far less than it visibly wrote. Each
+  // turn carries one token while ten turns of text run to 5 MB, so only the floor FlowWeb measures itself
+  // (about four characters a token) puts the run past the 1,000,000-token cap.
+  async understated_usage() {
+    session();
+    const wall = 'x'.repeat(500_000);
+    for (let i = 1; i <= 10; i++)
+      out({
+        t: 'turn',
+        id: `msg_${i}`,
+        text: wall,
+        usage: { input_tokens: 1, output_tokens: 1, cached_tokens: 0 },
+      });
+    out({
+      t: 'result',
+      ok: true,
+      usd: 0.0001,
+      usage: { input_tokens: 2, output_tokens: 2, cached_tokens: 0 },
       report: { summary: 'Done.', claims: [], followups: [] },
     });
   },
