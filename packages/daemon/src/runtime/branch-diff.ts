@@ -22,19 +22,33 @@ export async function branchChanges(
   return parseNameStatus(out);
 }
 
-/** The unified diff of the same range, for the diff policy's content rules. Text only, no color. */
-export async function branchPatch(repoPath: string, baseRef: string, headRef: string): Promise<string> {
-  return git(repoPath, [
-    '-c',
-    'core.quotePath=false',
-    'diff',
-    '-M',
-    '--no-color',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--end-of-options',
-    `${baseRef}...${headRef}`,
-  ]);
+/**
+ * The unified diff of the same range, for the diff policy's content rules. Text only, no color.
+ *
+ * BOUNDED (Aikido 1579651780). The agent wrote what this prints, so at most `maxOutput` characters
+ * are held; past that git is stopped and the call rejects with ExecOutputTooLarge.
+ */
+export async function branchPatch(
+  repoPath: string,
+  baseRef: string,
+  headRef: string,
+  maxOutput: number,
+): Promise<string> {
+  return git(
+    repoPath,
+    [
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '-M',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--end-of-options',
+      `${baseRef}...${headRef}`,
+    ],
+    { maxOutput },
+  );
 }
 
 /**
