@@ -30,6 +30,12 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    on `GET /v1/flows/site-improvement` and in every office briefing until a healthy check closes it. Unreadable
    logs count as unknown, never zero. Check now: `POST /v1/flows/site-improvement/watch`.
 
+7. **Security** (FW-C-276). Every `security.every_hours` fwd reads Aikido (with `crd_aikido`) and, for each repo
+   in `security.repos`, its open Dependabot and code scanning alerts with `gh api`, into one list ranked critical
+   first (`GET /v1/security/reading`, and the office briefing). A critical or high finding it has not seen before
+   gives the Security officer a to-do that runs. It never dismisses or changes an alert. Read now:
+   `POST /v1/security/read`. Files: `$FW_HOME/security/reading.json` and `known.json`.
+
 Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`, and `watch/history.jsonl` + `watch/alerts.json`.
 Building needs `git` and `gh` signed in to GitHub on fwd's machine (or `FW_GH_BIN`).
 To read errors, store a Vercel token with read access as credential `crd_vercellogs` and make sure the

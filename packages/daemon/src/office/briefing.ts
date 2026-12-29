@@ -8,6 +8,7 @@ import type { Reader } from '@fw/eventlog';
 import { siteImprovementView } from '../flows/site-improvement.ts';
 import { supervisorView } from '../overseer/index.ts';
 import { meterView } from '../overseer/meter.ts';
+import { readReading } from '../security/watch.ts';
 import { spendRollup } from '../spend.ts';
 import { readDuties } from './duties.ts';
 import { goalBriefing } from './goals.ts';
@@ -74,6 +75,11 @@ export function briefing(
       if (!v) return null;
       const findings = Array.isArray(v.findings) ? v.findings.slice(0, 10) : [];
       return { site: v.site, day: v.day, last_pull: v.last_pull, findings, watch: v.watch ?? null };
+    }),
+    // FW-C-276: the Security officer's last read of Aikido, Dependabot and code scanning, critical first.
+    security_findings: part(() => {
+      const r = readReading(d.fwHome);
+      return r ? { at: r.at, counts: r.counts, sources: r.sources, top: r.findings.slice(0, 15) } : null;
     }),
     my_open_to_dos: part(() =>
       readTasks(d.reader)

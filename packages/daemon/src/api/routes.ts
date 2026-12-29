@@ -49,6 +49,7 @@ import type { RewriteProposal } from '../overseer/rewrite.ts';
 import { type RunHost, RunHostStoppingError } from '../run-host.ts';
 import { isInside, RUN_ID_RE } from '../runtime/paths.ts';
 import { FindingsError, securityFindings } from '../security/findings.ts';
+import { readReading } from '../security/watch.ts';
 import { setupReport } from '../setup/index.ts';
 import { readSiteSettings, saveSiteSettings } from '../site-settings.ts';
 import { spendRollup } from '../spend.ts';
@@ -209,6 +210,8 @@ export interface SupervisorControls {
   checkSite?(): Promise<{ merged: number; closed: number; checked: number }>;
   /** FW-C-275: the Site watcher's check of pages and errors, now. */
   watchSite?(): Promise<unknown>;
+  /** FW-C-276: the Security officer's read of Aikido and GitHub alerts, now. */
+  readSecurity?(): Promise<{ ok: boolean; reading: unknown }>;
 }
 
 /** The body of POST /v1/runs, checked. */
@@ -730,6 +733,17 @@ export function buildRouter(deps: ApiDeps): Router {
       if (!(e instanceof FindingsError)) throw e;
       throw new ApiError(e.status, e.status === 404 ? 'not_configured' : 'unavailable', e.message);
     }
+  });
+  // FW-C-276: every open security finding fwd read last (Aikido, Dependabot, code scanning), critical first.
+  r.get('/v1/security/reading', () => env(() => ({ data: readReading(deps.fwHome) })));
+  r.post('/v1/security/read', async ({ req }) => {
+    ownerOnly(req);
+    const c = deps.supervisor;
+    if (!c?.readSecurity)
+      throw new ApiError(501, 'not_implemented', 'this fwd does not host the security read');
+    const data = await c.readSecurity();
+    if (!data.ok) throw new ApiError(502, 'unavailable', 'no security source could be read');
+    return env(() => ({ data }));
   });
   // FW-C-094: whether email sending, the Frequency link and Google Analytics are set up here. Presence only.
   r.get('/v1/connections', () => env(() => ({ data: connectionsOf(deps.fwHome, deps.repoRoot) })));
