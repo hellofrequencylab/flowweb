@@ -7,6 +7,7 @@
 import {
   accessToken,
   chosenAccount,
+  forgetTabHistory,
   HOSTED,
   renewAfterRejection,
   signOutHosted,
@@ -493,7 +494,13 @@ export const api = {
     return { paired_at: e.data.paired_at, device_label: e.data.device_label };
   },
   pair: (code: string) => post<unknown>('/pair', { code }),
-  signOut: () => (HOSTED ? signOutHosted() : raw('DELETE', '/session').then(() => undefined)),
+  // Unpairing this browser ends its login too, so what the tab kept for it goes (Aikido 1579651772).
+  signOut: () =>
+    HOSTED
+      ? signOutHosted()
+      : raw('DELETE', '/session')
+          .then(() => undefined)
+          .finally(forgetTabHistory),
 
   /** Hosted mirror only: machines whose relay pushes to this site. */
   async machines(): Promise<V.MachineList> {

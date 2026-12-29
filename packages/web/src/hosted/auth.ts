@@ -70,7 +70,21 @@ function stored(): Session | null | undefined {
 function load(): Session | null {
   return stored() ?? null;
 }
+// What the console and the setup assistant keep for this tab belongs to the login that wrote it (Aikido
+// 1579651772). It leaves whenever that login does: a sign-out here, one in another tab, a session that
+// cannot be renewed, or another login taking its place.
+const TAB_HISTORY = ['fw.console.v1', 'fw.setup-assistant.v1'];
+export function forgetTabHistory() {
+  try {
+    for (const k of TAB_HISTORY) sessionStorage.removeItem(k);
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
+}
+
 function save(s: Session | null) {
+  const before = memory ? claims(memory.access_token).sub : undefined;
+  if (!s || (before && claims(s.access_token).sub !== before)) forgetTabHistory();
   try {
     if (s) localStorage.setItem(STORE, JSON.stringify(s));
     else localStorage.removeItem(STORE);
@@ -342,6 +356,7 @@ async function renewOnce(rejected: string | null): Promise<Renewal> {
   const latest = stored();
   if (latest === null) {
     memory = null; // signed out in another tab
+    forgetTabHistory();
     return { kind: 'signed_out' };
   }
   const s = latest ?? memory;
@@ -460,7 +475,15 @@ try {
 export function chosenAccount(): string | null {
   return chosen;
 }
+// The console is mounted once for every page, so it is told when the business changes rather than
+// noticing on some later render (Aikido 1579651772): its conversation switches with the business.
+const accountListeners = new Set<() => void>();
+export function onAccountChange(fn: () => void): () => void {
+  accountListeners.add(fn);
+  return () => accountListeners.delete(fn);
+}
 export function chooseAccount(id: string | null): void {
+  const changed = chosen !== id;
   chosen = id;
   try {
     if (id) localStorage.setItem(CHOSEN, id);
@@ -468,18 +491,13 @@ export function chooseAccount(id: string | null): void {
   } catch {
     /* storage blocked: the choice lasts for this page only */
   }
+  if (changed) for (const fn of accountListeners) fn();
 }
 
 /** Forgets the session here and ends it at Supabase. */
 export async function signOut(): Promise<void> {
   const s = memory;
-  save(null);
-  // What the console and the setup assistant kept for this tab leaves with the login.
-  try {
-    for (const k of ['fw.console.v1', 'fw.setup-assistant.v1']) sessionStorage.removeItem(k);
-  } catch {
-    /* storage blocked: nothing was kept */
-  }
+  save(null); // and with it what this tab kept for the login
   if (s) {
     await fetch(`${URL_}/auth/v1/logout`, {
       method: 'POST',
