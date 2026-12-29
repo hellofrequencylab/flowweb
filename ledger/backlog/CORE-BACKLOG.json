@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 277,
+    "row_count": 278,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -9810,6 +9810,41 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': a nearly automated web department; the plan's step 5 has a Codex verifier on every Fixer PR. Owner chose 'Build it in order'."
+    },
+    {
+      "id": "FW-C-279",
+      "title": "An Office duty can run on chosen weekdays, such as a Friday tech scan or a Monday review",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P2",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-233"
+      ],
+      "description": "Web department step 6. Duties ran every day. A duty now takes days, a list of mon..sun (or null for every day), so the Tech Scout can scan for new web technology on Fridays and the Head of Web can run a Monday review. fwd, the hosted relay and the Kevin console accept it, and the seat panel says 'Every Friday at 09:00'. A daily duty reads exactly as before.",
+      "acceptance": [
+        "setDuty accepts days as a list of weekdays (kept in week order; all seven means every day) or null, and refuses anything else in words",
+        "A duty with days makes its to-do only on those days, once a day, at its time",
+        "The hosted relay's team.edit accepts days and refuses a bad list",
+        "A duty without days still runs every day and is stored as before"
+      ],
+      "verify_probe": "pnpm probe office/weekly-duties",
+      "files_hint": [
+        "packages/daemon/src/office/duties.ts",
+        "packages/web/src/api/types.ts",
+        "packages/web/src/office/Department.tsx",
+        "hosted/server/requests.mjs",
+        "hosted/server/console.mjs",
+        "ledger/rows/FW-C-279.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/office/weekly-duties.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': on alert for new technologies and general evolution of the site; the plan's step 6 is a Friday Tech Scout and a Monday review. Owner chose 'Build it in order'."
     }
   ]
 }

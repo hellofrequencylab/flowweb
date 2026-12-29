@@ -756,7 +756,7 @@ function DutyEditor({
       <p className="dept-note">
         {d
           ? d.on
-            ? `Every day at ${d.time}, ${m.name} does this and the result waits on you.${d.last_day ? ` Last done ${d.last_day}.` : ''}`
+            ? `${dutyWhen(d)} at ${d.time}, ${m.name} does this and the result waits on you.${d.last_day ? ` Last done ${d.last_day}.` : ''}`
             : 'Paused. Nothing runs until you resume it.'
           : `Give ${m.name} work to do every day on its own. It reads your flows, AI spend and where people get stuck on the site, and never sends or spends.`}
       </p>
@@ -1030,4 +1030,21 @@ function Rename({
       </Button>
     </form>
   );
+}
+
+const DAY_NAMES: Record<string, string> = {
+  mon: 'Monday',
+  tue: 'Tuesday',
+  wed: 'Wednesday',
+  thu: 'Thursday',
+  fri: 'Friday',
+  sat: 'Saturday',
+  sun: 'Sunday',
+};
+
+/** FW-C-279: "Every day", or "Every Friday" / "Every Monday and Thursday" for a weekly duty. */
+export function dutyWhen(d: { days?: string[] | null }): string {
+  const names = (d.days ?? []).map((x) => DAY_NAMES[x] ?? x);
+  if (!names.length) return 'Every day';
+  return `Every ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}`;
 }

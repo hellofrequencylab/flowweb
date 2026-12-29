@@ -1114,7 +1114,9 @@ export interface TeamMemberUpdate {
   /** FW-C-228: add a to-do for this seat ({ name, due? }), or move, finish or remove one ({ id, ... }). */
   task?: { id?: string; name?: string; due?: string | null; done?: boolean; remove?: true; run?: true };
   /** FW-C-233: set, pause or remove the seat's daily duty. */
-  duty?: { name?: string; time?: string; on?: boolean; notes?: string | null } | { remove: true };
+  duty?:
+    | { name?: string; time?: string; days?: Weekday[] | null; on?: boolean; notes?: string | null }
+    | { remove: true };
   /** FW-C-235: the morning brief, on the CEO's seat: chiefs report at chiefs_at, the CEO writes one page at ceo_at. */
   rollup?: { on?: boolean; chiefs_at?: string; ceo_at?: string };
   /** FW-C-236: the CEO hands a direction to seats, then reviews every part before the Owner reads one answer. */
@@ -1204,10 +1206,14 @@ export interface OfficeMember {
 export type PersonaChange = Partial<Omit<Persona, 'hired_at'>> & { hired?: true };
 
 /** FW-C-233: a seat's daily duty: at `time` each day its agent does `name` and the result waits on the Owner. */
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
 export interface OfficeDuty {
   name: string;
   time: string;
   on: boolean;
+  /** FW-C-279: the weekdays it runs on, or null (or absent) for every day. */
+  days?: Weekday[] | null;
   notes: string | null;
   last_day: string | null;
 }
