@@ -501,6 +501,40 @@ function siteSettingsPayload(b) {
 }
 
 /**
+ * FW-C-286: a Settings save for the model on the Owner's own machine: its address, its name and the small
+ * jobs it does (none means off). Unknown keys, an address that carries a sign-in and anything key-shaped
+ * are refused here; fwd checks it all again and is the one that saves.
+ */
+const LOCAL_AI_STEPS = ['reply', 'intake', 'rewrite'];
+const LOCAL_AI_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/;
+function localAiPayload(b) {
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObj(b) || Object.keys(b).some((k) => !['url', 'model', 'steps', 'extra'].includes(k)))
+    return { error: 'local AI takes url, model, steps and extra' };
+  const { url, model, steps, extra } = b;
+  let at = null;
+  try {
+    at = typeof url === 'string' && url.length <= 200 ? new URL(url) : null;
+  } catch {
+    at = null;
+  }
+  if (!at || !/^https?:\/\//i.test(url) || !/^https?:$/.test(at.protocol))
+    return { error: 'the server address must start with http:// or https:// and be at most 200 characters' };
+  if (at.username || at.password) return { error: 'the server address may not carry a user name or password' };
+  if (typeof model !== 'string' || !LOCAL_AI_MODEL.test(model))
+    return { error: 'the model must be a name such as qwen3.5:4b, at most 120 characters' };
+  if (!Array.isArray(steps) || steps.length > LOCAL_AI_STEPS.length || steps.some((s) => !LOCAL_AI_STEPS.includes(s)) || new Set(steps).size !== steps.length)
+    return { error: `steps must be a list of ${LOCAL_AI_STEPS.join(', ')}` };
+  const pairs = extra === undefined ? [] : isObj(extra) ? Object.entries(extra) : null;
+  const plain = (v) => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 200);
+  if (!pairs || pairs.length > 8 || pairs.some(([k, v]) => !/^[a-z][a-z0-9_]{0,39}$/.test(k) || !plain(v)))
+    return { error: 'extra must be at most 8 plain options, each text, a number or true or false' };
+  if ([url, model, ...pairs.flat()].some((v) => typeof v === 'string' && looksLikeSecret(v)))
+    return { error: 'That looks like a key, so it was not saved. Keys never go in these settings.' };
+  return { payload: { url, model, steps, ...(extra === undefined ? {} : { extra }) } };
+}
+
+/**
  * The request a site call asks for (FW-C-062): { kind, flow, draft_id, payload }, { error } for a
  * known control with bad input, or null when the path is not one the site may ask for.
  */
@@ -597,6 +631,12 @@ export function requestOf(method, path, body) {
     if (method !== 'POST') return null;
     const s = siteSettingsPayload(b);
     return s.error ? s : { kind: 'flow.edit', flow: SITE_BASE, draft_id: null, payload: { site_settings: s.payload } };
+  }
+  // FW-C-286: the local AI choice rides the same way with payload { local_ai }: no new kind, no migration.
+  if (path === '/local-ai') {
+    if (method !== 'POST') return null;
+    const l = localAiPayload(b);
+    return l.error ? l : { kind: 'flow.edit', flow: SITE_BASE, draft_id: null, payload: { local_ai: l.payload } };
   }
   const admin = /^\/supervisor\/flows\/([^/]+)\/(edit|archive|restore)$/.exec(path);
   if (admin) {
@@ -741,6 +781,10 @@ export function fwdCallFor(req) {
   if (kind === 'flow.edit' && p.site_settings !== undefined) {
     const s = siteSettingsPayload(p.site_settings);
     return s.error || flow !== SITE_BASE ? null : { method: 'POST', path: '/site-settings', body: s.payload };
+  }
+  if (kind === 'flow.edit' && p.local_ai !== undefined) {
+    const l = localAiPayload(p.local_ai);
+    return l.error || flow !== SITE_BASE ? null : { method: 'POST', path: '/local-ai', body: l.payload };
   }
   if (kind === 'flow.edit' && p.targeting !== undefined) {
     const t = targetingPayload(p.targeting);

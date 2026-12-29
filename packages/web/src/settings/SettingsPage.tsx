@@ -18,6 +18,7 @@ import { BuildRequests } from './BuildRequests';
 import { ConnectionsSettings } from './ConnectionsSettings';
 import { FunnelsSwitch } from './FunnelsSwitch';
 import { InterfaceSettings } from './InterfaceSettings';
+import { LocalAiSettings } from './LocalAiSettings';
 import { ProjectSettings } from './ProjectSettings';
 import { VoiceSettings } from './VoiceSettings';
 
@@ -336,6 +337,7 @@ export function SettingsPage({
         <>
           <Band id="band-ai" title="AI and voice" />
           <AiSettings hosted={HOSTED} />
+          <LocalAiSettings />
           <VoiceSettings />
           <KevinSettings />
 

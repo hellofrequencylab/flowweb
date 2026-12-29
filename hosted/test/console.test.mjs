@@ -275,3 +275,16 @@ test('the CEO may hand work out and review it (FW-C-236)', () => {
   assert.match(p, /POST \/team\/TEAM\/ceo \{"dispatch":\{"direction","work":\[\{"role","task"\}\]\}\}/);
   assert.match(p, /may send a weak part back once/);
 });
+
+test('Kevin cannot propose a change to the local AI choice (FW-C-286)', async () => {
+  const tool = (path, body) => ({ type: 'tool_use', id: path, name: 'propose_change', input: { summary: 'Do it.', method: 'POST', path, body } });
+  const { r } = await ask(null, [
+    { type: 'text', text: 'Done.' },
+    tool('/local-ai', { url: 'http://127.0.0.1:11434/v1', model: 'qwen3.5:4b', steps: ['reply'] }),
+    tool('/supervisor/flows/local-pulse/enable', {}),
+  ]);
+  assert.deepEqual(
+    r.body.data.proposals.map((p) => p.path),
+    ['/supervisor/flows/local-pulse/enable'],
+  );
+});
