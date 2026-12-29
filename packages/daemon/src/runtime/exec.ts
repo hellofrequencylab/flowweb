@@ -6,6 +6,21 @@ export interface ExecOptions {
   env?: NodeJS.ProcessEnv;
   input?: string;
   timeoutMs?: number;
+  /**
+   * Most characters kept from stdout (and, separately, stderr). Past it the child is killed and the
+   * call rejects with ExecOutputTooLarge, so a command whose output another party controls (an
+   * agent's diff) cannot grow the daemon's memory without bound (Aikido 1579651780).
+   */
+  maxOutput?: number;
+}
+
+export class ExecOutputTooLarge extends Error {
+  readonly limit: number;
+  constructor(cmd: string, limit: number) {
+    super(`${cmd} printed more than ${limit} characters; it was stopped`);
+    this.name = 'ExecOutputTooLarge';
+    this.limit = limit;
+  }
 }
 
 export interface ExecResult {
@@ -43,16 +58,30 @@ export function execArgv(cmd: string, args: readonly string[], opts: ExecOptions
     });
     let stdout = '';
     let stderr = '';
+    let over = false;
+    const limit = opts.maxOutput ?? Number.POSITIVE_INFINITY;
+    const tooMuch = () => {
+      if (over) return;
+      over = true;
+      stdout = '';
+      stderr = '';
+      child.kill('SIGKILL');
+    };
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d: string) => {
+      if (over) return;
+      if (stdout.length + d.length > limit) return tooMuch();
       stdout += d;
     });
     child.stderr.on('data', (d: string) => {
+      if (over) return;
+      if (stderr.length + d.length > limit) return tooMuch();
       stderr += d;
     });
     child.on('error', reject);
     child.on('close', (code, signal) => {
+      if (over) return reject(new ExecOutputTooLarge(cmd, limit));
       resolve({ code: code ?? (signal ? 128 : 1), stdout, stderr });
     });
     child.stdin.on('error', () => {});

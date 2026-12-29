@@ -15,11 +15,13 @@ import { hasSecretShape } from '@fw/eventlog';
 import type { GitHost } from '../edge-git/port.ts';
 import { writeJsonAtomic } from '../flows/neighborhood-admin.ts';
 import { execOk, gitEnv } from '../runtime/exec.ts';
+import { parsePlaygroundName, playgroundKey } from './playground.ts';
 
 export type ProposeErrorCode =
   | 'PROPOSE_ROLE'
   | 'PROPOSE_BAD_INPUT'
   | 'PROPOSE_NOT_A_COPY'
+  | 'PROPOSE_NOT_YOURS'
   | 'PROPOSE_NOTHING'
   | 'PROPOSE_LIVE_MOVED'
   | 'PROPOSE_CHECKS_FAILED'
@@ -224,6 +226,14 @@ export async function proposeSiteChange(input: ProposeInput): Promise<SitePropos
   const playground = (await site.listCopies()).find((c) => c.id === input.playground_copy_id);
   if (playground?.role !== 'copy')
     refuse('PROPOSE_NOT_A_COPY', 'only a playground copy can be proposed, never the live site');
+  // 🔴 ONLY YOUR OWN PLAYGROUND (Aikido 1579651745). Any copy id was taken, so someone allowed to
+  // propose could put another member's private, unfinished playground up as their own proposal. A
+  // playground's name carries its person's key, and it must be the proposer's. A copy without that
+  // marker is no one's playground (the Owner made it on the machine) and is proposed as before.
+  const pg = parsePlaygroundName(playground!.name);
+  const raw = String(input.proposer?.id ?? '').trim();
+  if (pg && pg.person_key !== playgroundKey(proposer.id) && pg.person_key !== playgroundKey(raw))
+    refuse('PROPOSE_NOT_YOURS', 'only your own playground can be proposed');
   if (input.expected_live_hash && input.expected_live_hash !== (await liveBaseHash(site)))
     refuse(
       'PROPOSE_LIVE_MOVED',

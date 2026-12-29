@@ -13,6 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { globToRegExp } from '@fw/adapters';
 import { hasSecretShape } from '@fw/eventlog';
 import { redactLiterals } from '../creds/index.ts';
 import type { CycleDeps } from '../overseer/cycle.ts';
@@ -46,10 +47,22 @@ export const MAX_FIX_LINES = 400;
 const DAY = 86_400_000;
 const CHECK_AFTER_DAYS = 7;
 
-/** Checks a built change before it leaves the machine. Pure. */
-export function checkChange(files: string[], patch: string, lines: number): string[] {
+/**
+ * Checks a built change before it leaves the machine. Pure. `approved` is the proposal's own file
+ * list: when it names any, every changed file must be one of them or match one as a glob. The engine
+ * was only told those files, so a change outside them was never approved (Aikido 1579651764).
+ */
+export function checkChange(
+  files: string[],
+  patch: string,
+  lines: number,
+  approved: string[] = [],
+): string[] {
   const problems: string[] = [];
+  const inScope = approved.map((g) => globToRegExp(g));
   for (const f of files) {
+    if (inScope.length > 0 && !inScope.some((r) => r.test(f)))
+      problems.push(`changes ${f}, which the approved proposal does not name`);
     const name = f.split('/').at(-1) ?? f;
     if (
       FORBIDDEN.some((x) =>
@@ -186,7 +199,7 @@ export async function buildProposal(d: CycleDeps, id: string, now: Date = new Da
     const lines = git(dir, ['diff', '--numstat', base, 'HEAD'])
       .split('\n')
       .reduce((n, l) => n + (Number(l.split('\t')[0]) || 0) + (Number(l.split('\t')[1]) || 0), 0);
-    const problems = checkChange(files, git(dir, ['diff', base, 'HEAD']), lines);
+    const problems = checkChange(files, git(dir, ['diff', base, 'HEAD']), lines, p.files);
     if (problems.length > 0) return fail(`The change was not sent: it ${problems.join('; ')}.`);
 
     const push = await execArgv(

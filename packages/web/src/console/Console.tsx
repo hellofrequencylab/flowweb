@@ -6,6 +6,7 @@ import { Button } from '../ui-kit/Button';
 import { Icon } from '../ui-kit/Icon';
 import { Answer } from './Answer';
 import {
+  conversationScope,
   flowOf,
   loadTurns,
   type Proposal,
@@ -33,6 +34,13 @@ function troubleOf(e: unknown): string {
   return 'The console could not be reached. Try again in a moment.';
 }
 
+/** The exact request a proposal makes when confirmed: method, path and body, cut short past 300 characters. */
+export function operationOf(p: Pick<Proposal, 'method' | 'path' | 'body'>): string {
+  const body = p.method === 'POST' ? ` ${JSON.stringify(p.body ?? {})}` : '';
+  const line = `${p.method} ${p.path}${body}`;
+  return line.length > 300 ? `${line.slice(0, 299)}…` : line;
+}
+
 /** One proposed change: what will change, and the two buttons. Nothing is written until Make this change. */
 export function ProposalCard({
   p,
@@ -48,6 +56,11 @@ export function ProposalCard({
   return (
     <fieldset className="console-proposal">
       <legend className="console-proposal-what">{p.summary}</legend>
+      {/* The summary is the model's words; this line is the request the button sends, so what is
+          confirmed is always what runs (Aikido 1579651742). */}
+      <p className="console-proposal-op">
+        <code>{operationOf(p)}</code>
+      </p>
       {p.state === 'open' || p.state === 'busy' ? (
         canChange && (
           <div className="draft-actions">
@@ -83,7 +96,14 @@ export function Console() {
   const flow = flowOf(loc.path, loc.query);
   const name = pageName(loc.path);
   const [open, setOpen] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>(loadTurns);
+  const scope = conversationScope();
+  const [turns, setTurns] = useState<Turn[]>(() => loadTurns(scope));
+  const [shownScope, setShownScope] = useState(scope);
+  if (shownScope !== scope) {
+    // Another login or another business: its own conversation, never the last one's.
+    setShownScope(scope);
+    setTurns(loadTurns(scope));
+  }
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
@@ -93,7 +113,7 @@ export function Console() {
   const logRef = useRef<HTMLOListElement>(null);
   const panelId = useId();
 
-  useEffect(() => saveTurns(turns), [turns]);
+  useEffect(() => saveTurns(turns, shownScope), [turns, shownScope]);
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open]);
