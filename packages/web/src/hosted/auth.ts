@@ -33,7 +33,12 @@ export const authMethods = {
 export const githubSignIn: boolean = on(env.VITE_FW_AUTH_GITHUB);
 
 const SAY = {
-  credentials: 'That email and password do not match. Check them, or sign in with an email link instead.',
+  // One sentence for a wrong password and an unconfirmed email alike, so the answer never says whether an
+  // email has a login (Aikido 1579651781).
+  credentials:
+    'That email and password do not match, or the email is not confirmed yet. Check them, or sign in with an email link instead.',
+  otherLogin:
+    'You are already signed in with another login, so that link was not used. Sign out first, then open the link again.',
   confirm: 'Confirm your email first: open the link we sent you, then sign in.',
   taken: 'That email already has a login. Sign in instead, or reset your password.',
   weak: 'Choose a longer password: at least 8 characters.',
@@ -78,6 +83,38 @@ let memory: Session | null = HOSTED ? load() : null;
 
 const home = () => `${location.origin}/`;
 
+// Login CSRF (Aikido 1579651752, Owner's choice 2026-12-28): a sign-in link this browser asked for (an emailed
+// link, a reset, Google or GitHub started here within the hour) signs in straight away. Any other link that
+// lands here asks "Continue as name@example.com?" first, so an attacker's link cannot sign someone into the
+// attacker's login without a word. A link opened on a second device still works, with one extra tap.
+const ASKED = 'fw.auth.asked';
+const ASKED_FOR_MS = 60 * 60 * 1000;
+function markAsked(): void {
+  try {
+    localStorage.setItem(ASKED, String(Date.now() + ASKED_FOR_MS));
+  } catch {
+    /* storage blocked: the landing will ask */
+  }
+}
+function takeAsked(): boolean {
+  try {
+    const until = Number(localStorage.getItem(ASKED) ?? '0');
+    localStorage.removeItem(ASKED);
+    return until > Date.now();
+  } catch {
+    return false;
+  }
+}
+let landedUnaskedFlag = false;
+/** True when the sign-in that just landed came from a link this browser did not ask for. */
+export function landedUnasked(): boolean {
+  return landedUnaskedFlag;
+}
+/** The person confirmed the login that landed. */
+export function acceptLanding(): void {
+  landedUnaskedFlag = false;
+}
+
 async function auth(path: string, body: unknown, init: { method?: string; token?: string } = {}) {
   return fetch(`${URL_}/auth/v1${path}`, {
     method: init.method ?? 'POST',
@@ -96,7 +133,7 @@ async function failure(res: Response): Promise<Error> {
   const code = String(j.error_code ?? j.code ?? '');
   if (res.status === 429 || /rate_limit/.test(code)) return new Error(SAY.slow);
   if (code === 'invalid_credentials' || code === 'invalid_grant') return new Error(SAY.credentials);
-  if (code === 'email_not_confirmed') return new Error(SAY.confirm);
+  if (code === 'email_not_confirmed') return new Error(SAY.credentials);
   if (code === 'user_already_exists' || code === 'email_exists') return new Error(SAY.taken);
   if (code === 'weak_password') return new Error(SAY.weak);
   if (code === 'validation_failed' || code === 'email_address_invalid') return new Error(SAY.email);
@@ -131,6 +168,7 @@ export async function signInWithPassword(email: string, password: string): Promi
 
 /** Makes a new login. needsConfirm is true when the email must be confirmed before signing in. */
 export async function signUp(email: string, password: string): Promise<{ needsConfirm: boolean }> {
+  markAsked();
   const res = await auth(`/signup?redirect_to=${encodeURIComponent(home())}`, {
     email: email.trim(),
     password,
@@ -141,6 +179,7 @@ export async function signUp(email: string, password: string): Promise<{ needsCo
 
 /** Sends a one-time sign-in link. It makes the login if the email is new. */
 export async function sendLink(email: string): Promise<void> {
+  markAsked();
   const res = await auth(`/otp?redirect_to=${encodeURIComponent(home())}`, {
     email: email.trim(),
     create_user: true,
@@ -154,6 +193,7 @@ export function googleUrl(): string {
 }
 
 export function signInWithGoogle(): void {
+  markAsked();
   location.assign(googleUrl());
 }
 
@@ -166,11 +206,13 @@ export function githubUrl(): string {
 }
 
 export function signInWithGitHub(): void {
+  markAsked();
   location.assign(githubUrl());
 }
 
 /** Emails a link that lands as a 'recovery' redirect, where the screens ask for a new password. */
 export async function sendPasswordReset(email: string): Promise<void> {
+  markAsked();
   const res = await auth(`/recover?redirect_to=${encodeURIComponent(home())}`, { email: email.trim() });
   if (!res.ok) throw await failure(res);
 }
@@ -206,6 +248,15 @@ export function consumeRedirect(): { kind: 'signin' | 'recovery' | null; error: 
   const access = h.get('access_token');
   const refresh = h.get('refresh_token');
   if (!access || !refresh) return none;
+  // A link that lands a different login on top of the one signed in here would swap the person into an
+  // account that is not theirs without a word (Aikido 1579651752). The session they have is kept.
+  const current = memory ? claims(memory.access_token).sub : undefined;
+  const arriving = claims(access).sub;
+  if (current && arriving !== current) {
+    clean();
+    return { kind: null, error: SAY.otherLogin };
+  }
+  landedUnaskedFlag = !takeAsked();
   keep({
     access_token: access,
     refresh_token: refresh,
@@ -423,6 +474,12 @@ export function chooseAccount(id: string | null): void {
 export async function signOut(): Promise<void> {
   const s = memory;
   save(null);
+  // What the console and the setup assistant kept for this tab leaves with the login.
+  try {
+    for (const k of ['fw.console.v1', 'fw.setup-assistant.v1']) sessionStorage.removeItem(k);
+  } catch {
+    /* storage blocked: nothing was kept */
+  }
   if (s) {
     await fetch(`${URL_}/auth/v1/logout`, {
       method: 'POST',
