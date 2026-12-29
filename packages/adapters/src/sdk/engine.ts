@@ -237,6 +237,8 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
   let errorCount = 0;
   let usage: TokenUsage = { ...ZERO_USAGE };
   let runningUsd = 0;
+  /** Turns the vendor reported with no usage at all: spend that cannot be counted (Aikido 1579651668). */
+  let unmeteredTurns = 0;
   let sessionId: string | undefined;
   let model = 'unknown';
   let fingerprint: Fingerprint | null = null;
@@ -349,6 +351,7 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
           delta = item.usage;
         }
         if (isNewTurn) turns++;
+        if (isNewTurn && !item.usage) unmeteredTurns++;
         usage = addUsage(usage, delta);
         const stepUsd = estimateUsd(delta, driver.pricing);
         runningUsd += stepUsd;
@@ -570,6 +573,16 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
       typeof input.budget.max_tokens === 'number' &&
       finalUsage.input_tokens + finalUsage.output_tokens > input.budget.max_tokens;
     const overUsd = typeof input.budget.max_usd === 'number' && cost.usd > input.budget.max_usd;
+    // 🔴 SPEND THAT CANNOT BE COUNTED IS NOT ZERO (Aikido 1579651668). A turn with no usage, or a run
+    // whose vendor reported no usage and no dollar figure at all, used to add nothing, so a vendor
+    // that stayed quiet ran past any cap. With a token or dollar budget set, such a run fails as
+    // over budget: what it spent cannot be shown to be inside the cap.
+    const budgeted = typeof input.budget.max_usd === 'number' || typeof input.budget.max_tokens === 'number';
+    // A turn with no usage is accepted only when the vendor's final report covers the whole run
+    // (some vendors report usage only at the end).
+    const finalReported = !!resultItem?.usage || typeof resultItem?.usd === 'number';
+    const countedSome = usage.input_tokens + usage.output_tokens > 0;
+    const unmetered = budgeted && turns > 0 && !finalReported && (unmeteredTurns > 0 || !countedSome);
 
     let status: RunStatus;
     let failure: FailureClass | null = null;
@@ -598,6 +611,10 @@ export function startRun(driver: Driver, input: VendorAdapterInput, opts: StartO
     } else if (!resultItem.ok) {
       status = 'failed';
       failure = 'adapter';
+    } else if (unmetered) {
+      // After the exit and schema checks, so a broken run still names its own cause.
+      status = 'budget_exceeded';
+      failure = 'budget';
     } else if (artifacts.length === 0) {
       status = 'failed';
       failure = 'no_artifact';

@@ -1,0 +1,32 @@
+{
+  "id": "FW-C-267",
+  "title": "A capped run whose vendor reports no usage at all ends over budget instead of finishing as if it were inside the cap",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-262"
+  ],
+  "description": "Daniel, 2026-12-28 ('I want zero warnings'). Aikido's retest on 2026-12-29 kept 1579651668 open: a run whose vendor reported no usage at all finished completed under a dollar or token cap. Now the SDK engine counts turns without usage, and a capped run with turns, no usage or dollars in its final result, and an unmetered turn (or nothing counted) ends budget_exceeded. Vendors that report usage only at the end are unaffected. The fake vendor gains a silent_usage scenario.",
+  "acceptance": [
+    "A run under a dollar cap whose vendor reports no usage ends budget_exceeded.",
+    "A run under the same cap that reports usage still completes."
+  ],
+  "verify_probe": "pnpm probe security/aikido-adapters-unmetered",
+  "files_hint": [
+    "packages/adapters/src/sdk/engine.ts",
+    "packages/adapters/src/fake/index.ts",
+    "packages/adapters/src/fake/vendor.mjs",
+    "docs/decisions/C1-aikido-adapters-unmetered-2026-12-29.md",
+    "ledger/rows/FW-C-267.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-adapters-unmetered.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+}

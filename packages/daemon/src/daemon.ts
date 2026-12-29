@@ -457,7 +457,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   const reviewNow = (flow?: string): void => {
     const tag = flow ? `review: ${flow}:` : 'review:';
     try {
-      if (flowOwnerHolds(writer).has(flow ?? NA_KEY)) return;
+      if (flowOwnerHolds(writer, [flow ?? NA_KEY]).has(flow ?? NA_KEY)) return;
       const r = runReview({ reader: writer, repoRoot: REPO_ROOT, fwHome, ...(flow ? { flow } : {}) });
       log(
         `${tag} ${r.shifts.length} shift(s), ${r.auto_apply ? 'applied at Autopilot' : 'waiting for the Owner'}`,
@@ -494,7 +494,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       try {
         draft =
           readSettings(writer).flows[HOST_MOMENTS]?.enabled === true &&
-          !flowOwnerHolds(writer).has(HOST_MOMENTS);
+          !flowOwnerHolds(writer, [HOST_MOMENTS]).has(HOST_MOMENTS);
       } catch (error) {
         fail(error);
       }

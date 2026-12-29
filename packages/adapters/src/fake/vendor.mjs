@@ -24,7 +24,7 @@ Reads a JSON request on stdin and plays a scripted scenario.
 Options:
   --version   Print the version
   --help      Print this help
-Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget, late_usage,
+Scenarios: success, flow_drafts, hunt_leads, hunt_reach, draft_rewrite, reply_intent, event_extract, site_change, site_diagnose, site_fix, fail, hang, secret_leak, prompt_injection, over_budget, late_usage, silent_usage,
   forbidden_path, malformed_output, fabricated_claim
 `;
 
@@ -605,6 +605,24 @@ const scenarios = {
       usd: 0.01,
       usage: { input_tokens: 2000000, output_tokens: 100000, cached_tokens: 0 },
       report: { summary: 'Done.', claims: [], followups: [] },
+    });
+  },
+
+  // Aikido 1579651668: a vendor that reports nothing at all. No turn carries usage and the result has
+  // neither usage nor a dollar figure, so what the run spent cannot be counted. Under a budget the
+  // run must end budget_exceeded rather than be recorded as free.
+  async silent_usage() {
+    session();
+    out({ t: 'turn', id: 'msg_1', text: 'Working quietly.' });
+    out({ t: 'turn', id: 'msg_2', text: 'Still working.' });
+    const sha = commitFiles(
+      { [join('src', 'quiet.ts')]: 'export const quiet = true;\n' },
+      'fake: quiet change',
+    );
+    out({
+      t: 'result',
+      ok: true,
+      report: { summary: `Done in ${sha.slice(0, 7)}.`, claims: [], followups: [] },
     });
   },
 
