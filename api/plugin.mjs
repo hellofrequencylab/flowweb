@@ -111,9 +111,17 @@ async function receiveEvent(request, linkId) {
   const parsed = parseEvent(body);
   if (!parsed.ok)
     return json(400, { error: { code: 'validation_failed', reason: 'bad_event', message: parsed.reason } });
-  // Aikido 1579651710: the database keeps the raw body (the signature covers those exact bytes), so a field
-  // the documented list does not name is refused here rather than stored beside the ones it does.
-  const extra = Object.keys(body).filter((k) => !(k in parsed.event));
+  // Aikido 1579651710: the database keeps the raw body (the signature covers those exact bytes), so the raw
+  // body must say exactly what was checked. A field the documented list does not name is refused, by an own-key
+  // test: `in` would pass __proto__ or constructor, which every object inherits. Every value must be a plain
+  // string, number or boolean, so nothing unchecked rides inside one. JSON keeps the last of two equal keys, in
+  // JavaScript and in Postgres alike, so a repeated key stores the value that was checked.
+  const extra = Object.keys(body).filter((k) => !Object.hasOwn(parsed.event, k));
+  const nested = Object.entries(parsed.event).find(([, v]) => v !== null && typeof v === 'object');
+  if (nested)
+    return json(400, {
+      error: { code: 'validation_failed', reason: 'bad_event', message: `${nested[0].slice(0, 40)} must be a plain value` },
+    });
   if (extra.length > 0)
     return json(400, {
       error: { code: 'validation_failed', reason: 'bad_event', message: `unknown field: ${extra[0].slice(0, 40)}` },
