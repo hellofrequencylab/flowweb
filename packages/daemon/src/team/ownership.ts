@@ -23,18 +23,26 @@ export function readFlowOwners(reader: Reader): Record<string, FlowOwner> {
 }
 
 /**
- * Why each flow is held for its owner. `flowKeys`, when given, are every flow there is: once any flow
- * has an owner, the owner rule is in use, and a flow nobody was assigned is held too rather than let
- * through (Aikido 1579651724). With no assignments at all the rule is off, as before.
+ * Why each flow is held for its owner. `flowKeys` are the flows being asked about. Every flow has a
+ * responsible member who must be available (Aikido 1579651724):
+ * - once any flow has an owner, the rule is in use, and a flow nobody was assigned is held;
+ * - with no assignments at all, the Owner's own seat (the CEO on the main team) answers for every
+ *   flow, so turning that seat off holds them all. It used to let every flow through.
  */
 export function flowOwnerHolds(reader: Reader, flowKeys: readonly string[] = []) {
   const owners = readFlowOwners(reader);
   const holds = new Map<string, string>();
-  if (Object.keys(owners).length === 0) return holds;
+  const teams = new Map(membershipView(reader).teams.map((team) => [team.key, team]));
+  if (Object.keys(owners).length === 0) {
+    const ceo = teams.get('main')?.members.find((member) => member.id === 'ceo');
+    if (!ceo?.enabled)
+      for (const key of flowKeys)
+        holds.set(key, 'Nobody is responsible for this flow: the CEO seat is off. Assign an owner first.');
+    return holds;
+  }
   for (const key of flowKeys)
     if (!Object.hasOwn(owners, key))
       holds.set(key, 'This flow has no responsible member yet. Assign one first.');
-  const teams = new Map(membershipView(reader).teams.map((team) => [team.key, team]));
   for (const [key, owner] of Object.entries(owners)) {
     const role = teams.get(owner.team)?.members.find((member) => member.id === owner.role);
     if (!role) holds.set(key, 'This flow needs an available owner on its business team.');
