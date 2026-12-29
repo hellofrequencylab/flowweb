@@ -118,16 +118,35 @@ function password(key, address) {
 const inHours = (h, now) =>
   Array.isArray(h.days) && h.days.includes(now.getDay()) && now.getHours() >= h.start && now.getHours() < h.end;
 
-/** Do-not-contact entries as lower-case strings; fwd stores strings, older files may hold objects. */
+/**
+ * The flow whose do-not-contact list every flow shares (fwd's SHARED_DNC_FLOW in
+ * packages/daemon/src/flows/opt-out.ts). Someone who said no to one flow said no to FlowWeb.
+ */
+const SHARED_DNC_FLOW = 'neighborhood-activation';
+/** A copy's outbox is named base--copy; its base flow's list applies to it too. */
+const COPY_SEP = '--';
+
+/**
+ * Do-not-contact entries as lower-case strings; fwd stores strings, older files may hold objects.
+ *
+ * READ ACROSS FLOWS, AS fwd READS THEM (Aikido 1579651760). This used to read only the sending flow's
+ * own state.json, so a person who opted out through the shared list, or through a copy's base flow,
+ * was still emailed by this sender, which is the last thing between a draft and an inbox.
+ */
 function doNotContact(flow) {
-  const s = readJson(join(HOME, 'flows', flow, 'state.json'), {});
-  const list = Array.isArray(s.do_not_contact) ? s.do_not_contact : [];
-  return new Set(
-    list
-      .map((x) => (typeof x === 'string' ? x : (x?.email ?? x?.url ?? '')))
-      .map((x) => String(x).trim().toLowerCase())
-      .filter(Boolean),
-  );
+  const flows = new Set([flow, SHARED_DNC_FLOW]);
+  const i = flow.indexOf(COPY_SEP);
+  if (i > 0) flows.add(flow.slice(0, i));
+  const out = new Set();
+  for (const f of flows) {
+    const s = readJson(join(HOME, 'flows', f, 'state.json'), {});
+    const list = Array.isArray(s.do_not_contact) ? s.do_not_contact : [];
+    for (const x of list) {
+      const v = String(typeof x === 'string' ? x : (x?.email ?? x?.url ?? '')).trim().toLowerCase();
+      if (v) out.add(v);
+    }
+  }
+  return out;
 }
 
 function move(dir, file, sub, extra) {

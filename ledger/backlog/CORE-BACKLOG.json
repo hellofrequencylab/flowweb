@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 259,
+    "row_count": 260,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 134
+    "new_core_rows": 135
   },
   "rows": [
     {
@@ -9204,6 +9204,37 @@
         "ledger/rows/FW-C-260.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-overseer.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-261",
+      "title": "The flows' Aikido findings stay fixed: calendar fetches cannot be rebound to a private address, full country names are screened, the sender honours every do-not-contact list",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Three findings, none Tier 0. (1) fetchCalendar resolved the host and checked every address, then let fetch() resolve it again, so a name that answered a public address first and a private one second (DNS rebinding) was fetched at the private address (1579651728). (2) A hunt lead's country was kept only as a two-letter code, so 'Germany' or 'Ontario' became null and the lead passed the restricted-region screen (1579651768). (3) senders/email.mjs read do-not-contact only from the sending flow's own state.json, so a person on the shared list (neighborhood-activation) or on a copy's base flow's list was still emailed (1579651760). Now: the default calendar fetch goes through node:http(s) with a socket lookup that checks each address as it connects, so the address used is the one checked; a restricted country named in full, in English or its own language, or a UK nation or Canadian province, maps to its code; the sender reads the sending flow, the shared flow and a copy's base flow, as fwd's doNotContactList does. Note: flows/hunts, flows/hunt-reach and flows/idle-hunts fail on main as well, because their fake hunt events are now dated in the past.",
+      "acceptance": [
+        "A calendar name that rebinds to a private address between check and connect is refused and never reached.",
+        "A restricted country given as a full name is screened like its code; a place that is not restricted is not.",
+        "The email sender skips a person on the shared or the base flow's do-not-contact list."
+      ],
+      "verify_probe": "pnpm probe security/aikido-flows",
+      "files_hint": [
+        "packages/daemon/src/flows/event-intake.ts",
+        "packages/daemon/src/flows/hunts.ts",
+        "senders/email.mjs",
+        "docs/decisions/C1-aikido-flows-2026-12-28.md",
+        "ledger/rows/FW-C-261.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-flows.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"

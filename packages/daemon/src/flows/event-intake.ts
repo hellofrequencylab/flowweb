@@ -8,7 +8,11 @@
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { existsSync, readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import type { LookupFunction } from 'node:net';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { type LeadNode, leadsPath, loadGraph, nodesFor, refreshLeads } from './leads.ts';
 import { writeJsonAtomic } from './neighborhood-admin.ts';
 
@@ -354,6 +358,56 @@ export function parseRss(text: string, feedUrl: string | null, now: Date): Extra
 }
 
 /**
+ * A GET whose connection can only reach the addresses that were checked (Aikido 1579651728).
+ *
+ * Resolving the name, checking every address and then calling fetch() resolves it TWICE: a host whose
+ * DNS answers a public address the first time and 169.254.169.254 the second (DNS rebinding) passed the
+ * check and was fetched at the private one. Here the socket's own lookup is the check: the address the
+ * connection uses is the one that was vetted, in the same call. TLS still verifies the host name.
+ */
+function pinnedGet(vet: (addr: string) => void): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(input instanceof Request ? input.url : input));
+    const lookup: LookupFunction = (host, opts, cb) => {
+      dnsLookup(host, { all: true, verbatim: true }).then(
+        (list) => {
+          try {
+            for (const a of list) vet(a.address);
+          } catch (e) {
+            return cb(e as Error, '', 4);
+          }
+          const first = list[0];
+          if (!first) return cb(new Error(`${host} resolved to nothing`), '', 4);
+          if ((opts as { all?: boolean }).all)
+            return (cb as unknown as (e: null, l: typeof list) => void)(null, list);
+          cb(null, first.address, first.family);
+        },
+        (e: Error) => cb(e, '', 4),
+      );
+    };
+    const send = u.protocol === 'https:' ? httpsRequest : httpRequest;
+    return await new Promise<Response>((resolve, reject) => {
+      const req = send(
+        u,
+        { method: 'GET', lookup, ...(init?.signal ? { signal: init.signal } : {}) },
+        (res) => {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(res.headers))
+            if (typeof v === 'string') headers.set(k, v);
+            else if (Array.isArray(v)) for (const x of v) headers.append(k, x);
+          const status = res.statusCode ?? 502;
+          const body =
+            status === 204 || status === 304 ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>);
+          resolve(new Response(body, { status, headers }));
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+  }) as typeof fetch;
+}
+
+/**
  * One fetch of a calendar or feed: no redirects followed, a size cap read as it streams, a timeout, and
  * never a private, link-local or unique-local address (the host name is resolved first, and every address
  * it resolves to must be public). Loopback stays allowed by default (a calendar served on this machine),
@@ -386,10 +440,22 @@ export async function fetchCalendar(
     if (privateAddress(a) === 'loopback' && [FWD_PORT, process.env.FW_PORT].includes(port))
       throw new IntakeError(400, 'that address is FlowWeb itself');
   }
+  // The real fetch is replaced by one whose socket re-checks each address as it connects, so the name
+  // cannot answer differently between the check above and the connection (DNS rebinding).
+  const vet = (a: string) => {
+    const kind = privateAddress(a, loopback);
+    if (kind)
+      throw new IntakeError(400, `${u.hostname} is a ${kind} address; fwd fetches public calendars only`);
+    if (privateAddress(a) === 'loopback' && [FWD_PORT, process.env.FW_PORT].includes(port))
+      throw new IntakeError(400, 'that address is FlowWeb itself');
+  };
+  const pinned = get === fetch && !o.lookup;
+  const send = pinned ? pinnedGet(vet) : get;
   let res: Response;
   try {
-    res = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+    res = await send(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
   } catch (e) {
+    if (e instanceof IntakeError) throw e;
     throw new IntakeError(502, `could not fetch the calendar: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (res.status >= 300 && res.status < 400)

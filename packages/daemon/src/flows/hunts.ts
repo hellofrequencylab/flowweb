@@ -132,6 +132,56 @@ export const RESTRICTED_COUNTRIES = new Set(
     .split(' ')
     .filter(Boolean),
 );
+/**
+ * Restricted places by name, lower case, to their code. A lead's country used to be kept only when it
+ * was a two-letter code, so "Germany" or "United Kingdom" was dropped to null and the lead passed the
+ * screen (Aikido 1579651768). Names cover each restricted country in English and its own language,
+ * plus the UK's nations and Canada's provinces and territories.
+ */
+const RESTRICTED_BY_NAME: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    AT: 'austria|österreich',
+    BE: 'belgium|belgique|belgië',
+    BG: 'bulgaria|българия',
+    HR: 'croatia|hrvatska',
+    CY: 'cyprus|κύπρος',
+    CZ: 'czechia|czech republic|česko|česká republika',
+    DK: 'denmark|danmark',
+    EE: 'estonia|eesti',
+    FI: 'finland|suomi',
+    FR: 'france',
+    DE: 'germany|deutschland',
+    GR: 'greece|ελλάδα|hellas',
+    HU: 'hungary|magyarország',
+    IE: 'ireland|éire|republic of ireland',
+    IT: 'italy|italia',
+    LV: 'latvia|latvija',
+    LT: 'lithuania|lietuva',
+    LU: 'luxembourg',
+    MT: 'malta',
+    NL: 'netherlands|nederland|holland|the netherlands',
+    PL: 'poland|polska',
+    PT: 'portugal',
+    RO: 'romania|românia',
+    SK: 'slovakia|slovensko',
+    SI: 'slovenia|slovenija',
+    ES: 'spain|españa',
+    SE: 'sweden|sverige',
+    IS: 'iceland|ísland',
+    LI: 'liechtenstein',
+    NO: 'norway|norge',
+    GB: 'uk|u.k.|united kingdom|great britain|britain|england|scotland|wales|northern ireland',
+    CA: 'canada|ontario|quebec|québec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|newfoundland and labrador|prince edward island|yukon|nunavut|northwest territories',
+  }).flatMap(([code, names]) => names.split('|').map((n) => [n, code] as const)),
+);
+
+/** A lead's country as a code: a two-letter code as given, or a restricted place named in full. */
+export function countryCode(v: string): string | null {
+  const t = v.trim();
+  if (/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
+  return RESTRICTED_BY_NAME.get(t.toLowerCase().replace(/\s+/g, ' ')) ?? null;
+}
+
 const RESTRICTED_TLDS = new Set(
   [...RESTRICTED_COUNTRIES].map((c) => c.toLowerCase()).concat(['eu', 'uk', 'el']),
 );
@@ -289,7 +339,7 @@ export function parseLeads(raw: unknown): HuntLead[] {
   return list.filter(isObj).map((l) => {
     const ev = isObj(l.event) ? l.event : {};
     const org = isObj(l.organizer) ? l.organizer : {};
-    const country = (v: unknown) => (/^[A-Za-z]{2}$/.test(text(v)) ? text(v).toUpperCase() : null);
+    const country = (v: unknown) => countryCode(text(v));
     const via = text(org.contact_via).toLowerCase();
     const contact_via: ContactVia = via in SEND_VIA ? (via as ContactVia) : 'email';
     const email = text(org.email).toLowerCase();
