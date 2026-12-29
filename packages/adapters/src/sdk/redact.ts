@@ -20,15 +20,27 @@ export const SECRET_PATTERNS: readonly SecretPattern[] = [
   { kind: 'slack_token', re: /xox[bpas]-[A-Za-z0-9-]{8,}/g },
 ];
 
+/** At this length a literal is replaced wherever it appears, even inside a longer word. */
 const MIN_LITERAL_LENGTH = 8;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export class Redactor {
   private readonly literals: string[];
+  /**
+   * Shorter credential values, matched only as a whole token. They used to be dropped, so a short PIN
+   * or password reached events and results in the clear (Aikido 1579651709). Matching them only where
+   * no letter or digit touches either side redacts the value itself without blanking every word that
+   * happens to contain it.
+   */
+  private readonly short: RegExp[];
 
   constructor(literalSecrets: Iterable<string> = []) {
-    this.literals = [...new Set([...literalSecrets].filter((s) => s.length >= MIN_LITERAL_LENGTH))].sort(
-      (a, b) => b.length - a.length,
-    );
+    const all = [...new Set([...literalSecrets].map((s) => s.trim()).filter((s) => s.length > 0))];
+    this.literals = all.filter((s) => s.length >= MIN_LITERAL_LENGTH).sort((a, b) => b.length - a.length);
+    this.short = all
+      .filter((s) => s.length < MIN_LITERAL_LENGTH)
+      .sort((a, b) => b.length - a.length)
+      .map((s) => new RegExp(`(?<![A-Za-z0-9])${escapeRe(s)}(?![A-Za-z0-9])`, 'g'));
   }
 
   text(input: string): string {
@@ -36,6 +48,7 @@ export class Redactor {
     for (const lit of this.literals) {
       if (out.includes(lit)) out = out.split(lit).join('[REDACTED:credential]');
     }
+    for (const re of this.short) out = out.replace(re, '[REDACTED:credential]');
     for (const p of SECRET_PATTERNS) {
       p.re.lastIndex = 0;
       out = out.replace(p.re, `[REDACTED:${p.kind}]`);

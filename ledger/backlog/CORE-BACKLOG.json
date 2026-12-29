@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 260,
+    "row_count": 261,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -28,7 +28,7 @@
       }
     },
     "full_plan_rows_included": 37,
-    "new_core_rows": 135
+    "new_core_rows": 136
   },
   "rows": [
     {
@@ -9235,6 +9235,42 @@
         "ledger/rows/FW-C-261.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/aikido-flows.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
+    },
+    {
+      "id": "FW-C-262",
+      "title": "The adapters' Aikido findings stay fixed: budgets count the vendor's final usage, Codex loads no MCP servers, short credentials are redacted, instruction files cannot be links or pose as rules",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "M",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "Daniel, 2026-12-28 ('I want zero warnings', Aikido AI code audit of the flowweb repo). Five adapter findings fixed here, none Tier 0. (1) The vendor's final usage replaced the running count and was never checked against the caps, so a vendor that reported nothing per turn, or less at the end, ran past max_tokens and max_usd (1579651668). (2) Codex loaded every MCP server configured under CODEX_HOME whenever --ignore-user-config was missing (1579651738). (3) Credentials shorter than eight characters were never redacted (1579651709). (4) An instruction file that was a symlink was followed out of the worktree into the prompt (1579651686). (5) Instruction files opened the prompt ahead of the platform's rules, where a line in them read as the platform's own (1579651750). Now: the final cost is the larger of counted and reported, per field, and the caps are checked on it; every Codex argv passes --config mcp_servers={}; short credentials are redacted as whole tokens; an instruction file must be a plain file whose real path is inside the worktree; the Rules come first and each instruction file follows as labelled repository guidance that cannot widen the scope. Five findings need OS-level isolation rather than a code change and are written up for the Owner in docs/decisions/C1-aikido-adapters-2026-12-28.md: 1579651714 (egress allowlist not enforced), 1579651722 (persistent CODEX_HOME), 1579651689 (Office runs), 1579651758 (hunt web egress), 1579651737 (probes run outside the sandbox).",
+      "acceptance": [
+        "A run whose final result reports usage past the token or dollar cap ends budget_exceeded, and its cost is never below the estimate.",
+        "Every Codex run, fresh or resumed, empties the MCP server table on the command line.",
+        "A credential shorter than eight characters is redacted as a whole token.",
+        "An instruction file that is a symlink is refused, and instruction files follow the Rules as labelled data."
+      ],
+      "verify_probe": "pnpm probe security/aikido-adapters",
+      "files_hint": [
+        "packages/adapters/src/sdk/engine.ts",
+        "packages/adapters/src/sdk/prompt.ts",
+        "packages/adapters/src/sdk/redact.ts",
+        "packages/adapters/src/codex/index.ts",
+        "packages/adapters/src/fake/index.ts",
+        "packages/adapters/src/fake/vendor.mjs",
+        "packages/adapters/test/codex.test.ts",
+        "docs/decisions/C1-aikido-adapters-2026-12-28.md",
+        "ledger/rows/FW-C-262.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-adapters.test.ts",
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-28 in the thread 'Fix Aikido audit findings in side repos': I want zero warnings"
