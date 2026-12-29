@@ -13,7 +13,14 @@ const INVITE_KEY = 'fw.invite';
 /** The token in an invite link's address, /join/<token>, or null. */
 export function inviteFromPath(path: string): string | null {
   const m = /^\/join\/([^/?#]+)\/?$/.exec(path);
-  return m ? decodeURIComponent(m[1] as string) : null;
+  if (!m) return null;
+  // A malformed escape in the link (/join/%E0) is not an invite; it must not throw out of render
+  // (Aikido 1579651694).
+  try {
+    return decodeURIComponent(m[1] as string);
+  } catch {
+    return null;
+  }
 }
 
 /** Keeps the invite through the sign-in, link or Google round trip, for this tab only. */

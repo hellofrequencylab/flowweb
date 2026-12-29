@@ -54,6 +54,13 @@ function goal(instruction: string, voice: string): string {
 }
 
 /** Runs the flow's engine once on one draft and answers the proposal. Refused with a reason when it may not run. */
+/**
+ * Flows with a rewrite running. The budget check reads spend that is recorded only when a run ends, so
+ * two rewrites started together both passed it and could spend the budget twice over (Aikido
+ * 1579651700). One rewrite per flow at a time means each check sees every earlier run's spend.
+ */
+const rewriting = new Set<string>();
+
 export async function rewriteDraft(
   d: CycleDeps,
   o: { flow: string; id: string; instruction?: unknown; subject?: unknown; body?: unknown },
@@ -78,10 +85,25 @@ export async function rewriteDraft(
   const view = supervisorView({ reader: d.writer, repoRoot: d.repoRoot, fwHome: d.fwHome });
   if (view.kill_switch) throw conflict('kill_switch', 'The kill switch is engaged.');
   if (view.paused) throw conflict('paused', 'The Supervisor is paused.');
+  if (rewriting.has(o.flow))
+    throw conflict('busy', 'A rewrite for this flow is already running. Try again when it is done.');
   const b = view.flows.find((f) => f.key === o.flow)?.budget;
   if (b && b.max_usd != null && b.spent_usd != null && b.spent_usd >= b.max_usd)
     throw conflict('budget', "This flow's budget for the period is spent.");
+  rewriting.add(o.flow);
+  try {
+    return await rewriteOnce(d, o, draft, instruction);
+  } finally {
+    rewriting.delete(o.flow);
+  }
+}
 
+async function rewriteOnce(
+  d: CycleDeps,
+  o: { flow: string; id: string; instruction?: unknown; subject?: unknown; body?: unknown },
+  draft: { subject: string | null; body: string },
+  instruction: string,
+): Promise<RewriteProposal> {
   const subject = typeof o.subject === 'string' ? o.subject : draft.subject;
   const body = typeof o.body === 'string' && o.body.trim() !== '' ? o.body : draft.body;
   const stream = flowStream(d.repoRoot, o.flow) ?? {};

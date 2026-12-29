@@ -74,13 +74,31 @@ export interface ChangeRequestReply {
   model: string | null;
 }
 
-function walk(root: string, rel = ''): { path: string; plain: boolean }[] {
-  const out: { path: string; plain: boolean }[] = [];
+/** At most this many entries are listed from what the agent left (Aikido 1579651691). */
+export const MAX_WALK_ENTRIES = 5_000;
+/** Folders deeper than this are not descended: no real site nests this far. */
+export const MAX_WALK_DEPTH = 32;
+
+class TooMuchOutput extends Error {}
+
+/**
+ * Every entry under `root`, links reported and never followed.
+ *
+ * BOUNDED BEFORE IT IS BUILT (Aikido 1579651691). The agent controls this folder, so a run that
+ * writes a million files or a deeply nested tree used to be listed in full, in memory, before any
+ * limit was checked. Past MAX_WALK_ENTRIES or MAX_WALK_DEPTH the walk stops and the request fails.
+ */
+function walk(root: string, rel = '', out: { path: string; plain: boolean; size: number }[] = [], depth = 0) {
+  if (depth > MAX_WALK_DEPTH) throw new TooMuchOutput('the folders are nested too deep');
   for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
+    if (out.length >= MAX_WALK_ENTRIES) throw new TooMuchOutput('too many files');
     const path = rel ? `${rel}/${e.name}` : e.name;
     // A link is never followed: a linked folder or file is reported, not read.
-    if (e.isDirectory()) out.push(...walk(root, path));
-    else out.push({ path, plain: e.isFile() && lstatSync(join(root, path)).nlink === 1 });
+    if (e.isDirectory()) walk(root, path, out, depth + 1);
+    else {
+      const st = lstatSync(join(root, path));
+      out.push({ path, plain: e.isFile() && st.nlink === 1, size: st.size });
+    }
   }
   return out;
 }
@@ -263,13 +281,32 @@ export async function requestSiteChange(
 
   // What the agent left in site/, checked file by file. Everything else in the folder is ignored.
   const out: SiteFiles = new Map();
-  const after = lstatSync(siteDir).isDirectory() ? walk(siteDir) : [];
+  let after: { path: string; plain: boolean; size: number }[] = [];
+  try {
+    after = lstatSync(siteDir).isDirectory() ? walk(siteDir) : [];
+  } catch (e) {
+    if (!(e instanceof TooMuchOutput)) throw e;
+    return done(
+      'failed',
+      `The change left more than FlowWeb will read back (${e.message}). Nothing was written.`,
+      {
+        ...spent,
+        agent_note,
+      },
+    );
+  }
+
   const seen = new Set(after.map((f) => f.path));
   for (const path of before.keys())
     if (!seen.has(path)) skip(path, 'FlowWeb never deletes a file; it was left as it was');
   for (const f of after) {
     if (!f.plain) {
       skip(f.path, 'it is a link, not a plain file');
+      continue;
+    }
+    // The size is checked from lstat BEFORE the read, so a huge file is never loaded at all.
+    if (f.size > MAX_FILE_BYTES) {
+      skip(f.path, 'the file is too large');
       continue;
     }
     const body = readFileSync(join(siteDir, f.path));
@@ -280,11 +317,14 @@ export async function requestSiteChange(
     else if (body.length > MAX_FILE_BYTES) skip(f.path, 'the file is too large');
     else if (findSecrets(body.toString('utf8')).length) skip(f.path, 'it looks like it holds a secret');
     else out.set(f.path, new Uint8Array(body));
+    // Refused as soon as it is over, not after every file is held: at most MAX_CHANGED_FILES
+    // bodies of MAX_FILE_BYTES each are ever in memory at once.
+    if (out.size > MAX_CHANGED_FILES) break;
   }
   if (out.size > MAX_CHANGED_FILES)
     return done(
       'failed',
-      `The change touched ${out.size} files, more than the ${MAX_CHANGED_FILES} allowed for one request. Nothing was written.`,
+      `The change touched more than the ${MAX_CHANGED_FILES} files allowed for one request. Nothing was written.`,
       { ...spent, agent_note },
     );
   if (out.size === 0)

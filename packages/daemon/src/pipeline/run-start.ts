@@ -68,6 +68,9 @@ import {
 import { chooseAdapter } from './route.ts';
 import { type SupervisedOutcome, type SupervisedRun, startSupervised } from './supervisor.ts';
 
+/** The largest diff a run may produce and have stored as evidence. No reviewable change is near it. */
+export const MAX_DIFF_CHARS = 20_000_000;
+
 export const LEASE_RESOURCE_KIND = 'branch';
 export const HEARTBEAT_MS = 30_000;
 const DEFAULT_WALL_CLOCK_S = 30 * 60;
@@ -1174,7 +1177,9 @@ async function execute(c: ExecCtx): Promise<void> {
       '--no-ext-diff',
       `${baseSha}...${headSha}`,
     ],
-    { cwd: c.repoDir },
+    // The agent wrote what this prints, so it is bounded before it is held (Aikido 1579651780).
+    // Past the limit git is stopped and the run fails here, before the patch reaches disk.
+    { cwd: c.repoDir, maxOutput: MAX_DIFF_CHARS },
   );
   const diffPath = join(c.fwHome, 'runs', runId, 'diff.patch');
   writeFileSync(diffPath, diffText, { mode: 0o600 });
