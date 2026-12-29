@@ -40,6 +40,7 @@ import { batchApprove } from './flows/sequence.ts';
 import { buildProposal, checkOutcomes, runSiteImprovement } from './flows/site-build.ts';
 import { diagnoseFinding } from './flows/site-diagnose.ts';
 import * as siteImprovement from './flows/site-improvement.ts';
+import * as siteWatch from './flows/site-watch.ts';
 import { type Halted, haltLiveWork, watchKillSwitch } from './kill-halt.ts';
 import { setDuty, startDuties } from './office/duties.ts';
 import { advanceGoals, setGoal } from './office/goals.ts';
@@ -387,6 +388,42 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_SITE_SENSE_CHECK_MS) || 15 * 60_000,
   );
   senseTimer.unref();
+  // ---- site watch: pages and the last hour's errors, every hour (FW-C-275) --------------------------
+  // Due when the last check is older than the config's every_minutes. An alert it opens gives the Site watcher
+  // seat a to-do that runs here, unless the kill switch or a pause is on (runTask refuses then, in words).
+  let watchBusy: Promise<unknown> | null = null;
+  const watchSiteNow = async (): Promise<unknown> => {
+    while (watchBusy) await watchBusy.catch(() => undefined);
+    const p = siteWatch.runWatch({ repoRoot: REPO_ROOT, fwHome, writer, env: process.env });
+    watchBusy = p;
+    try {
+      const r = await p;
+      for (const a of r.opened) log(`site-watch: alert opened: ${a.title}`);
+      for (const a of r.closed) log(`site-watch: alert closed: ${a.title}`);
+      for (const id of r.tasks)
+        void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+      return r;
+    } finally {
+      watchBusy = null;
+    }
+  };
+  const watchSite = async (): Promise<void> => {
+    if (watchBusy) return;
+    const w = siteWatch.watchConfig(siteImprovement.loadConfig(REPO_ROOT, fwHome));
+    if (!w || !siteWatch.watchDue(fwHome, w, new Date())) return;
+    try {
+      await watchSiteNow();
+    } catch (e) {
+      log(`site-watch: error: ${(e as Error)?.message ?? e}`);
+    }
+  };
+  const firstWatch = setTimeout(() => void watchSite(), 5_000);
+  firstWatch.unref();
+  const watchTimer = setInterval(
+    () => void watchSite(),
+    Number(process.env.FW_SITE_WATCH_CHECK_MS) || 5 * 60_000,
+  );
+  watchTimer.unref();
   // ---- daily duties (FW-C-233) ------------------------------------------------------------------
   // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
   // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
@@ -745,6 +782,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       // FW-C-221: build an approved fix into a draft pull request now, and check what became of earlier ones.
       buildSite: (id) => buildProposal({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id),
       checkSite: () => checkOutcomes({ repoRoot: REPO_ROOT, fwHome, env: process.env, log }),
+      // FW-C-275: the Site watcher's check, now; an alert's to-do runs like any office to-do.
+      watchSite: () => watchSiteNow(),
       // FW-C-109: event intake asks the flow's engine only when its parsers find no event.
       extractEvents: (key, text) =>
         extractWithEngine({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, key, text),

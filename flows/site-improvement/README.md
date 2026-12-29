@@ -23,7 +23,14 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    merges it compares the finding's numbers with the proposal's and writes improved, no change or worse into
    the proposal and `learnings.jsonl`.
 
-Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`.
+6. **Watch** (FW-C-275). Every hour (config `watch.every_minutes`) fwd fetches the key pages in `watch.pages`
+   and counts the last hour's production errors with the same Vercel read. A page that fails two checks in a row,
+   or an hour with at least `min_errors` errors and `spike_ratio` times the usual hour, opens one alert. The alert
+   seat (`watch.alert_seat`, the Site watcher in Frequency's office) gets a to-do that runs, and the alert shows
+   on `GET /v1/flows/site-improvement` and in every office briefing until a healthy check closes it. Unreadable
+   logs count as unknown, never zero. Check now: `POST /v1/flows/site-improvement/watch`.
+
+Files live under `$FW_HOME/flows/site-improvement/`: `readings/<date>.json`, `findings.json`, `pull.json`, and `watch/history.jsonl` + `watch/alerts.json`.
 Building needs `git` and `gh` signed in to GitHub on fwd's machine (or `FW_GH_BIN`).
 To read errors, store a Vercel token with read access as credential `crd_vercellogs` and make sure the
 `vercel` CLI is on fwd's PATH (or set `FW_VERCEL_CLI_BIN`).
