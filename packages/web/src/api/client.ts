@@ -1285,6 +1285,26 @@ export const siteSettings = {
 };
 
 /**
+ * FW-C-286: the model on the Owner's own machine and the small jobs it does. `local_ai` is null until
+ * something is saved; `steps` at the top is every job that can be handed to it. No steps means off.
+ */
+export interface LocalAiChoice {
+  url: string;
+  model: string;
+  extra: Record<string, string | number | boolean>;
+  steps: string[];
+}
+export interface LocalAi {
+  local_ai: LocalAiChoice | null;
+  steps: { id: string; label: string; about: string }[];
+}
+export const localAi = {
+  get: async () => (await get<LocalAi>('/local-ai')).data,
+  save: (choice: LocalAiChoice, onQueued?: () => void) =>
+    ownerWrite<LocalAi>('POST', '/local-ai', choice, onQueued),
+};
+
+/**
  * FW-C-182: a client site as the Owner's machine reports it: each person's playground, the proposals
  * waiting for a yes, and every release. People are named by their sign-in email.
  */

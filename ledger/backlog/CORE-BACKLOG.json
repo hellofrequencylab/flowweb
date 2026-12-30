@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 283,
+    "row_count": 284,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -10015,6 +10015,48 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the project DARKLORD: \"I want to install an AI on this computer that this computer can handle and be able to have it running FlowWeb tasks all the time.\""
+    },
+    {
+      "id": "FW-C-286",
+      "title": "Settings has a Local AI section: the Owner points FlowWeb at a model on his own machine and picks which small jobs it does",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "E1.4 Second vendor and routing",
+      "priority": "P2",
+      "size": "M",
+      "lane": "ui",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-285"
+      ],
+      "description": "FW-C-285 lets fwd hand three small flow jobs (sorting a reply, reading an event page, rewriting a draft) to a model on the Owner's own machine and keeps the choice behind GET and POST /v1/local-ai. This row is the page for it. Settings gets a Local AI section right after \"AI for each flow\": the server address, the model name, one tick box per job that fwd lists, and Save. With no job ticked local AI is off. The options fwd keeps beside the choice (extra) are sent back as they were read, and start as no reasoning when nothing was saved. An older fwd that has no such route gets one plain sentence and no form. On flowweb.app the save travels the way a site settings save does: a flow.edit on the base flow carrying only local_ai, which the relay turns into POST /local-ai, so there is no new request kind and no database change. The site refuses an address that carries a user name or password, an unknown job, an unknown key and anything key-shaped before it is queued, and the relay checks again. The relay mirrors GET /local-ai so the site can show the choice, and Kevin cannot propose a change to it.",
+      "acceptance": [
+        "Settings shows Local AI right after \"AI for each flow\", with the saved address, model and jobs",
+        "Save posts the address, the model, the ticked jobs and the options as they were read",
+        "A machine with no local AI yet gets one plain sentence and no form",
+        "A person who may not change it can read the choice and change nothing",
+        "A save from flowweb.app rides a flow.edit carrying only local_ai and lands on POST /local-ai; a bad one is refused at both ends",
+        "The relay mirrors /local-ai and Kevin cannot propose a change to it",
+        "No new request kind, no migration and no new dependency"
+      ],
+      "verify_probe": "pnpm probe ui/local-ai-settings",
+      "files_hint": [
+        "packages/web/src/settings/LocalAiSettings.tsx",
+        "packages/web/src/settings/SettingsPage.tsx",
+        "packages/web/src/api/client.ts",
+        "hosted/server/requests.mjs",
+        "hosted/server/console.mjs",
+        "hosted/relay/fw-relay.mjs",
+        "hosted/test/requests.test.mjs",
+        "hosted/test/console.test.mjs",
+        "ledger/rows/FW-C-286.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/ui/local-ai-settings.mjs",
+        "probes/ui/local-ai-settings.spec.tsx",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the project DARKLORD: \"I would love it if FlowWeb had the capability to hook up a local AI as well as all of the other options.\""
     }
   ]
 }

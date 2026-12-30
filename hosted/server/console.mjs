@@ -331,8 +331,8 @@ export async function answerConsole(body, { env = {}, fetchImpl = fetch, role = 
   const msg = await res.json().catch(() => null);
   if (!msg || msg.stop_reason === 'refusal') return bad(500, 'no_answer', 'The console could not answer that.');
   const blocks = Array.isArray(msg.content) ? msg.content : [];
-  // Kevin's own settings are changed in Settings only, never from a proposal of his.
-  const proposals = (canChange ? keepProposals(blocks, { role, flows, ...(office ? { max: MAX_OFFICE_PROPOSALS } : {}) }) : []).filter((p) => p.path !== '/site-settings');
+  // Kevin's own settings, and the local AI choice, are changed in Settings only, never from a proposal of his.
+  const proposals = (canChange ? keepProposals(blocks, { role, flows, ...(office ? { max: MAX_OFFICE_PROPOSALS } : {}) }) : []).filter((p) => p.path !== '/site-settings' && p.path !== '/local-ai');
   let answer = blocks
     .filter((c) => c?.type === 'text')
     .map((c) => c.text)

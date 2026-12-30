@@ -589,3 +589,40 @@ test('FW-C-250: a reject carries a skip reason or reject code and a note to fwd'
   assert.ok(draftRequestOf('POST', `${P}/reject`, { note: 'x'.repeat(501) }).error);
   assert.ok(draftRequestOf('POST', `${P}/reject`, { note: '  ' }).error);
 });
+
+test('a local AI save rides a flow.edit on the base flow and lands on /local-ai (FW-C-286)', () => {
+  const body = { url: 'http://127.0.0.1:11434/v1', model: 'qwen3.5:4b', steps: ['reply', 'rewrite'], extra: { reasoning_effort: 'none' } };
+  const req = requestOf('POST', '/local-ai', body);
+  assert.equal(req.kind, 'flow.edit');
+  assert.equal(req.flow, 'neighborhood-activation');
+  assert.deepEqual(req.payload, { local_ai: body });
+  assert.deepEqual(fwdCallFor(req), { method: 'POST', path: '/local-ai', body });
+  assert.equal(requestOf('GET', '/local-ai', {}), null);
+  // No steps means off, and extra may be left out.
+  const off = { url: 'https://gpu.example.test/v1', model: 'org/model-7b', steps: [] };
+  assert.deepEqual(fwdCallFor(requestOf('POST', '/local-ai', off)), { method: 'POST', path: '/local-ai', body: off });
+  for (const refused of [
+    {},
+    { ...body, url: 'http://someone:pass@127.0.0.1:11434/v1' },
+    { ...body, url: 'ftp://127.0.0.1/v1' },
+    { ...body, url: 'not an address' },
+    { ...body, url: `http://127.0.0.1/${'a'.repeat(200)}` },
+    { ...body, model: '' },
+    { ...body, model: 'two words' },
+    { ...body, model: 'x'.repeat(121) },
+    { ...body, steps: ['reply', 'draft'] },
+    { ...body, steps: ['reply', 'reply'] },
+    { ...body, steps: 'reply' },
+    { ...body, extra: ['none'] },
+    { ...body, extra: { headers: { authorization: 'x' } } },
+    { ...body, extra: { api_key: `sk-ant-api03-${'a'.repeat(40)}` } },
+    { ...body, model: `sk-ant-api03-${'a'.repeat(40)}` },
+    { ...body, api_key: 'x' },
+  ])
+    assert.ok(requestOf('POST', '/local-ai', refused).error, JSON.stringify(refused));
+  // The relay refuses one that was changed after it was queued, or aimed at another flow.
+  assert.equal(fwdCallFor({ ...req, payload: { local_ai: { ...body, steps: ['draft'] } } }), null);
+  assert.equal(fwdCallFor({ ...req, flow: 'local-pulse' }), null);
+  // A site settings save is still a site settings save.
+  assert.equal(fwdCallFor(requestOf('POST', '/site-settings', { kevin: { instructions: 'Short.' } })).path, '/site-settings');
+});
