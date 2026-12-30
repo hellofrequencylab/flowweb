@@ -26,9 +26,10 @@ import {
   renameSync,
   writeSync,
 } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { newId, nowIso, type Reader, sha256Hex, type Writer } from '@fw/eventlog';
 import { createDecisionItem, ownerId } from '@fw/ledger';
+import { inside } from '../fs-inside.ts';
 
 /** The only sentences an ask can put in front of the Owner. `{n}` is the count from the file. */
 export const SENTENCES: Record<string, { text: string; reversible: boolean }> = {
@@ -56,7 +57,7 @@ export type AskRefusal = 'too_big' | 'not_json' | 'wrong_shape' | 'wrong_id' | '
 /** Reads `<fwHome>/outside-asks/config.json`. Null (off) when it is missing or names no absolute folder. */
 export function loadAsksConfig(fwHome: string): { folder: string; link?: string } | null {
   try {
-    const v = JSON.parse(readFileSync(join(fwHome, 'outside-asks', 'config.json'), 'utf8')) as {
+    const v = JSON.parse(readFileSync(inside(fwHome, 'outside-asks', 'config.json'), 'utf8')) as {
       folder?: unknown;
       link?: unknown;
     };
@@ -103,10 +104,11 @@ const isRealDir = (p: string): boolean => {
 };
 
 /** The bytes of a plain file with one name, opened without following a link. Null for anything else. */
-function readPlain(path: string): Uint8Array | null {
+function readPlain(dir: string, name: string): Uint8Array | null {
   let fd: number | undefined;
   try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    // inside() refuses a name that would leave the folder, whatever the caller checked before.
+    fd = openSync(inside(dir, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const st = fstatSync(fd);
     if (!st.isFile() || st.nlink !== 1) return null;
     const buf = new Uint8Array(MAX_ASK_BYTES + 1);
@@ -120,10 +122,11 @@ function readPlain(path: string): Uint8Array | null {
 
 /** Writes `answers/<id>.json` once, whole (a temporary name, then a rename). An answer is never rewritten. */
 function writeAnswer(folder: string, id: string, answer: Record<string, unknown>): boolean {
-  const dir = join(folder, 'answers');
-  const path = join(dir, `${id}.json`);
-  if (!ID.test(id) || !isRealDir(dir) || existsSync(path)) return false;
-  const tmp = join(dir, `.${id}.tmp-${process.pid}`);
+  if (!ID.test(id)) return false;
+  const dir = inside(folder, 'answers');
+  const path = inside(dir, `${id}.json`);
+  if (!isRealDir(dir) || existsSync(path)) return false;
+  const tmp = inside(dir, `.${id}.tmp-${process.pid}`);
   const fd = openSync(
     tmp,
     constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
@@ -263,7 +266,7 @@ export function readAsks(o: { fwHome: string; writer: Writer; now?: Date }): Ask
   if (!cfg) return null;
   const now = o.now ?? new Date();
   const out: AsksRead = { created: [], refused: [], waiting: 0, answered: [] };
-  const asks = join(cfg.folder, 'asks');
+  const asks = inside(cfg.folder, 'asks');
   if (isRealDir(cfg.folder) && isRealDir(asks)) {
     const dir = opendirSync(asks);
     try {
@@ -272,7 +275,7 @@ export function readAsks(o: { fwHome: string; writer: Writer; now?: Date }): Ask
         const e = dir.readSync();
         if (!e) break;
         const id = e.name.endsWith('.json') ? e.name.slice(0, -5) : '';
-        if (!ID.test(id) || existsSync(join(cfg.folder, 'answers', `${id}.json`))) continue;
+        if (!ID.test(id) || existsSync(inside(cfg.folder, 'answers', `${id}.json`))) continue;
         if (
           o.writer.get('SELECT 1 FROM approvals WHERE subject_kind = ? AND subject_ref = ?', [
             SUBJECT_KIND,
@@ -280,7 +283,7 @@ export function readAsks(o: { fwHome: string; writer: Writer; now?: Date }): Ask
           ])
         )
           continue; // an id is read once: what the card shows never changes
-        const bytes = readPlain(join(asks, e.name));
+        const bytes = readPlain(asks, e.name);
         const ask = bytes ? parseAsk(id, bytes) : 'wrong_shape';
         if (typeof ask === 'string') {
           out.refused.push({ id, why: ask });
@@ -342,7 +345,7 @@ export function writeAnswers(o: { folder: string; writer: Writer; now?: Date }):
       at: r.answered_at ?? at,
     });
     if (wrote) done.push(r.ref);
-    if (r.approval === 'approved' && existsSync(join(o.folder, 'answers', `${r.ref}.json`)))
+    if (r.approval === 'approved' && existsSync(inside(o.folder, 'answers', `${r.ref}.json`)))
       o.writer.transaction((tx) => {
         const n = tx.run(
           "UPDATE approvals SET status = 'consumed', consumed_at = ? WHERE id = ? AND status = 'approved'",
