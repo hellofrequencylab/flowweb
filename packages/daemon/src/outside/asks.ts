@@ -300,41 +300,62 @@ export function readAsks(o: { fwHome: string; writer: Writer; now?: Date }): Ask
       dir.closeSync();
     }
   }
-  out.answered = writeAnswers({ folder: cfg.folder, reader: o.writer, now });
+  out.answered = writeAnswers({ folder: cfg.folder, writer: o.writer, now });
   return out;
 }
 
 /**
  * Writes the answer file of every ask that has none yet and is answered, expired, or can no longer be
- * approved (the kill switch revokes a pending approval). Only an Owner's approval is a yes. Returns their ids.
+ * approved (the kill switch revokes a pending approval). Only an Owner's approval is a yes. Once a yes is in
+ * its file the approval is marked consumed, so nothing else in FlowWeb can ever act on it. Returns the ids
+ * whose file was written.
  */
-export function writeAnswers(o: { folder: string; reader: Reader; now?: Date }): string[] {
-  const rows = o.reader.all<{
+export function writeAnswers(o: { folder: string; writer: Writer; now?: Date }): string[] {
+  const rows = o.writer.all<{
     ref: string;
+    id: string;
     card: string;
     approval: string;
     payload_hash: string;
     response_payload_hash: string | null;
     answered_at: string | null;
   }>(
-    `SELECT a.subject_ref AS ref, c.status AS card, a.status AS approval, a.payload_hash, a.response_payload_hash,
-            c.answered_at
+    `SELECT a.subject_ref AS ref, a.id, c.status AS card, a.status AS approval, a.payload_hash,
+            a.response_payload_hash, c.answered_at
        FROM approvals a JOIN decision_cards c ON c.approval_id = a.id
       WHERE a.subject_kind = ? AND (c.status IN ('answered','expired','withdrawn') OR a.status <> 'pending')
       ORDER BY c.created_at DESC, c.id LIMIT 500`,
     [SUBJECT_KIND],
   );
+  const at = nowIso(o.now ?? new Date());
   const done: string[] = [];
   for (const r of rows) {
+    const used = r.approval === 'consumed'; // a yes whose file was already written
     const yes =
-      r.card === 'answered' && r.approval === 'approved' && r.response_payload_hash === r.payload_hash;
+      r.card === 'answered' &&
+      (r.approval === 'approved' || used) &&
+      r.response_payload_hash === r.payload_hash;
     const wrote = writeAnswer(o.folder, r.ref, {
       answer: yes ? 'yes' : 'no',
       checksum: r.payload_hash,
       reason: r.card === 'answered' ? 'owner' : r.card === 'expired' ? 'expired' : 'stopped',
-      at: r.answered_at ?? nowIso(o.now ?? new Date()),
+      at: r.answered_at ?? at,
     });
     if (wrote) done.push(r.ref);
+    if (r.approval === 'approved' && existsSync(join(o.folder, 'answers', `${r.ref}.json`)))
+      o.writer.transaction((tx) => {
+        const n = tx.run(
+          "UPDATE approvals SET status = 'consumed', consumed_at = ? WHERE id = ? AND status = 'approved'",
+          [at, r.id],
+        );
+        if (n.changes > 0)
+          tx.appendEvent({
+            ...SYSTEM,
+            type: 'approval.consumed',
+            idempotency_key: `${r.id}:consumed`,
+            payload: { approval_id: r.id, subject_kind: SUBJECT_KIND, subject_ref: r.ref },
+          });
+      });
   }
   return done;
 }

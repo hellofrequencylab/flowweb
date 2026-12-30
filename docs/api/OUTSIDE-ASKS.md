@@ -15,14 +15,24 @@ Off until `$FW_HOME/outside-asks/config.json` exists:
 `link` is optional. When set, the card shows "See the full list" pointing at `link` + the ask's id. The
 address comes from this file only, never from an ask.
 
-The folder holds two folders, made by whoever installs it:
+The folder holds two folders. Whoever installs it makes them with exactly these rights (here fwd runs
+as the account `flowweb` and the asking program as `engine`):
 
-| Folder | Who writes | Who reads | Suggested mode |
+| Path | Owner : group | Mode | Meaning |
 |---|---|---|---|
-| `asks/` | the outside program | fwd | owned by the program's user, readable by fwd's user |
-| `answers/` | fwd | the outside program | owned by fwd's user, mode 0750, group of the program |
+| the folder itself | `root:root` | `0755` | Nobody but root can swap `asks/` or `answers/` for something else. |
+| `asks/` | `engine:flowweb` | `0750` | The program writes; fwd reads and cannot write. |
+| `answers/` | `flowweb:engine` | `2750` | fwd writes; nobody else can. The setgid bit gives each new answer the program's group, so the program can read it (answers are mode 0640). |
 
-The permissions matter: a "yes" is only worth something if nothing but fwd can write `answers/`.
+Get this wrong in one direction and the program cannot read its answers, which looks like a permanent no.
+Get it wrong in the other and something other than fwd can write a yes.
+
+## What a yes proves, and what it must not be used for
+
+A yes file proves that the account fwd runs as wrote it. It does not prove the Owner pressed the button:
+agents that FlowWeb runs work under that same account and could write the file themselves. So an outside
+program may use this only for things that can be undone, and should keep its own record and its own undo.
+Never use it to guard something that cannot be put back.
 
 ## The ask: `asks/<id>.json`
 
@@ -58,4 +68,5 @@ The card is an approve card behind a pending approval whose payload hash is the 
 own rules apply: only the configured Owner approves, the answered hash must equal the asked one, an expired
 approval cannot be approved, and nothing is approved while the kill switch is on. The answer route takes
 only these cards, only from a paired browser session (the CLI token is refused), and records the Owner, the
-time, the checksum and the session id in `approvals`, `decision_cards` and two events.
+time, the checksum and the session id in `approvals`, `decision_cards` and two events. Once a yes is
+in its answer file the approval is marked consumed, so nothing else in FlowWeb can act on it later.

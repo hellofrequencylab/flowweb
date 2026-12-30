@@ -7,7 +7,7 @@
 // link, no folder, no big file, no unknown sentence) and a bad one is answered no; the card's words are
 // FlowWeb's own; at most five cards are open at once; an id is read once; the CLI token cannot answer and a
 // paired browser can; a wrong checksum is refused; yes writes a "yes" file carrying the checksum and the
-// database records the Owner, the time and the browser session; no and no answer both write "no"; every other
+// database records the Owner, the time and the browser session, and the approval is then used up; no and no answer both write "no"; every other
 // card still answers 501.
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -155,9 +155,11 @@ test('only a paired browser answers, and only with the checksum that was shown',
     at: ok.json.data.answered_at,
   });
   const a = d.writer.get<Record<string, string>>(
-    "SELECT status, approver_id, method, response_payload_hash, responded_at FROM approvals WHERE subject_ref = 'batch0001'",
+    "SELECT status, approver_id, method, response_payload_hash, responded_at, consumed_at FROM approvals WHERE subject_ref = 'batch0001'",
   );
-  expect(a).toMatchObject({ status: 'approved', approver_id: 'own_local', method: 'deck_click', response_payload_hash: sum('a') });
+  // The yes is in its file, so the approval is used up: nothing else in FlowWeb can act on it.
+  expect(a).toMatchObject({ status: 'consumed', approver_id: 'own_local', method: 'deck_click', response_payload_hash: sum('a') });
+  expect(a?.consumed_at).toBeTruthy();
   const ev = d.writer.get<{ payload: string; actor_kind: string }>(
     "SELECT payload, actor_kind FROM events WHERE type = 'decision_card.answered' ORDER BY seq DESC LIMIT 1",
   );
@@ -194,7 +196,11 @@ test('no answer means no', () => {
   expireDecisionItems(d.writer, { now: () => later });
   read(later);
   for (const o of open) expect(answerFile(o.ref)).toMatchObject({ answer: 'no', reason: 'expired' });
-  expect(d.writer.get<{ n: number }>("SELECT COUNT(*) AS n FROM approvals WHERE status = 'approved'")?.n).toBe(1);
+  expect(
+    d.writer.all<{ status: string; n: number }>(
+      "SELECT status, COUNT(*) AS n FROM approvals WHERE status IN ('approved','consumed') GROUP BY status",
+    ),
+  ).toEqual([{ status: 'consumed', n: 1 }]);
 });
 
 test('with the kill switch on nothing is approved, and the ask is answered no', async () => {
