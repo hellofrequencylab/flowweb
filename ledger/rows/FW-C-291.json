@@ -1,0 +1,43 @@
+{
+  "id": "FW-C-291",
+  "title": "A program on this machine can ask the Owner yes or no through a folder, and the Owner answers in FlowWeb",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P2",
+  "size": "L",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [],
+  "description": "Nothing outside FlowWeb could ask the Owner for a decision, and no decision card could be answered at all (the answer route was 501). With a file at $FW_HOME/outside-asks/config.json naming a folder, fwd reads small ask files from its asks/ folder. An ask carries a key into a list of sentences kept in FlowWeb's code, a count and a sha256, and nothing else; it is treated as hostile (exact keys, 1024 bytes, a plain file, no link, no folder). A good ask becomes one small approve card in FlowWeb's own words behind a pending approval bound to the checksum. POST /v1/decision-cards/{id}/answer answers only such a card, only from a paired browser session and never from the CLI token, and records the Owner, the time, the checksum that was on screen and the session. fwd then writes the answer file into answers/. No answer by the approval lifetime, or the kill switch, is a no. Every other card still answers 501. No shared token, no new port, no migration, no new dependency.",
+  "acceptance": [
+    "With no config file nothing is read and nothing is written",
+    "An ask with an extra key, an unknown sentence, a wrong id, a bad count or checksum, or more than 1024 bytes is refused and answered no",
+    "A link, a folder or a file with another name in asks/ never becomes a card",
+    "The card's words are FlowWeb's own sentence with the count; an id is read once",
+    "At most five such cards are open at once",
+    "The CLI token cannot answer; a paired browser can, and only with the checksum the card was made with",
+    "Yes writes an answer file with yes, the checksum and reason owner; the approval records the Owner, the time and the session",
+    "No, no answer by the deadline and the kill switch all write no",
+    "Every other card still answers 501"
+  ],
+  "verify_probe": "pnpm probe ops/outside-asks",
+  "files_hint": [
+    "packages/daemon/src/outside/asks.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/README.md",
+    "docs/api/LOCAL-API-V1.md",
+    "docs/api/OUTSIDE-ASKS.md",
+    "packages/web/src/table/CardView.tsx",
+    "packages/web/src/api/client.ts",
+    "packages/web/src/api/types.ts",
+    "packages/web/src/api/wire.ts",
+    "ledger/rows/FW-C-291.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/ops/outside-asks.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-30 in the DARKLORD project: \"keep approvals on Flowweb\", and \"create flow web agents to systematically bring everything over and re organize it\"; the file sorting engine needs the Owner's yes for each batch."
+}

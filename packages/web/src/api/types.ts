@@ -208,6 +208,8 @@ export interface ApproveCard extends CardBase {
   cost_usd?: number | null;
   files?: DiffFileStat[];
   merge_slot?: { held: boolean; expires_at?: Iso | null } | null;
+  /** FW-C-291: asked by a program on this machine through the asks folder. A plain yes or no, no diff. */
+  outside?: boolean;
 }
 
 export interface ChooseCard extends CardBase {

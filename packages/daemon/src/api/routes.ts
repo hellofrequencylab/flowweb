@@ -34,6 +34,7 @@ import * as targeting from '../flows/targeting.ts';
 import { isSkipReason, recordSkip, todaySize, todayView } from '../flows/today.ts';
 import * as voiceNote from '../flows/voice-note.ts';
 import { officeView } from '../office/index.ts';
+import { AskError, isOutsideAsk } from '../outside/asks.ts';
 import { flowRef, liveCopies } from '../overseer/copies.ts';
 import { type DraftView, editDraft, listDrafts, markDraft } from '../overseer/drafts.ts';
 import {
@@ -137,6 +138,8 @@ export interface ApiDeps {
   sites?: SiteControls;
   /** WS-P0-021: fw ledger close on fwd's writer, for when fwd holds the lock. Absent: 501. */
   ledger?: LedgerControls;
+  /** FW-C-291: the Owner's yes or no on a card made from an outside ask, on fwd's writer. Absent: 501. */
+  asks?: { answer(cardId: string, body: Row, session: { id: string }): unknown };
 }
 
 export interface SiteControls {
@@ -1906,7 +1909,9 @@ export function buildRouter(deps: ApiDeps): Router {
           );
       }
       // merge_slot and policy are null until C1 (FW-C-011 merge slot, FW-C-010 approval service).
-      return { data: { ...card, approval, pr, merge_slot: null, policy: null, files } };
+      // FW-C-291: a card made from an outside ask says so, and the page shows it as a plain yes or no.
+      const outside = isOutsideAsk(reader, params.id ?? '') ? { outside: true } : {};
+      return { data: { ...card, approval, pr, merge_slot: null, policy: null, files, ...outside } };
     }),
   );
 
@@ -1920,7 +1925,27 @@ export function buildRouter(deps: ApiDeps): Router {
 
   // ---- write routes that later rows add ----------------------------------------------------
   for (const [method, path, row, milestone] of NOT_IMPLEMENTED) {
-    r.add(method, path, () => {
+    r.add(method, path, async ({ req, params }) => {
+      // FW-C-291: the one kind of card that can be answered today is one made from an outside ask, and only
+      // from a paired browser. The CLI token is refused: it is a file, and a program can read a file.
+      if (path === '/v1/decision-cards/{id}/answer' && deps.asks && isOutsideAsk(reader, params.id ?? '')) {
+        const p = principalOf.get(req);
+        if (p?.kind !== 'session')
+          throw new ApiError(403, 'forbidden', 'this card is answered from a paired browser, not the CLI');
+        const body = await readJsonBody(req);
+        try {
+          const data = deps.asks.answer(params.id ?? '', body, p.session);
+          return env(() => ({ data }));
+        } catch (e) {
+          if (!(e instanceof AskError)) throw e;
+          if (e.code === 'invalid') throw new ApiError(400, 'validation_failed', e.message);
+          throw new ApiError(
+            409,
+            e.code === 'not_found' || e.code === 'not_outside' ? 'conflict' : e.code,
+            e.message,
+          );
+        }
+      }
       throw new ApiError(501, 'not_implemented', `${method} ${path} is not implemented in C0`, {
         row,
         milestone,

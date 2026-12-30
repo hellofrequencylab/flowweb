@@ -408,6 +408,7 @@ function mapCard(c: W.WCardDetail): V.DecisionCard {
         cost_usd: c.cost_usd,
         files: c.files,
         merge_slot: c.merge_slot,
+        outside: c.outside === true,
       };
     case 'choose':
       return {
@@ -613,8 +614,13 @@ export const api = {
       comment: r.comment,
       responded_at: new Date().toISOString(),
     }),
-  answer: (cardId: string, a: { option_id: string } | { value: string | number | boolean | null }) =>
-    post<unknown>(`/decision-cards/${enc(cardId)}/answer`, a),
+  answer: (
+    cardId: string,
+    a:
+      | { option_id: string }
+      | { value: string | number | boolean | null }
+      | { decision: 'approved' | 'denied'; payload_hash: string },
+  ) => post<unknown>(`/decision-cards/${enc(cardId)}/answer`, a),
   snooze: (cardId: string, until: string) =>
     post<unknown>(`/decision-cards/${enc(cardId)}/snooze`, { until }),
 

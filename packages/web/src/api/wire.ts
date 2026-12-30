@@ -323,6 +323,8 @@ export interface WCardDetail extends WCard {
     expires_at: string;
     status?: WApproval['status'];
   } | null;
+  /** FW-C-291: true for a card made from an outside ask. */
+  outside?: boolean;
   pr?: { url: string; number: number; current_head_sha: string; head_observed_at: string } | null;
   merge_slot?: { held: boolean; expires_at?: string | null } | null;
   policy?: { rule_id: string; rule_version: number; reason: string; tier: string } | null;

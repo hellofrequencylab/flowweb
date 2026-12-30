@@ -55,7 +55,7 @@ Errors: `{ "error": { "code": "not_found" | "validation_failed" | "kill_switch_e
 | Route | Body | Notes |
 |---|---|---|
 | `POST /approvals/{id}/respond` | approval-response.json (`decision`, `payload_hash`, `head_sha`, `method: "deck_click"`) | Stale hash or head is rejected with `stale_hash`. C1. |
-| `POST /decision-cards/{id}/answer` | `{option_id}` or `{value}` | C1/C2. |
+| `POST /decision-cards/{id}/answer` | `{option_id}` or `{value}`; for a card made from an outside ask `{decision: "approved" or "denied", payload_hash}` | C1/C2. Today only the outside-ask form is answered (FW-C-291, OUTSIDE-ASKS.md), from a paired browser; the rest is 501. |
 | `POST /kill-switch` / `POST /kill-switch/release` | `{reason}` | Engage works always; release is Owner only. C1. |
 | `POST /ledger/rows/{id}/accept` | `{}` | Accept a proposed row (scan stream). C2. |
 | `POST /decision-cards/{id}/snooze` | `{until}` | Never past the approval's `expires_at`. |

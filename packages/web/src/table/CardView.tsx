@@ -67,7 +67,9 @@ export function CardView({
 }) {
   const res = useResource(`card:${id}`, () => api.card(id), ['cards']);
   const card = res.data?.card;
-  const bundleId = card?.variant === 'approve' ? card.evidence_bundle_id : card?.evidence_bundle_id;
+  // FW-C-291: an outside ask has no diff and no checks to show, so its evidence column stays shut.
+  const outside = card?.variant === 'approve' && card.outside === true;
+  const bundleId = outside ? undefined : card?.evidence_bundle_id;
   const ev = useEvidence(bundleId);
   const diff = useDiff(card?.variant === 'approve' ? bundleId : undefined);
 
@@ -181,8 +183,10 @@ function CardBody({
   }
   const writeLock = macOnly ?? block ?? (!current ? 'This card is not current.' : null);
 
+  const outside = card.variant === 'approve' && card.outside === true;
   const approve = () =>
     card.variant === 'approve' &&
+    !outside &&
     !approveLock &&
     send(
       () =>
@@ -198,8 +202,12 @@ function CardBody({
     {
       a: () => open && card.variant === 'approve' && mode === 'idle' && approve(),
       d: () =>
-        open && (card.variant === 'approve' || card.variant === 'review') && !writeLock && setMode('deny'),
-      s: () => !chordPending() && open && !writeLock && setMode('snooze'),
+        open &&
+        !outside &&
+        (card.variant === 'approve' || card.variant === 'review') &&
+        !writeLock &&
+        setMode('deny'),
+      s: () => !chordPending() && open && !outside && !writeLock && setMode('snooze'),
       escape: () => setMode((m) => (m === 'sending' ? m : 'idle')),
       '1': () => card.variant === 'choose' && setChoice(card.options[0]?.id ?? null),
       '2': () => card.variant === 'choose' && setChoice(card.options[1]?.id ?? null),
@@ -208,6 +216,22 @@ function CardBody({
     },
     prefs.shortcuts && open,
   );
+
+  if (card.variant === 'approve' && outside)
+    return (
+      <OutsideAsk
+        card={card}
+        now={now}
+        error={error}
+        lock={mode === 'sending' ? 'Waiting for fwd to confirm.' : writeLock}
+        onAnswer={(decision) =>
+          send(
+            () => api.answer(card.id, { decision, payload_hash: card.payload_preview.payload_hash }),
+            `${decision === 'approved' ? 'Yes' : 'No'}: ${card.title}.`,
+          )
+        }
+      />
+    );
 
   return (
     <div className="request-body">
@@ -417,6 +441,66 @@ function CardBody({
 
 function bundleToggle(card: DecisionCard) {
   return Boolean(card.evidence_bundle_id);
+}
+
+/**
+ * FW-C-291: a card a program on this machine asked for through the asks folder. One sentence (FlowWeb's own
+ * words), the checksum the answer is bound to, and yes or no. No answer by the deadline is a no.
+ */
+function OutsideAsk({
+  card,
+  now,
+  error,
+  lock,
+  onAnswer,
+}: {
+  card: ApproveCard;
+  now: number;
+  error: string | null;
+  lock: string | null;
+  onAnswer: (decision: 'approved' | 'denied') => void;
+}) {
+  const link = card.payload_preview.full_ref;
+  return (
+    <div className="request-body">
+      <h2 id="card-heading" className="request-title" tabIndex={-1}>
+        {card.headline}?
+      </h2>
+      <Resolution card={card} />
+      <p className="small muted">
+        Asked by a program on this machine {age(card.created_at, now)} · {card.risk.blast_radius} ·{' '}
+        {card.risk.reversible ? 'can be put back' : 'cannot be put back'} · checksum{' '}
+        <span className="mono">{shortHash(card.payload_preview.payload_hash)}</span>
+        {card.deadline_at &&
+          card.state === 'open' &&
+          ` · no answer by ${when(card.deadline_at, now)} means no`}
+        {link.startsWith('https://') && (
+          <>
+            {' · '}
+            <a href={link} target="_blank" rel="noreferrer">
+              See the full list
+            </a>
+          </>
+        )}
+      </p>
+      {error && (
+        <p className="callout callout-warn" role="alert">
+          {error}
+        </p>
+      )}
+      {card.state === 'open' && (
+        <div className="card-actions">
+          <Button onClick={() => onAnswer('denied')} disabledReason={lock}>
+            No
+          </Button>
+          <span className="spacer" />
+          <Button variant="primary" onClick={() => onAnswer('approved')} disabledReason={lock}>
+            Yes
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ApproveFacts({ card, now }: { card: ApproveCard; now: number }) {
