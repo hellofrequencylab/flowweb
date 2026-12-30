@@ -44,6 +44,7 @@ import {
   shippedFlows,
   supervisorView,
 } from '../overseer/index.ts';
+import { LOCAL_STEP_INFO, readLocalAi, writeLocalAi } from '../overseer/local-ai.ts';
 import { meterView, readTurns } from '../overseer/meter.ts';
 import type { RewriteProposal } from '../overseer/rewrite.ts';
 import { type RunHost, RunHostStoppingError } from '../run-host.ts';
@@ -900,6 +901,20 @@ export function buildRouter(deps: ApiDeps): Router {
     try {
       const data = saveSiteSettings(deps.fwHome, body);
       return env(() => ({ data }));
+    } catch (e) {
+      if (e instanceof naAdmin.AdminError) throw new ApiError(400, 'validation_failed', e.message);
+      throw e;
+    }
+  });
+  // FW-C-285: which small flow jobs run on the Owner's local model, and where that model is.
+  const localAiView = () => ({ local_ai: readLocalAi(deps.fwHome), steps: LOCAL_STEP_INFO });
+  r.get('/v1/local-ai', () => env(() => ({ data: localAiView() })));
+  r.post('/v1/local-ai', async ({ req }) => {
+    const body = await readJsonBody(req);
+    requireOwner(req);
+    try {
+      writeLocalAi(deps.fwHome, body);
+      return env(() => ({ data: localAiView() }));
     } catch (e) {
       if (e instanceof naAdmin.AdminError) throw new ApiError(400, 'validation_failed', e.message);
       throw e;
