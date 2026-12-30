@@ -144,6 +144,22 @@ export interface ManifestContent {
   after: string | null;
 }
 
+/**
+ * A requirements line without its comment, in one pass. The cut is the one the old comment pattern made:
+ * from the first "#" that has no carriage return or other line break character after it. A pattern for
+ * this took seconds on a long run of "#" before such a character (CodeQL js/polynomial-redos).
+ */
+function withoutComment(raw: string): string {
+  let from = raw.length;
+  while (from > 0) {
+    const c = raw.charCodeAt(from - 1);
+    if (c === 0x0a || c === 0x0d || c === 0x2028 || c === 0x2029) break;
+    from--;
+  }
+  const at = raw.indexOf('#', from);
+  return at < 0 ? raw : raw.slice(0, at);
+}
+
 export function dependencyNames(
   text: string | null,
   format: 'package_json' | 'requirements_txt',
@@ -159,7 +175,7 @@ export function dependencyNames(
     return names;
   }
   for (const raw of text.split('\n')) {
-    const line = raw.replace(/#.*$/, '').trim();
+    const line = withoutComment(raw).trim();
     if (!line || line.startsWith('-')) continue;
     const name = line.split(/[\s<>=!~;[@]/)[0];
     if (name) names.add(name.toLowerCase().replace(/[-_.]+/g, '-'));
