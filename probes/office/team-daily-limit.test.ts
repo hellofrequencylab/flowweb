@@ -1,15 +1,22 @@
-// FW-C-288: a team's office runs stop at its daily limit, and a team without one runs as before.
+// Probe for FW-C-288 (a team can have a hard limit on office runs and dollars a day):
+// `pnpm probe office/team-daily-limit`. Tier 0.
+// Surfaces: packages/daemon/src/office/limits.ts and office/run.ts on a fresh FW_HOME, with
+// $FW_HOME/office/limits.json and the fake adapter.
+//
+// Proves: with no limits file every team runs as before; at the run limit or the dollar limit the run is
+// refused before any AI is called and the to-do is kept with the reason in plain words; the count starts
+// again each day; a limits file that cannot be read stops every team and records an event.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { openStore } from '@fw/eventlog';
+import { openStore } from '../../packages/eventlog/src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import { ensureFwHome } from '../src/index.ts';
-import { takeRun, teamLimit, usedToday } from '../src/office/limits.ts';
-import { runTask } from '../src/office/run.ts';
-import { changeTask, readTasks } from '../src/office/tasks.ts';
-import { tempHome } from './api-fixtures.ts';
+import { ensureFwHome } from '../../packages/daemon/src/index.ts';
+import { takeRun, teamLimit, usedToday } from '../../packages/daemon/src/office/limits.ts';
+import { runTask } from '../../packages/daemon/src/office/run.ts';
+import { changeTask, readTasks } from '../../packages/daemon/src/office/tasks.ts';
+import { tempHome } from '../../packages/daemon/test/api-fixtures.ts';
 
-const repoRoot = resolve(import.meta.dirname, '../../..');
+const repoRoot = resolve(import.meta.dirname, '../..');
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.shift()?.();
