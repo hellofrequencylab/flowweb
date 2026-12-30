@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 286,
+    "row_count": 287,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -10099,7 +10099,46 @@
       "origin": "Owner request 2026-12-29 in the project DARKLORD: \"I would love it if FlowWeb had the capability to hook up a local AI as well as all of the other options.\""
     },
     {
-      "id": "FW-C-289",
+      "id": "FW-C-287",
+      "title": "Daemon file reads and writes stay inside their own folders",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.2 Gates",
+      "priority": "P2",
+      "size": "S",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-283"
+      ],
+      "description": "Aikido scan 2026-12-30 (1600434218 to 1600434396): 13 daemon and adapter file reads and writes joined a variable name onto a folder with no check that the result stays in that folder.",
+      "acceptance": [
+        "inside(base, name) refuses a path that climbs out of its folder, is absolute elsewhere, or is the folder itself",
+        "Each read or write Aikido named goes through inside instead of a bare join"
+      ],
+      "verify_probe": "pnpm probe security/aikido-daemon-reads",
+      "files_hint": [
+        "packages/daemon/src/fs-inside.ts",
+        "packages/adapters/src/local/inside.ts",
+        "packages/adapters/src/local/index.ts",
+        "packages/daemon/src/flows/site-review.ts",
+        "packages/daemon/src/flows/site-watch.ts",
+        "packages/daemon/src/overseer/intake-engine.ts",
+        "packages/daemon/src/overseer/local-ai.ts",
+        "packages/daemon/src/overseer/rewrite.ts",
+        "packages/daemon/src/runtime/site-live-edits.ts",
+        "packages/daemon/src/security/watch.ts",
+        "packages/daemon/test/fs-inside.test.ts",
+        "ledger/rows/FW-C-287.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/security/aikido-daemon-reads.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-30 in the thread 'Fix the Aikido security issues': Fix everything I can, even the noise"
+    },
+    {
+      "id": "FW-C-290",
       "title": "The diff policy reads a requirements file's comments in one pass (code scanning alert 20)",
       "core_milestone": "C1",
       "phase": 1,
@@ -10121,7 +10160,7 @@
       "verify_probe": "pnpm probe security/policy-requirements-comment",
       "files_hint": [
         "packages/policy/src/diff-rules.ts",
-        "ledger/rows/FW-C-289.json",
+        "ledger/rows/FW-C-290.json",
         "ledger/backlog/CORE-BACKLOG.json",
         "probes/security/policy-requirements-comment.test.ts",
         "probes/MANIFEST.sha256"

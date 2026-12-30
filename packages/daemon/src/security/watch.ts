@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { Writer } from '@fw/eventlog';
 import { writeJsonAtomic } from '../flows/neighborhood-admin.ts';
 import { loadConfig } from '../flows/site-improvement.ts';
+import { inside } from '../fs-inside.ts';
 import { changeTask } from '../office/tasks.ts';
 import { execArgv } from '../runtime/exec.ts';
 import { FindingsError, securityFindings } from './findings.ts';
@@ -92,7 +93,7 @@ function readJson<T>(p: string): T | null {
 }
 
 export const readReading = (fwHome: string) =>
-  readJson<SecurityReading>(join(securityDir(fwHome), 'reading.json'));
+  readJson<SecurityReading>(inside(securityDir(fwHome), 'reading.json'));
 
 export function securityDue(fwHome: string, s: SecurityConfig, now: Date): boolean {
   const at = Date.parse(readReading(fwHome)?.at ?? '');
@@ -263,7 +264,7 @@ export async function runSecurityRead(o: {
   for (const f of findings) counts[f.severity]++;
   const reading: SecurityReading = { at, sources, counts, findings: findings.slice(0, MAX_FINDINGS) };
 
-  const knownPath = join(securityDir(o.fwHome), 'known.json');
+  const knownPath = inside(securityDir(o.fwHome), 'known.json');
   const known = new Set(readJson<{ ids?: string[] }>(knownPath)?.ids ?? []);
   const new_urgent = findings.filter(
     (f) => (f.severity === 'critical' || f.severity === 'high') && !known.has(f.id),

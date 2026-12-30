@@ -1,5 +1,5 @@
 {
-  "id": "FW-C-289",
+  "id": "FW-C-290",
   "title": "The diff policy reads a requirements file's comments in one pass (code scanning alert 20)",
   "core_milestone": "C1",
   "phase": 1,
@@ -21,7 +21,7 @@
   "verify_probe": "pnpm probe security/policy-requirements-comment",
   "files_hint": [
     "packages/policy/src/diff-rules.ts",
-    "ledger/rows/FW-C-289.json",
+    "ledger/rows/FW-C-290.json",
     "ledger/backlog/CORE-BACKLOG.json",
     "probes/security/policy-requirements-comment.test.ts",
     "probes/MANIFEST.sha256"

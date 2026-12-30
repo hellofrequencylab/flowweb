@@ -1,4 +1,4 @@
-// Probe for FW-C-289 (the diff policy reads a requirements file's comments in one pass):
+// Probe for FW-C-290 (the diff policy reads a requirements file's comments in one pass):
 // `pnpm probe security/policy-requirements-comment`. Tier 0.
 // Proves:
 //   1. dependencyNames gives the same names for a requirements file as the old comment pattern did,
@@ -25,7 +25,7 @@ function oldNames(text: string): string[] {
 }
 const now = (text: string) => [...dependencyNames(text, 'requirements_txt')];
 
-describe('FW-C-289', () => {
+describe('FW-C-290', () => {
   test('a requirements file gives the same names as before', () => {
     const samples = [
       'Requests>=2\n# c\nflask_cors==1 ; python_version>"3"\n-r more.txt\n',
