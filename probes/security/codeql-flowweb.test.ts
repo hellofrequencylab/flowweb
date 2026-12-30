@@ -76,6 +76,7 @@ describe('FW-C-283', () => {
 
   test('an invite token never reaches the visit counts', () => {
     expect(visitUrl('https://flowweb.app/join/abc123secret?x=1')).toBe('https://flowweb.app/join/');
+    expect(visitUrl('/join/abc123secret#x')).toBe('/join/');
     expect(visitUrl('https://flowweb.app/flows')).toBe('https://flowweb.app/flows');
   });
 });

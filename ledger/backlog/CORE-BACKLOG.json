@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 282,
+    "row_count": 283,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -9982,6 +9982,40 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': \"Fix everything and continue to fully mature the set up\". The alerts came from turning on code scanning for flowweb the same day."
+    },
+    {
+      "id": "FW-C-284",
+      "title": "FlowWeb can run a small job on a model on the Owner's own machine (the local adapter)",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "E1.4 Second vendor and routing",
+      "priority": "P2",
+      "size": "M",
+      "lane": "adapters",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "The Owner wants FlowWeb to use a local AI next to Claude and ChatGPT, starting with a small model on his home server and a stronger machine later. A small model cannot drive an agent CLI, so the new `local` adapter does one narrow thing: it puts the named input files in the prompt as data, asks a server that speaks the OpenAI chat API (Ollama, llama.cpp, vLLM) once, and writes the answer to the one JSON file the work order names. The model gets no tools, shell, files or web. The server address and model name are options, so moving to a bigger machine is a settings change. It declares no schema support, so the router never gives it a ledger run, and with no model or files set it refuses. Nothing uses it yet; FW-C-285 wires the small flow jobs to it.",
+      "acceptance": [
+        "`local` is a registered adapter with no credential, and routing never picks it for a ledger run",
+        "One job asks the server once, with the named files as data and no tools, and writes the one file the work order names",
+        "A run reports its model, its token counts and a cost of zero",
+        "An answer that is not a JSON object, a cut-off answer or a server error fails the run and writes nothing",
+        "A server that never answers is stopped at the wall clock",
+        "No new dependency"
+      ],
+      "verify_probe": "pnpm probe adapters/local-model",
+      "files_hint": [
+        "packages/adapters/src/local/index.ts",
+        "packages/adapters/src/local/run.mjs",
+        "packages/adapters/src/index.ts",
+        "packages/adapters/test/local.test.ts",
+        "ledger/rows/FW-C-284.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/adapters/local-model.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the project DARKLORD: \"I would love it if FlowWeb had the capability to hook up a local AI as well as all of the other options.\""
     }
   ]
 }

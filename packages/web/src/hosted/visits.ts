@@ -13,12 +13,12 @@ export const VISITS_SCRIPT = '/_vercel/insights/script.js';
 
 /** The URL a page view reports: the path only, with token-carrying paths collapsed to their first segment. */
 export function visitUrl(href: string): string {
+  const collapse = (path: string) => path.replace(/^\/(c|invite|join|auth)\/.*$/, '/$1/');
   try {
     const u = new URL(href);
-    const path = u.pathname.replace(/^\/(c|invite|join|auth)\/.*$/, '/$1/');
-    return `${u.origin}${path}`;
+    return `${u.origin}${collapse(u.pathname)}`;
   } catch {
-    return href.split(/[?#]/)[0] ?? href;
+    return collapse(href.split(/[?#]/)[0] ?? href);
   }
 }
 
