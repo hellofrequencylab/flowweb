@@ -25,6 +25,7 @@ import { membershipView } from '../team/index.ts';
 import { briefing } from './briefing.ts';
 import { advanceGoals, afterGoalRun } from './goals.ts';
 import { advanceJobs, afterJobRun, isJobReview } from './jobs.ts';
+import { takeRun } from './limits.ts';
 import { readPersonas } from './persona.ts';
 import { afterRollupRun } from './rollup.ts';
 import { readHolders, readSeatInfo } from './seats.ts';
@@ -110,6 +111,9 @@ async function runOnce(d: CycleDeps, id: string): Promise<unknown> {
       .replace(/[^0-9]/g, '')
       .slice(0, 17);
     const runId = `ofr_${`${id}_${stamp}`.replace(SAFE, '_')}`.slice(0, 120);
+    // FW-C-288: a team with a daily limit stops here once it is reached, before anything is spent.
+    const over = takeRun(d.writer, d.fwHome, task.team, `office_task:${id}:${stamp}`);
+    if (over) return void fail(over);
     const dir = join(d.fwHome, 'office', 'runs', `${id}-${stamp}`.replace(SAFE, '_'));
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     // Vendor CLIs such as Codex refuse to run outside a git repository. Nothing is committed.
