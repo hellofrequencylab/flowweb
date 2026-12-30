@@ -52,6 +52,7 @@ import { setRollup, startRollups } from './office/rollup.ts';
 import { runTask } from './office/run.ts';
 import { readHolders, setHolder, setSeatInfo } from './office/seats.ts';
 import { changeTask, type TaskChange } from './office/tasks.ts';
+import * as outsideAsks from './outside/asks.ts';
 import { flowRef, liveCopies } from './overseer/copies.ts';
 import { reapOrphanCycles, runFlowCycle, syncFlowCatchUp } from './overseer/cycle.ts';
 import { approveDraft, rejectDraft, restoreDraft } from './overseer/drafts.ts';
@@ -496,6 +497,21 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_MACHINE_CHECK_MS) || 5 * 60_000,
   );
   machineTimer.unref();
+  // ---- outside asks: yes or no for a program that is not FlowWeb (FW-C-291) ---------------------------
+  // Off until $FW_HOME/outside-asks/config.json exists. Runs after the expiry above, so a card nobody
+  // answered gets its "no" file within a tick.
+  const readOutsideAsks = (): void => {
+    try {
+      const r = outsideAsks.readAsks({ fwHome, writer });
+      if (!r) return;
+      if (r.created.length) log(`outside asks: ${r.created.length} new card(s)`);
+      for (const x of r.refused) log(`outside asks: refused ${x.id}: ${x.why}`);
+    } catch (e) {
+      log(`outside asks: error: ${(e as Error)?.message ?? e}`);
+    }
+  };
+  const asksTimer = setInterval(readOutsideAsks, Number(process.env.FW_OUTSIDE_ASKS_MS) || 30_000);
+  asksTimer.unref();
   // ---- daily duties (FW-C-233) ------------------------------------------------------------------
   // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
   // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
@@ -916,6 +932,13 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         ...(process.env.FW_SITE_CLI_BIN ? { bin: process.env.FW_SITE_CLI_BIN } : {}),
       }),
     },
+    asks: {
+      answer: (cardId, body, session) => {
+        const out = outsideAsks.answerAsk(writer, cardId, body, session);
+        readOutsideAsks(); // the answer file is written now, not at the next tick
+        return out;
+      },
+    },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),
       park: async (code, reason) => parkRow(writer, code, { reason }),
@@ -1003,6 +1026,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   } catch (e) {
     clearInterval(chainTimer);
     clearInterval(decisionTimer);
+    clearInterval(asksTimer);
     clearInterval(adsTimer);
     clearInterval(senseTimer);
     clearInterval(dutiesTimer);
@@ -1205,6 +1229,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     }
     clearInterval(chainTimer);
     clearInterval(decisionTimer);
+    clearInterval(asksTimer);
     stopKillWatch();
     clearInterval(adsTimer);
     clearInterval(senseTimer);

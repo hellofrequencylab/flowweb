@@ -416,3 +416,4 @@ f75e3b64fdd79a7987facbc2b889d3a7f72bdfcb12e36c6046f9a16943c126ca  probes/ui/loca
 37356d7605c06a741edebb34e0df49774e6e7d0e5de6a00761fb70b19b3c5973  probes/office/team-daily-limit.test.ts
 86a46f0d68bdff02a55ca06fee94fe7f17a6bd9428013de5495661f850c93ec3  probes/ops/machine-watch.test.ts
 5ed7c13fc4b18ed0d7b22ba8244e3673aead6b030df41b34a918f1e56a1690e0  probes/security/policy-requirements-comment.test.ts
+9c94e2d45523401e29be93357ce1c6ac6ecddc6c915d191a3ab27c3cfe7d2cc9  probes/ops/outside-asks.test.ts
