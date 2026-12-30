@@ -1,0 +1,30 @@
+{
+  "id": "FW-C-290",
+  "title": "The diff policy reads a requirements file's comments in one pass (code scanning alert 20)",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-283"
+  ],
+  "description": "FW-C-283 left code scanning alert #20 for the Owner because it is in packages/policy (Tier 0). dependencyNames, which the diff policy uses to spot a new dependency in a change, cut the comment off each requirements.txt line with a pattern that takes seconds on a long run of \"#\" followed by a carriage return (about 5 seconds for 60,000 characters). The file's text comes from the change being judged, so a crafted requirements file could stall the gate. The cut is now made in one pass and gives the same names as before for every input, including the existing quirk that a line with Windows line endings keeps its comment.",
+  "acceptance": [
+    "dependencyNames gives the same names for a requirements file as the old pattern, on fixed samples and 20,000 seeded random lines",
+    "A line of 200,000 \"#\" before a carriage return is read in well under 1.5 seconds",
+    "The pattern /#.*$/ is gone from packages/policy/src/diff-rules.ts"
+  ],
+  "verify_probe": "pnpm probe security/policy-requirements-comment",
+  "files_hint": [
+    "packages/policy/src/diff-rules.ts",
+    "ledger/rows/FW-C-290.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/policy-requirements-comment.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-30 in the DARKLORD project: \"Double check everythign from our lists. MAke sure it's all gettign implemented\". FW-C-283 named this alert as left for the Owner."
+}
