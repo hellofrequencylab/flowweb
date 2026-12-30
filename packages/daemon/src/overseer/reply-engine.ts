@@ -14,6 +14,7 @@ import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { addFlowSpend, type CycleDeps, flowEngine, flowStream } from './cycle.ts';
 import { supervisorView } from './index.ts';
+import { askLocal } from './local-ai.ts';
 import { meterTurn } from './meter.ts';
 
 function goal(labels: string[]): string {
@@ -50,21 +51,6 @@ export async function engineIntent(
   if (!existsSync(join(dir, '.git'))) execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });
   writeFileSync(join(dir, 'reply.json'), `${JSON.stringify({ untrusted_text: text })}\n`, { mode: 0o600 });
 
-  const engine = flowEngine(d.repoRoot, flow, d.fwHome);
-  const name =
-    d.env.FW_VENDOR ??
-    engine.adapter ??
-    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
-  if (!isAdapterName(name)) return null;
-  const env = { ...d.env };
-  if (engine.auth && engine.adapter === name) {
-    if (name === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
-    if (name === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
-  }
-  const adapter = (d.adapterFactory ?? createAdapter)(name as AdapterName, {
-    env,
-    ...(name === 'codex' ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } } : {}),
-  });
   const caps = { max_turns: 4 };
   const order = {
     id: `wo_${runId}`,
@@ -96,23 +82,15 @@ export async function engineIntent(
       approver: { kind: 'owner', id: 'owner' },
     },
   } as unknown as WorkOrder;
-  const credRequests = runCredentials(order, name as AdapterName, env);
-  const creds = injectCredentials(credRequests, {
-    home: d.fwHome,
-    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
-  });
-  const handle = credRequests[0];
+  const expires = new Date(Date.now() + 3600e3).toISOString();
   const input: VendorAdapterInput = {
     schema_version: '1',
     run_id: runId,
     attempt: 1,
     work_order: order,
     workspace: { path: dir, base_commit: '0'.repeat(40), read_only: false },
-    credentials_handle: {
-      handle_id: handle?.handle ?? 'crd_none0000',
-      scopes: handle ? [...handle.scopes] : [],
-      expires_at: new Date(Date.now() + 3600e3).toISOString(),
-    },
+    // No credential yet: the local model needs none, and the flow's own AI gets its handle below.
+    credentials_handle: { handle_id: 'crd_none0000', scopes: [], expires_at: expires },
     budget: caps,
     caps: { max_turns: caps.max_turns, max_wall_clock_s: 120 },
     sandbox: { isolation: 'worktree_only', network_policy: 'allowlist', egress_allowlist: [] },
@@ -125,10 +103,63 @@ export async function engineIntent(
     } as unknown as VendorAdapterInput['context_provenance'],
     planner_text_is_data: true,
   };
-  const run = adapter.start(input, {
-    credentialEnv: creds.env,
-    ...(name === 'fake' ? { scenario: 'reply_intent' } : {}),
+  const read = (): string | null => {
+    try {
+      const out = JSON.parse(readFileSync(join(dir, 'intent.json'), 'utf8')) as { intent?: unknown };
+      return typeof out.intent === 'string' && labels.includes(out.intent) ? out.intent : null;
+    } catch {
+      return null;
+    }
+  };
+  // FW-C-285: the local model answers first when Settings gives it this job; its label must be on the list.
+  const local = await askLocal(d, {
+    flow,
+    step: 'reply',
+    item: runId,
+    input,
+    files: ['reply.json'],
+    schema: {
+      type: 'object',
+      properties: { intent: { type: 'string', enum: labels } },
+      required: ['intent'],
+    },
+    out: 'intent.json',
+    read,
   });
+  if (local) return local;
+
+  const engine = flowEngine(d.repoRoot, flow, d.fwHome);
+  const name =
+    d.env.FW_VENDOR ??
+    engine.adapter ??
+    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
+  if (!isAdapterName(name)) return null;
+  const env = { ...d.env };
+  if (engine.auth && engine.adapter === name) {
+    if (name === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
+    if (name === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
+  }
+  const adapter = (d.adapterFactory ?? createAdapter)(name as AdapterName, {
+    env,
+    ...(name === 'codex' ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } } : {}),
+  });
+  const credRequests = runCredentials(order, name as AdapterName, env);
+  const creds = injectCredentials(credRequests, {
+    home: d.fwHome,
+    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
+  });
+  const handle = credRequests[0];
+  const run = adapter.start(
+    {
+      ...input,
+      credentials_handle: {
+        handle_id: handle?.handle ?? 'crd_none0000',
+        scopes: handle ? [...handle.scopes] : [],
+        expires_at: expires,
+      },
+    },
+    { credentialEnv: creds.env, ...(name === 'fake' ? { scenario: 'reply_intent' } : {}) },
+  );
   for await (const _ of run.events) {
     // drain: the result settles after the events end
   }
@@ -139,10 +170,5 @@ export async function engineIntent(
     { flow: flow, step: 'reply', item: runId, cost: result.cost ?? null, adapter: result.adapter ?? null },
     d.log,
   );
-  try {
-    const out = JSON.parse(readFileSync(join(dir, 'intent.json'), 'utf8')) as { intent?: unknown };
-    return typeof out.intent === 'string' && labels.includes(out.intent) ? out.intent : null;
-  } catch {
-    return null;
-  }
+  return read();
 }

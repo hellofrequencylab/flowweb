@@ -24,6 +24,7 @@ import {
 } from './cycle.ts';
 import { listDrafts, MAX_DRAFT_FIELD } from './drafts.ts';
 import { SupervisorError, supervisorView } from './index.ts';
+import { askLocal } from './local-ai.ts';
 import { meterTurn } from './meter.ts';
 
 export const MAX_INSTRUCTION = 2_000;
@@ -122,23 +123,6 @@ async function rewriteOnce(
   writeFileSync(join(dir, 'draft.json'), `${JSON.stringify({ subject, body }, null, 2)}\n`, { mode: 0o600 });
   writeFileSync(join(dir, 'instruction.json'), `${JSON.stringify({ instruction })}\n`, { mode: 0o600 });
 
-  const engine = flowEngine(d.repoRoot, o.flow, d.fwHome);
-  const adapterName =
-    d.env.FW_VENDOR ??
-    engine.adapter ??
-    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
-  if (!isAdapterName(adapterName)) throw conflict('engine_failed', `unknown adapter ${adapterName}`);
-  const env = { ...d.env };
-  if (engine.auth && engine.adapter === adapterName) {
-    if (adapterName === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
-    if (adapterName === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
-  }
-  const adapter = (d.adapterFactory ?? createAdapter)(adapterName as AdapterName, {
-    env,
-    ...(adapterName === 'codex'
-      ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } }
-      : {}),
-  });
   const ownerBrief = briefConstraints(d.writer, projectId);
   const caps = { max_turns: 10 };
   const order = {
@@ -178,23 +162,15 @@ async function rewriteOnce(
       approver: { kind: 'owner', id: 'owner' },
     },
   } as unknown as WorkOrder;
-  const credRequests = runCredentials(order, adapterName as AdapterName, env);
-  const creds = injectCredentials(credRequests, {
-    home: d.fwHome,
-    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
-  });
-  const handle = credRequests[0];
+  const expires = new Date(Date.now() + 3600e3).toISOString();
   const input: VendorAdapterInput = {
     schema_version: '1',
     run_id: runId,
     attempt: 1,
     work_order: order,
     workspace: { path: dir, base_commit: '0'.repeat(40), read_only: false },
-    credentials_handle: {
-      handle_id: handle?.handle ?? 'crd_none0000',
-      scopes: handle ? [...handle.scopes] : [],
-      expires_at: new Date(Date.now() + 3600e3).toISOString(),
-    },
+    // No credential yet: the local model needs none, and the flow's own AI gets its handle below.
+    credentials_handle: { handle_id: 'crd_none0000', scopes: [], expires_at: expires },
     budget: caps,
     caps: { max_turns: caps.max_turns, max_wall_clock_s: 300 },
     sandbox: { isolation: 'worktree_only', network_policy: 'allowlist', egress_allowlist: [] },
@@ -205,10 +181,77 @@ async function rewriteOnce(
     } as unknown as VendorAdapterInput['context_provenance'],
     planner_text_is_data: true,
   };
-  const run = adapter.start(input, {
-    credentialEnv: creds.env,
-    ...(adapterName === 'fake' ? { scenario: 'draft_rewrite' } : {}),
+  type Proposal = { subject?: unknown; body: string };
+  const read = (): Proposal | null => {
+    try {
+      const p = JSON.parse(readFileSync(join(dir, 'rewrite.json'), 'utf8')) as {
+        subject?: unknown;
+        body?: unknown;
+      };
+      return typeof p.body === 'string' && p.body.trim() !== '' ? { ...p, body: p.body } : null;
+    } catch {
+      return null;
+    }
+  };
+  const answer = (proposal: Proposal): RewriteProposal => ({
+    id: o.id,
+    // FW-C-084: no em or en dash survives a rewrite.
+    subject:
+      typeof proposal.subject === 'string' ? noDashes(proposal.subject).slice(0, MAX_DRAFT_FIELD) : subject,
+    body: noDashes(proposal.body).slice(0, MAX_DRAFT_FIELD),
+    instruction,
   });
+  // FW-C-285: the local model answers first when Settings gives it this job; it must write a body.
+  const local = await askLocal(d, {
+    flow: o.flow,
+    step: 'rewrite',
+    item: o.id,
+    input,
+    files: ['draft.json', 'instruction.json'],
+    schema: {
+      type: 'object',
+      properties: { body: { type: 'string' }, subject: { type: ['string', 'null'] } },
+      required: ['body', 'subject'],
+    },
+    out: 'rewrite.json',
+    read,
+  });
+  if (local) return answer(local);
+
+  const engine = flowEngine(d.repoRoot, o.flow, d.fwHome);
+  const adapterName =
+    d.env.FW_VENDOR ??
+    engine.adapter ??
+    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
+  if (!isAdapterName(adapterName)) throw conflict('engine_failed', `unknown adapter ${adapterName}`);
+  const env = { ...d.env };
+  if (engine.auth && engine.adapter === adapterName) {
+    if (adapterName === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
+    if (adapterName === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
+  }
+  const adapter = (d.adapterFactory ?? createAdapter)(adapterName as AdapterName, {
+    env,
+    ...(adapterName === 'codex'
+      ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } }
+      : {}),
+  });
+  const credRequests = runCredentials(order, adapterName as AdapterName, env);
+  const creds = injectCredentials(credRequests, {
+    home: d.fwHome,
+    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
+  });
+  const handle = credRequests[0];
+  const run = adapter.start(
+    {
+      ...input,
+      credentials_handle: {
+        handle_id: handle?.handle ?? 'crd_none0000',
+        scopes: handle ? [...handle.scopes] : [],
+        expires_at: expires,
+      },
+    },
+    { credentialEnv: creds.env, ...(adapterName === 'fake' ? { scenario: 'draft_rewrite' } : {}) },
+  );
   for await (const _ of run.events) {
     // drain: the result settles after the events end
   }
@@ -237,26 +280,13 @@ async function rewriteOnce(
     d.log,
   );
 
-  const out = join(dir, 'rewrite.json');
-  let proposal: { subject?: unknown; body?: unknown } = {};
-  try {
-    proposal = existsSync(out) ? (JSON.parse(readFileSync(out, 'utf8')) as typeof proposal) : {};
-  } catch {
-    proposal = {};
-  }
-  if (typeof proposal.body !== 'string' || proposal.body.trim() === '') {
+  const proposal = read();
+  if (!proposal) {
     const why =
       result.status === 'completed'
         ? 'the engine wrote no rewrite'
         : `the engine ended ${result.status}: ${result.summary ?? ''}`;
     throw conflict('engine_failed', redactLiterals(why, creds.literals).slice(0, 300));
   }
-  return {
-    id: o.id,
-    // FW-C-084: no em or en dash survives a rewrite.
-    subject:
-      typeof proposal.subject === 'string' ? noDashes(proposal.subject).slice(0, MAX_DRAFT_FIELD) : subject,
-    body: noDashes(proposal.body).slice(0, MAX_DRAFT_FIELD),
-    instruction,
-  };
+  return answer(proposal);
 }
