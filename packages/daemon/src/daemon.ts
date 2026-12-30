@@ -469,7 +469,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_SECURITY_CHECK_MS) || 15 * 60_000,
   );
   securityTimer.unref();
-  // ---- machine watch: the server FlowWeb runs on (FW-C-287) ------------------------------------------
+  // ---- machine watch: the server FlowWeb runs on (FW-C-289) ------------------------------------------
   // Off until $FW_HOME/machine/config.json exists. An urgent alert gives the alert seat a to-do that runs here.
   let machineBusy = false;
   const readMachine = async (): Promise<void> => {

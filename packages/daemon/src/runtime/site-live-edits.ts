@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { type SiteFiles, siteContentHash } from '@fw/adapters';
 import { assertBranchName, type GitHost, type PullRequestRef } from '../edge-git/port.ts';
+import { inside } from '../fs-inside.ts';
 import { git } from './exec.ts';
 
 export interface LiveEdits {
@@ -180,8 +181,9 @@ export async function catchLiveEdits(input: CatchLiveEditsInput): Promise<CatchL
       localBranch = branch;
       await git(tree, ['checkout', '--quiet', '-B', branch]);
       for (const path of [...edits.changed, ...edits.added]) {
-        mkdirSync(dirname(join(siteDir, path)), { recursive: true });
-        writeFileSync(join(siteDir, path), live.get(path)!);
+        const target = inside(siteDir, path);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, live.get(path)!);
       }
       for (const path of edits.removed) rmSync(join(siteDir, path));
       await git(tree, ['-c', 'core.autocrlf=false', 'add', '-A', '--', root || '.']);

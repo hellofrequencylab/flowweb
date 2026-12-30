@@ -89,7 +89,7 @@ export function briefing(
       const r = readReading(d.fwHome);
       return r ? { at: r.at, counts: r.counts, sources: r.sources, top: r.findings.slice(0, 15) } : null;
     }),
-    // FW-C-287: the server FlowWeb runs on, for the seats of the team that looks after it and no one else.
+    // FW-C-289: the server FlowWeb runs on, for the seats of the team that looks after it and no one else.
     ...(() => {
       try {
         return machineBriefing(d.fwHome, task.team) ?? {};

@@ -1,4 +1,4 @@
-// Probe for FW-C-287 (FlowWeb can keep an eye on the machine it runs on and hands a team's seats the
+// Probe for FW-C-289 (FlowWeb can keep an eye on the machine it runs on and hands a team's seats the
 // readings): `pnpm probe ops/machine-watch`. Tier 0.
 // Surfaces: packages/daemon/src/machine/watch.ts and office/briefing.ts on a fresh FW_HOME, with
 // $FW_HOME/machine/config.json and a stand-in status answer.
@@ -98,6 +98,8 @@ test('the config must name an address on this machine, and fills in plain defaul
       { key: 'security', path: '/second/is/dropped.json' },
       { key: 'Bad Key', path: '/x.json' },
       { key: 'study', path: 'relative.json' },
+      { key: 'climb', path: '/var/lib/x/../../etc/shadow.json' },
+      { key: 'other', path: '/etc/passwd' },
     ],
   })!;
   expect(c.every_minutes).toBe(15);

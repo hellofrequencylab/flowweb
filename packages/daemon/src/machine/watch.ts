@@ -1,4 +1,4 @@
-// FW-C-287: the machine watch. FlowWeb looks after the server it runs on the way the Site watcher looks after a
+// FW-C-289: the machine watch. FlowWeb looks after the server it runs on the way the Site watcher looks after a
 // site. Every `every_minutes` fwd asks one address on this machine for its readings (the server's own status
 // page: numbers such as storage, memory and heat, failed services, and each app's state), judges them against
 // plain limits, and reads the small report files other parts of the server leave for it (a security check, a
@@ -9,9 +9,10 @@
 // $FW_HOME/machine/config.json. A reading that cannot be taken is null, never zero. Every word that comes from
 // the status page or a report file is cut short and stripped of control characters, and is data, not instructions.
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import type { Writer } from '@fw/eventlog';
 import { writeJsonAtomic } from '../flows/neighborhood-admin.ts';
+import { inside } from '../fs-inside.ts';
 import { changeTask } from '../office/tasks.ts';
 
 export type Level = 'attention' | 'urgent';
@@ -96,7 +97,7 @@ const MAX_REPORTS = 5;
 const MAX_CLOSED = 50;
 const MAX_KNOWN = 2_000;
 
-export const machineDir = (fwHome: string) => join(fwHome, 'machine');
+export const machineDir = (fwHome: string) => inside(fwHome, 'machine');
 
 type Obj = Record<string, unknown>;
 const obj = (x: unknown): Obj => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Obj) : {});
@@ -143,7 +144,10 @@ export function machineConfig(raw: unknown): MachineConfig | null {
     return typeof x.key === 'string' &&
       KEY.test(x.key) &&
       typeof x.path === 'string' &&
-      x.path.startsWith('/') &&
+      // a whole, already tidy path to a .json file: no "..", no relative path, nothing else
+      isAbsolute(x.path) &&
+      resolve(x.path) === x.path &&
+      x.path.endsWith('.json') &&
       x.path.length <= 300
       ? [{ key: x.key, path: x.path, max_age_hours: int(x.max_age_hours, 1, 720, 36) }]
       : [];
@@ -177,9 +181,9 @@ function readJson<T>(p: string): T | null {
 }
 
 export const loadMachineConfig = (fwHome: string) =>
-  machineConfig(readJson(join(machineDir(fwHome), 'config.json')));
+  machineConfig(readJson(inside(machineDir(fwHome), 'config.json')));
 export const readMachineReading = (fwHome: string) =>
-  readJson<MachineReading>(join(machineDir(fwHome), 'reading.json'));
+  readJson<MachineReading>(inside(machineDir(fwHome), 'reading.json'));
 
 export function machineDue(fwHome: string, c: MachineConfig, now: Date): boolean {
   const at = Date.parse(readMachineReading(fwHome)?.at ?? '');
@@ -336,7 +340,7 @@ export async function runMachineRead(o: {
     if (r.note === 'no fresh report')
       checks.push({ id: `report:${r.key}`, level: 'attention', title: `No fresh ${r.key} report` });
 
-  const statePath = join(machineDir(o.fwHome), 'state.json');
+  const statePath = inside(machineDir(o.fwHome), 'state.json');
   const state = readJson<State>(statePath) ?? { pending: [], alerts: [], known: [] };
   const wasPending = new Set(Array.isArray(state.pending) ? state.pending : []);
   const known = new Set(Array.isArray(state.known) ? state.known : []);
@@ -401,7 +405,7 @@ export async function runMachineRead(o: {
   const alerts = [...still, ...opened];
   const reading: MachineReading = { at, source, facts, checks, alerts, reports };
   const past = [...before.filter((a) => a.closed_at), ...closed].slice(-MAX_CLOSED);
-  writeJsonAtomic(join(machineDir(o.fwHome), 'reading.json'), reading);
+  writeJsonAtomic(inside(machineDir(o.fwHome), 'reading.json'), reading);
   writeJsonAtomic(statePath, {
     pending: checks.map((c) => c.id),
     alerts: [...past, ...alerts],

@@ -1,35 +1,39 @@
 {
   "id": "FW-C-287",
-  "title": "FlowWeb can keep an eye on the machine it runs on, and hands a team's seats those readings",
+  "title": "Daemon file reads and writes stay inside their own folders",
   "core_milestone": "C1",
   "phase": 1,
-  "epic": "C1.5 First flow",
+  "epic": "C1.2 Gates",
   "priority": "P2",
-  "size": "L",
-  "lane": "workstreams",
+  "size": "S",
+  "lane": "security",
   "agent_suitability": "pair",
   "gate": "none",
-  "depends_on": [],
-  "description": "FlowWeb's office seats are briefed on flows, spend, site findings and security findings, but nothing about the machine FlowWeb runs on, so a team that looks after a server had nothing to look at. With a file at $FW_HOME/machine/config.json, fwd reads the machine's own status page (a loopback address only) every 15 minutes, plus up to five small report files other programs write. It keeps numbers and fixed words only, judges them against limits and writes $FW_HOME/machine/reading.json. An alert opens on the second bad read in a row and closes by itself on a healthy one. Only a new urgent thing gives the alert seat one to-do. The configured team's seats see the reading in their briefing, marked as data, not instructions. With no config file there is no timer work, no file is written and briefings are unchanged.",
-  "acceptance": [
-    "With no config file nothing is read, nothing is written and briefings are unchanged",
-    "A status address that is not loopback is refused",
-    "Text from the status page reaches a briefing only as a number or a name of the allowed shape",
-    "One bad read opens nothing, two open one alert, a third adds nothing and a healthy read closes it",
-    "Only urgent things make a to-do, one per new thing, for the alert seat",
-    "A missing or empty report file reads \"not set up\" and a stale one \"no fresh report\", never \"ok\"",
-    "Only the configured team's briefing carries the reading",
-    "No migration, no new dependency and no new route"
+  "depends_on": [
+    "FW-C-283"
   ],
-  "verify_probe": "pnpm probe ops/machine-watch",
+  "description": "Aikido scan 2026-12-30 (1600434218 to 1600434396): 13 daemon and adapter file reads and writes joined a variable name onto a folder with no check that the result stays in that folder.",
+  "acceptance": [
+    "inside(base, name) refuses a path that climbs out of its folder, is absolute elsewhere, or is the folder itself",
+    "Each read or write Aikido named goes through inside instead of a bare join"
+  ],
+  "verify_probe": "pnpm probe security/aikido-daemon-reads",
   "files_hint": [
-    "packages/daemon/src/machine/watch.ts",
-    "packages/daemon/src/daemon.ts",
-    "packages/daemon/src/office/briefing.ts",
+    "packages/daemon/src/fs-inside.ts",
+    "packages/adapters/src/local/inside.ts",
+    "packages/adapters/src/local/index.ts",
+    "packages/daemon/src/flows/site-review.ts",
+    "packages/daemon/src/flows/site-watch.ts",
+    "packages/daemon/src/overseer/intake-engine.ts",
+    "packages/daemon/src/overseer/local-ai.ts",
+    "packages/daemon/src/overseer/rewrite.ts",
+    "packages/daemon/src/runtime/site-live-edits.ts",
+    "packages/daemon/src/security/watch.ts",
+    "packages/daemon/test/fs-inside.test.ts",
     "ledger/rows/FW-C-287.json",
     "ledger/backlog/CORE-BACKLOG.json",
-    "probes/ops/machine-watch.test.ts",
+    "probes/security/aikido-daemon-reads.test.ts",
     "probes/MANIFEST.sha256"
   ],
-  "origin": "Owner request 2026-12-29 in the thread 'Make darklord smarter and more secure' (\"build a web department for this server\"), and on 2026-12-30 \"Do it\" and \"get it all done\" after reading the department plan."
+  "origin": "Owner request 2026-12-30 in the thread 'Fix the Aikido security issues': Fix everything I can, even the noise"
 }
