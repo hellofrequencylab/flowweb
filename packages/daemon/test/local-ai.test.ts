@@ -189,6 +189,15 @@ test('the local model reads pasted events, and fwd still checks every field', as
   expect(readFileSync(join(home, 'meter', 'turns.jsonl'), 'utf8')).toContain('"step":"intake"');
 });
 
+test("a local intake answer with no usable event falls back to the flow's own AI", async () => {
+  const { d, home, engines } = deps({}, 'event_intake');
+  const s = await stub(JSON.stringify({ events: [{ title: 7 }] }));
+  writeLocalAi(home, { url: s.url, model: 'small:4b', steps: ['intake'] });
+  await extractWithEngine(d, FLOW, 'drum circle in Vista on saturday').catch(() => null);
+  expect(s.seen).toHaveLength(1);
+  expect(engines).toHaveLength(1);
+});
+
 test("the local model rewrites a draft; an empty body falls back to the flow's own AI", async () => {
   const { d, home, engines } = deps({}, 'draft_rewrite');
   // Turning the flow on registers its stream, which the spend of the flow's own AI is booked to.

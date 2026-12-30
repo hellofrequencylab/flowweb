@@ -10,6 +10,7 @@ import { type AdapterName, createAdapter, isAdapterName, type VendorAdapterInput
 import type { WorkOrder } from '@fw/contracts';
 import { DEFAULT_AGENTS } from '@fw/ledger';
 import { injectCredentials } from '../creds/index.ts';
+import { fromEngine } from '../flows/event-intake.ts';
 import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { addFlowSpend, type CycleDeps, copyFlowFiles, flowEngine, flowStream } from './cycle.ts';
@@ -96,7 +97,12 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
   } as unknown as VendorAdapterInput;
   const read = (): unknown =>
     (JSON.parse(readFileSync(join(dir, 'events.json'), 'utf8')) as { events?: unknown }).events ?? [];
-  // FW-C-285: the local model answers first when Settings gives it this job; fromEngine still checks every field.
+  // FW-C-285: the local model answers first when Settings gives it this job. Its answer counts only when
+  // it holds at least one event that passes fromEngine, so an empty or malformed answer falls back.
+  const localRead = (): unknown => {
+    const events = read();
+    return fromEngine(events).length > 0 ? events : null;
+  };
   const local = await askLocal(d, {
     flow,
     step: 'intake',
@@ -109,7 +115,7 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
       required: ['events'],
     },
     out: 'events.json',
-    read,
+    read: localRead,
   });
   if (local !== null) return local;
 
