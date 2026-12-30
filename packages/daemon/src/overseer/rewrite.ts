@@ -12,6 +12,7 @@ import { DEFAULT_AGENTS } from '@fw/ledger';
 import { injectCredentials, redactLiterals } from '../creds/index.ts';
 import { noDashes } from '../flows/short-links.ts';
 import { voiceBlock } from '../flows/voice-note.ts';
+import { inside } from '../fs-inside.ts';
 import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import {
@@ -184,7 +185,7 @@ async function rewriteOnce(
   type Proposal = { subject?: unknown; body: string };
   const read = (): Proposal | null => {
     try {
-      const p = JSON.parse(readFileSync(join(dir, 'rewrite.json'), 'utf8')) as {
+      const p = JSON.parse(readFileSync(inside(dir, 'rewrite.json'), 'utf8')) as {
         subject?: unknown;
         body?: unknown;
       };

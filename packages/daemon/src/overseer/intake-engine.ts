@@ -11,6 +11,7 @@ import type { WorkOrder } from '@fw/contracts';
 import { DEFAULT_AGENTS } from '@fw/ledger';
 import { injectCredentials } from '../creds/index.ts';
 import { fromEngine } from '../flows/event-intake.ts';
+import { inside } from '../fs-inside.ts';
 import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { addFlowSpend, type CycleDeps, copyFlowFiles, flowEngine, flowStream } from './cycle.ts';
@@ -96,7 +97,7 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
     planner_text_is_data: true,
   } as unknown as VendorAdapterInput;
   const read = (): unknown =>
-    (JSON.parse(readFileSync(join(dir, 'events.json'), 'utf8')) as { events?: unknown }).events ?? [];
+    (JSON.parse(readFileSync(inside(dir, 'events.json'), 'utf8')) as { events?: unknown }).events ?? [];
   // FW-C-285: the local model answers first when Settings gives it this job. Its answer counts only when
   // it holds at least one event that passes fromEngine, so an empty or malformed answer falls back.
   const localRead = (): unknown => {

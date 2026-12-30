@@ -6,8 +6,9 @@
 // It never changes the site: it reads pages and logs, and writes its own files, one event and one to-do.
 // A log read that fails is recorded as null, never as zero, and leaves an open spike alert as it was.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { Writer } from '@fw/eventlog';
+import { inside } from '../fs-inside.ts';
 import { changeTask } from '../office/tasks.ts';
 import { writeJsonAtomic } from './neighborhood-admin.ts';
 import {
@@ -94,7 +95,7 @@ export function watchConfig(cfg: SiteImprovementConfig | null): WatchConfig | nu
 }
 
 export function readHistory(fwHome: string): WatchCheck[] {
-  const p = join(watchDir(fwHome), 'history.jsonl');
+  const p = inside(watchDir(fwHome), 'history.jsonl');
   if (!existsSync(p)) return [];
   const out: WatchCheck[] = [];
   for (const line of readFileSync(p, 'utf8').split('\n').slice(-MAX_HISTORY)) {
@@ -110,7 +111,7 @@ export function readHistory(fwHome: string): WatchCheck[] {
 
 function readAlerts(fwHome: string): WatchAlert[] {
   try {
-    const p = join(watchDir(fwHome), 'alerts.json');
+    const p = inside(watchDir(fwHome), 'alerts.json');
     const v = existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as { alerts?: WatchAlert[] }) : null;
     return Array.isArray(v?.alerts) ? v.alerts : [];
   } catch {
@@ -275,7 +276,7 @@ export async function runWatch(o: {
 }
 
 function writeJsonAtomicText(path: string, text: string): void {
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  const tmp = inside(dirname(path), `${basename(path)}.${process.pid}.${Date.now()}.tmp`);
   writeFileSync(tmp, text);
   renameSync(tmp, path);
 }

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createAdapter, type VendorAdapterInput } from '@fw/adapters';
 import { hasSecretShape } from '@fw/eventlog';
 import { AdminError } from '../flows/neighborhood-admin.ts';
+import { inside } from '../fs-inside.ts';
 import type { CycleDeps } from './cycle.ts';
 import { meterTurn } from './meter.ts';
 
@@ -32,7 +33,7 @@ export interface LocalAi {
 const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/;
 /** Request fields the adapter sets itself; extra may not replace them. */
 const RESERVED = ['model', 'messages', 'stream', 'tools', 'response_format'];
-const file = (fwHome: string) => join(fwHome, 'local-ai.json');
+const file = (fwHome: string) => inside(fwHome, 'local-ai.json');
 const bad = (message: string): never => {
   throw new AdminError(400, message);
 };
@@ -92,7 +93,7 @@ export function writeLocalAi(fwHome: string, body: unknown): { changed: boolean;
   const local_ai = parseLocalAi(body);
   if (JSON.stringify(readLocalAi(fwHome)) === JSON.stringify(local_ai)) return { changed: false, local_ai };
   if (!existsSync(fwHome)) mkdirSync(fwHome, { recursive: true, mode: 0o700 });
-  const tmp = `${file(fwHome)}.tmp`;
+  const tmp = inside(fwHome, 'local-ai.json.tmp');
   writeFileSync(tmp, `${JSON.stringify(local_ai, null, 2)}\n`, { mode: 0o600 });
   renameSync(tmp, file(fwHome));
   return { changed: true, local_ai };
