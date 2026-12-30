@@ -6,7 +6,6 @@
 // shell and no web. The server address and the model are options, so a stronger machine is a settings change.
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { count, type Pricing } from '../sdk/cost.ts';
 import { type Driver, type LineParser, startRun, type VendorItem } from '../sdk/engine.ts';
@@ -19,6 +18,7 @@ import type {
   VendorAdapter,
   VendorAdapterInput,
 } from '../sdk/types.ts';
+import { inside } from './inside.ts';
 
 export interface LocalAdapterOptions {
   /** The model server's OpenAI-compatible base address, for example http://127.0.0.1:11434/v1. */
@@ -52,7 +52,7 @@ export function localPrompt(input: VendorAdapterInput, files: string[], out: str
   ];
   for (const f of files) {
     if (!PLAIN_FILE.test(f)) throw new AdapterError('internal', `not a plain file name: ${f}`);
-    const path = join(input.workspace.path, f);
+    const path = inside(input.workspace.path, f);
     if (!lstatSync(path).isFile()) throw new AdapterError('internal', `not a plain file: ${f}`);
     lines.push('', `<<<FILE ${f}`, readFileSync(path, 'utf8').trim(), `FILE ${f}>>>`);
   }

@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { hasSecretShape } from '@fw/eventlog';
 import { redactLiterals } from '../creds/index.ts';
+import { inside } from '../fs-inside.ts';
 import { runTask } from '../office/run.ts';
 import { changeTask } from '../office/tasks.ts';
 import type { CycleDeps } from '../overseer/cycle.ts';
@@ -127,13 +128,13 @@ export async function reviewProposal(
   const base = p.base_commit || git(['merge-base', 'HEAD', head]).trim();
   const diff = git(['diff', base, head]);
 
-  const dir = join(flowDir(d.fwHome), 'reviews', p.id);
+  const dir = inside(flowDir(d.fwHome), 'reviews', p.id);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });
   const { review: _r, ...forReader } = p;
-  writeFileSync(join(dir, 'proposal.json'), `${JSON.stringify(forReader, null, 2)}\n`, { mode: 0o600 });
-  writeFileSync(join(dir, 'change.diff'), diff, { mode: 0o600 });
+  writeFileSync(inside(dir, 'proposal.json'), `${JSON.stringify(forReader, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(inside(dir, 'change.diff'), diff, { mode: 0o600 });
   const site = join(dir, 'site');
   git(['worktree', 'add', '--quiet', '--detach', site, head]);
   let raw: unknown = null;
@@ -160,7 +161,7 @@ export async function reviewProposal(
     });
     literals = r.literals;
     vendor = r.vendor;
-    const out = join(dir, 'review.json');
+    const out = inside(dir, 'review.json');
     // A reviewer that did not finish has no verdict, whatever it wrote.
     if (r.status === 'completed' && existsSync(out)) raw = JSON.parse(readFileSync(out, 'utf8'));
     else why = `the reviewer ended ${r.status}`;

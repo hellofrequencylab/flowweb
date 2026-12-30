@@ -7,9 +7,9 @@
 // limited, exactly as before. The count lives in $FW_HOME/office/limits-state.json. A limits file that cannot be
 // read stops every team's runs until it is fixed, because a broken gate is a closed gate.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Reader, Writer } from '@fw/eventlog';
 import { writeJsonAtomic } from '../flows/neighborhood-admin.ts';
+import { inside } from '../fs-inside.ts';
 import { localNow } from './duties.ts';
 
 export interface TeamLimit {
@@ -23,8 +23,10 @@ interface State {
   teams: Record<string, string[]>;
 }
 
-const limitsPath = (fwHome: string) => join(fwHome, 'office', 'limits.json');
-const statePath = (fwHome: string) => join(fwHome, 'office', 'limits-state.json');
+// Two fixed files in the office folder; inside() refuses a path that would leave it.
+const officeDir = (fwHome: string) => inside(fwHome, 'office');
+const limitsPath = (fwHome: string) => inside(officeDir(fwHome), 'limits.json');
+const statePath = (fwHome: string) => inside(officeDir(fwHome), 'limits-state.json');
 
 /** The team's limit, null when it has none, or 'broken' when the file is there but cannot be read. */
 export function teamLimit(fwHome: string, team: string): TeamLimit | null | 'broken' {
