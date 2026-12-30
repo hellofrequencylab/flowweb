@@ -6,6 +6,7 @@
 // task.json, and each part is read on its own: a part that cannot be read says so instead of failing the run.
 import type { Reader } from '@fw/eventlog';
 import { siteImprovementView } from '../flows/site-improvement.ts';
+import { machineBriefing } from '../machine/watch.ts';
 import { supervisorView } from '../overseer/index.ts';
 import { meterView } from '../overseer/meter.ts';
 import { readReading } from '../security/watch.ts';
@@ -88,6 +89,14 @@ export function briefing(
       const r = readReading(d.fwHome);
       return r ? { at: r.at, counts: r.counts, sources: r.sources, top: r.findings.slice(0, 15) } : null;
     }),
+    // FW-C-289: the server FlowWeb runs on, for the seats of the team that looks after it and no one else.
+    ...(() => {
+      try {
+        return machineBriefing(d.fwHome, task.team) ?? {};
+      } catch (e) {
+        return { machine: { unavailable: e instanceof Error ? e.message : String(e) } };
+      }
+    })(),
     my_open_to_dos: part(() =>
       readTasks(d.reader)
         .filter((t) => t.team === task.team && t.role === task.role && !t.done && t.id !== task.id)
