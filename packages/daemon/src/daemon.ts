@@ -43,6 +43,7 @@ import * as siteImprovement from './flows/site-improvement.ts';
 import { reviewProposal } from './flows/site-review.ts';
 import * as siteWatch from './flows/site-watch.ts';
 import { type Halted, haltLiveWork, watchKillSwitch } from './kill-halt.ts';
+import * as machineWatch from './machine/watch.ts';
 import { setDuty, startDuties } from './office/duties.ts';
 import { advanceGoals, setGoal } from './office/goals.ts';
 import { advanceJobs, dispatch } from './office/jobs.ts';
@@ -468,6 +469,33 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     Number(process.env.FW_SECURITY_CHECK_MS) || 15 * 60_000,
   );
   securityTimer.unref();
+  // ---- machine watch: the server FlowWeb runs on (FW-C-287) ------------------------------------------
+  // Off until $FW_HOME/machine/config.json exists. An urgent alert gives the alert seat a to-do that runs here.
+  let machineBusy = false;
+  const readMachine = async (): Promise<void> => {
+    if (machineBusy) return;
+    machineBusy = true;
+    try {
+      const c = machineWatch.loadMachineConfig(fwHome);
+      if (!c || !machineWatch.machineDue(fwHome, c, new Date())) return;
+      const r = await machineWatch.runMachineRead({ fwHome, writer });
+      for (const a of r.opened) log(`machine: alert opened: ${a.title}`);
+      for (const a of r.closed) log(`machine: alert closed: ${a.title}`);
+      for (const id of r.tasks)
+        void runTask({ writer, repoRoot: REPO_ROOT, fwHome, env: process.env, log }, id);
+    } catch (e) {
+      log(`machine: error: ${(e as Error)?.message ?? e}`);
+    } finally {
+      machineBusy = false;
+    }
+  };
+  const firstMachine = setTimeout(() => void readMachine(), 9_000);
+  firstMachine.unref();
+  const machineTimer = setInterval(
+    () => void readMachine(),
+    Number(process.env.FW_MACHINE_CHECK_MS) || 5 * 60_000,
+  );
+  machineTimer.unref();
   // ---- daily duties (FW-C-233) ------------------------------------------------------------------
   // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
   // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
