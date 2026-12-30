@@ -1,0 +1,39 @@
+{
+  "id": "FW-C-287",
+  "title": "Daemon file reads and writes stay inside their own folders",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.2 Gates",
+  "priority": "P2",
+  "size": "S",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-283"
+  ],
+  "description": "Aikido scan 2026-12-30 (1600434218 to 1600434396): 13 daemon and adapter file reads and writes joined a variable name onto a folder with no check that the result stays in that folder.",
+  "acceptance": [
+    "inside(base, name) refuses a path that climbs out of its folder, is absolute elsewhere, or is the folder itself",
+    "Each read or write Aikido named goes through inside instead of a bare join"
+  ],
+  "verify_probe": "pnpm probe security/aikido-daemon-reads",
+  "files_hint": [
+    "packages/daemon/src/fs-inside.ts",
+    "packages/adapters/src/local/inside.ts",
+    "packages/adapters/src/local/index.ts",
+    "packages/daemon/src/flows/site-review.ts",
+    "packages/daemon/src/flows/site-watch.ts",
+    "packages/daemon/src/overseer/intake-engine.ts",
+    "packages/daemon/src/overseer/local-ai.ts",
+    "packages/daemon/src/overseer/rewrite.ts",
+    "packages/daemon/src/runtime/site-live-edits.ts",
+    "packages/daemon/src/security/watch.ts",
+    "packages/daemon/test/fs-inside.test.ts",
+    "ledger/rows/FW-C-287.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/aikido-daemon-reads.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-30 in the thread 'Fix the Aikido security issues': Fix everything I can, even the noise"
+}
