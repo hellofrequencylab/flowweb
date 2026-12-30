@@ -1,10 +1,18 @@
-// FW-C-287: the machine watch reads the server's own readings and report files, opens an alert on the second bad
+// Probe for FW-C-287 (FlowWeb can keep an eye on the machine it runs on and hands a team's seats the
+// readings): `pnpm probe ops/machine-watch`. Tier 0.
+// Surfaces: packages/daemon/src/machine/watch.ts and office/briefing.ts on a fresh FW_HOME, with
+// $FW_HOME/machine/config.json and a stand-in status answer.
+//
+// Proves: no config file means nothing happens; only a loopback status address is accepted; only numbers and
+// fixed words leave the status page; one bad read opens nothing, two open one alert, a healthy read closes it;
+// only a new urgent thing gives the alert seat a to-do; a missing or empty report file reads "not set up" and
+// a stale one "no fresh report"; only the configured team's briefing carries the reading.
 // read, hands only urgent things to a seat, and shows the reading to one team's seats.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { openStore } from '@fw/eventlog';
+import { openStore } from '../../packages/eventlog/src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import { ensureFwHome } from '../src/index.ts';
+import { ensureFwHome } from '../../packages/daemon/src/index.ts';
 import {
   clean,
   factsOf,
@@ -16,12 +24,12 @@ import {
   readMachineReading,
   readReport,
   runMachineRead,
-} from '../src/machine/watch.ts';
-import { briefing } from '../src/office/briefing.ts';
-import { changeTask, readTasks } from '../src/office/tasks.ts';
-import { tempHome } from './api-fixtures.ts';
+} from '../../packages/daemon/src/machine/watch.ts';
+import { briefing } from '../../packages/daemon/src/office/briefing.ts';
+import { changeTask, readTasks } from '../../packages/daemon/src/office/tasks.ts';
+import { tempHome } from '../../packages/daemon/test/api-fixtures.ts';
 
-const repoRoot = resolve(import.meta.dirname, '../../..');
+const repoRoot = resolve(import.meta.dirname, '../..');
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.shift()?.();
