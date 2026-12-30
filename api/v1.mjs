@@ -418,7 +418,10 @@ async function handle(request) {
     if (path === '/sites') return json(r.status, ownPlaygroundsOnly(r.body, user.email, (t) => createHash('sha256').update(t).digest('hex')));
     return json(r.status, r.body);
   } catch (e) {
-    return err(502, 'internal', String(e?.message ?? e));
+    // The reason goes to the server log, not the browser: a database or library message can name tables,
+    // hosts or internals the page has no use for.
+    console.error('[v1] mirror read failed', path, String(e?.message ?? e));
+    return err(502, 'internal', 'The site could not read this right now. Try again in a minute.');
   }
 }
 

@@ -38,7 +38,8 @@ function slugify(s: string): string {
     s
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+      // Runs are already one dash long, so a single dash at each end is all there is to cut.
+      .replace(/^-|-$/g, '')
       .slice(0, 63) || 'project'
   );
 }

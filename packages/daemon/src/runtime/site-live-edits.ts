@@ -56,6 +56,18 @@ export interface CatchLiveEditsResult {
   skipped: string[];
 }
 
+/** A branch or remote name git will not read as an option: no leading dash, no spaces or control characters. */
+const SAFE_REF = /^[A-Za-z0-9_.][A-Za-z0-9_./-]{0,199}$/;
+
+/** Leading and trailing slashes removed with a plain loop (a regex here is slow on long runs of slashes). */
+function trimSlashes(s: string): string {
+  let a = 0;
+  let b = s.length;
+  while (a < b && s[a] === '/') a++;
+  while (b > a && s[b - 1] === '/') b--;
+  return s.slice(a, b);
+}
+
 const BAD_PATH = /(^|\/)\.\.?(\/|$)|^\/|\/$|\\|\0|(^|\/)\.git(\/|$)/;
 const COMMIT_AS = [
   '-c',
@@ -111,7 +123,7 @@ export async function catchLiveEdits(input: CatchLiveEditsInput): Promise<CatchL
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'site';
-  const root = (input.root ?? '').replace(/^\/+|\/+$/g, '');
+  const root = trimSlashes(input.root ?? '');
   if (root && BAD_PATH.test(root)) throw new Error(`unsafe site folder: ${root}`);
 
   const skipped = [...input.live.keys()].filter((p) => !p || BAD_PATH.test(p)).sort();
@@ -122,13 +134,19 @@ export async function catchLiveEdits(input: CatchLiveEditsInput): Promise<CatchL
       `left out ${skipped.length} live file(s) with unsafe paths: ${skipped.join(', ')}`,
     );
 
+  // Values that reach git's argument list are checked first, so none can be read as an option.
+  const remote = input.remote ?? 'origin';
+  if (!SAFE_REF.test(base)) throw new Error(`unsafe record branch name: ${base}`);
+  if (!SAFE_REF.test(remote)) throw new Error(`unsafe git remote name: ${remote}`);
   const baseSha = await host.getHeadSha(base);
   if (!baseSha) throw new Error(`the record branch ${base} does not exist on the git host`);
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(baseSha))
+    throw new Error(`the git host answered an odd commit id for ${base}`);
   const have = await git(repoDir, ['cat-file', '-e', `${baseSha}^{commit}`]).then(
     () => true,
     () => false,
   );
-  if (!have) await git(repoDir, ['fetch', '--quiet', input.remote ?? 'origin', base]);
+  if (!have) await git(repoDir, ['fetch', '--quiet', remote, base]);
 
   const tmp = mkdtempSync(join(tmpdir(), 'fw-live-edits-'));
   const tree = join(tmp, 'tree');

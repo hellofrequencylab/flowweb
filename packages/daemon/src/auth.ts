@@ -1,7 +1,7 @@
 // Loopback auth for fwd: a one-time pairing code for the browser (exchanged for an HttpOnly
 // session cookie), a token file for the CLI (Bearer), and the DNS-rebinding and cross-origin guards.
 // Files live in $FW_HOME/pairing/ with mode 0600; only hashes of session tokens are stored.
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
@@ -40,9 +40,9 @@ function sameSecret(a: string, b: string): boolean {
 }
 
 function newPairingCode(): string {
-  const bytes = randomBytes(8);
+  // randomInt draws each character evenly; a byte modulo 30 would favour the first 16 letters.
   let s = '';
-  for (const b of bytes) s += CODE_ALPHABET[b % CODE_ALPHABET.length];
+  for (let i = 0; i < 8; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return `${s.slice(0, 4)}-${s.slice(4)}`;
 }
 

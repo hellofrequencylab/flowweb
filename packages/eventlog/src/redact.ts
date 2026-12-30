@@ -19,24 +19,62 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   /ASIA[0-9A-Z]{16}/g,
   /xox[as]-[A-Za-z0-9-]{8,}/g,
   /github_pat_[A-Za-z0-9_]*/g, // GLOB '*github_pat_*'
-  /AKIA[0-9A-Z]{4}[0-9A-Z]*/g, // GLOB '*AKIA[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]*'
+  /AKIA[0-9A-Z]{4,}/g, // GLOB '*AKIA[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]*'
   /xox[bp]-[A-Za-z0-9-]*/g, // GLOB '*xox[bp]-*'
-  // GLOB '*BEGIN *PRIVATE KEY*': a whole PEM block when it is closed, else from BEGIN to the end of
-  // the string. Typed keys ("BEGIN RSA PRIVATE KEY") and the bare PKCS#8 header ("BEGIN PRIVATE KEY").
-  /(?:-----)?BEGIN [\s\S]*?PRIVATE KEY(?:[\s\S]*?-----END [^-]*PRIVATE KEY-----|[\s\S]*$)/g,
+  // GLOB '*BEGIN *PRIVATE KEY*' is redactPem below: a regex for it was slow on text with many "BEGIN ".
 ];
+
+/** End of the first "-----END <anything but a dash>PRIVATE KEY-----" at or after from, else -1. */
+function pemEnd(s: string, from: number): number {
+  for (let e = s.indexOf('-----END ', from); e >= 0; e = s.indexOf('-----END ', e + 1)) {
+    const dash = s.indexOf('-', e + 9);
+    if (dash - 11 >= e + 9 && s.slice(dash - 11, dash) === 'PRIVATE KEY' && s.startsWith('-----', dash))
+      return dash + 5;
+  }
+  return -1;
+}
+
+/**
+ * GLOB '*BEGIN *PRIVATE KEY*': a whole PEM block when it is closed, else from BEGIN to the end of the
+ * string. Typed keys ("BEGIN RSA PRIVATE KEY") and the bare PKCS#8 header ("BEGIN PRIVATE KEY"). Same
+ * spans as /(?:-----)?BEGIN [\s\S]*?PRIVATE KEY(?:[\s\S]*?-----END [^-]*PRIVATE KEY-----|[\s\S]*$)/g, in
+ * one pass.
+ */
+export function redactPem(s: string): string {
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const begin = s.indexOf('BEGIN ', pos);
+    if (begin < 0) break;
+    const key = s.indexOf('PRIVATE KEY', begin + 6);
+    if (key < 0) break;
+    const start = begin - 5 >= pos && s.startsWith('-----', begin - 5) ? begin - 5 : begin;
+    const end = pemEnd(s, key + 11);
+    out += s.slice(pos, start) + REDACTED;
+    pos = end < 0 ? s.length : end;
+    if (end < 0) break;
+  }
+  return out + s.slice(pos);
+}
 
 /** True when text still contains something the trigger would refuse (same GLOBs, as regexes), or one of the shapes it does not know yet. */
 export function hasSecretShape(text: string): boolean {
-  return /sk-ant-|sk-proj-|ghp_[A-Za-z0-9]|gh[ousr]_[A-Za-z0-9]{20}|github_pat_|AKIA[0-9A-Z]{4}|ASIA[0-9A-Z]{16}|xox[bpas]-|BEGIN [\s\S]*PRIVATE KEY/.test(
-    text,
+  return (
+    /sk-ant-|sk-proj-|ghp_[A-Za-z0-9]|gh[ousr]_[A-Za-z0-9]{20}|github_pat_|AKIA[0-9A-Z]{4}|ASIA[0-9A-Z]{16}|xox[bpas]-/.test(
+      text,
+    ) || hasPemShape(text)
   );
+}
+
+function hasPemShape(text: string): boolean {
+  const begin = text.indexOf('BEGIN ');
+  return begin >= 0 && text.indexOf('PRIVATE KEY', begin + 6) >= 0;
 }
 
 function redactString(s: string): string {
   let out = s;
   for (const re of SECRET_PATTERNS) out = out.replace(re, REDACTED);
-  return out;
+  return redactPem(out);
 }
 
 const escapePointer = (k: string) => k.replace(/~/g, '~0').replace(/\//g, '~1');

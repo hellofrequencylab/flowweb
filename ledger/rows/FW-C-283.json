@@ -1,0 +1,40 @@
+{
+  "id": "FW-C-283",
+  "title": "flowweb's first code scanning pass: slow patterns, git options and an uneven pairing code fixed",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P1",
+  "size": "M",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-276"
+  ],
+  "description": "Turning on CodeQL for flowweb on 2026-12-29 raised 17 high and 3 medium alerts. Nine were in test-only code (probes, a CI script, the dev mock) and were closed as such. The real ones are fixed here. Private-key redaction in the event log took about 40 seconds on text full of \"BEGIN \" and now runs in one pass with the same result (#17, #18). The relay's fenced-JSON search was slow on a fence followed by many blank lines (#15). The live-edits catcher refuses a record branch or remote that git would read as an option, and checks the commit id it was given (#3, #4). The site mirror clone ends git's options before the URL (#2). Pairing codes draw each character evenly with randomInt (#1). Slug and folder trims no longer use a slow pattern (#16, #19). The hosted /v1 mirror read logs the error and answers a plain message instead of the error's own text (#12). The visit counter added in FW-C-282 also collapses /join/<token> invite links, so an invite token never reaches the counts (Aikido on #529). Left for the Owner: #20 in packages/policy (Tier 0).",
+  "acceptance": [
+    "Redacting a private key gives the same text as the old pattern; 200,000 \"BEGIN \" runs in well under a second",
+    "extractJson finds the same fenced JSON; a fence with 200,000 blank lines is fast",
+    "catchLiveEdits refuses a base or remote starting with a dash before git runs; the mirror clone passes -- before the URL",
+    "Pairing codes use randomInt; no ^-+|-+$ or ^/+|/+$ trims",
+    "The /v1 mirror read does not return the error's own text",
+    "visitUrl turns /join/<token> into /join/"
+  ],
+  "verify_probe": "pnpm probe security/codeql-flowweb",
+  "files_hint": [
+    "api/v1.mjs",
+    "packages/daemon/src/auth.ts",
+    "packages/daemon/src/flows/site-diagnose.ts",
+    "packages/daemon/src/relay/src/relay.ts",
+    "packages/daemon/src/runtime/site-live-edits.ts",
+    "packages/eventlog/src/redact.ts",
+    "packages/ledger/src/home.ts",
+    "packages/web/src/hosted/visits.ts",
+    "ledger/rows/FW-C-283.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/security/codeql-flowweb.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the thread 'Set up automated web development department': \"Fix everything and continue to fully mature the set up\". The alerts came from turning on code scanning for flowweb the same day."
+}

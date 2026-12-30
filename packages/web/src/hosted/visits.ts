@@ -4,7 +4,7 @@
  *
  * Vercel serves the script from the site's own origin at /_vercel/insights/script.js, so no package is added
  * and no third-party host is contacted. It sets no cookies and keeps no personal data: page paths, the
- * referring site, rough country and device type. Paths under /c/, /invite/ and /auth/ and every query
+ * referring site, rough country and device type. Paths under /c/, /invite/, /join/ and /auth/ and every query
  * string are cut before a view is sent, so a link that carries a token never reaches the counts.
  */
 import { HOSTED } from './auth';
@@ -13,12 +13,12 @@ export const VISITS_SCRIPT = '/_vercel/insights/script.js';
 
 /** The URL a page view reports: the path only, with token-carrying paths collapsed to their first segment. */
 export function visitUrl(href: string): string {
+  const collapse = (path: string) => path.replace(/^\/(c|invite|join|auth)\/.*$/, '/$1/');
   try {
     const u = new URL(href);
-    const path = u.pathname.replace(/^\/(c|invite|auth)\/.*$/, '/$1/');
-    return `${u.origin}${path}`;
+    return `${u.origin}${collapse(u.pathname)}`;
   } catch {
-    return href.split(/[?#]/)[0] ?? href;
+    return collapse(href.split(/[?#]/)[0] ?? href);
   }
 }
 
