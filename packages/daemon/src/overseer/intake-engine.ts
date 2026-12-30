@@ -41,7 +41,7 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
     .toISOString()
     .replace(/[^0-9]/g, '')
     .slice(0, 17);
-  const dir = join(d.fwHome, 'flows', flow, 'intake', 'runs', stamp);
+  const dir = inside(d.fwHome, 'flows', flow, 'intake', 'runs', stamp);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Vendor CLIs such as Codex refuse to run outside a git repository. Nothing is committed.
   if (!existsSync(join(dir, '.git'))) execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });

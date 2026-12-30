@@ -116,7 +116,7 @@ async function rewriteOnce(
     .replace(/[^0-9]/g, '')
     .slice(0, 17);
   const runId = `rwr_${`${o.id}_${stamp}`.replace(SAFE, '_')}`.slice(0, 120);
-  const dir = join(d.fwHome, 'flows', o.flow, 'rewrites', `${o.id}-${stamp}`.replace(SAFE, '_'));
+  const dir = inside(d.fwHome, 'flows', o.flow, 'rewrites', `${o.id}-${stamp}`.replace(SAFE, '_'));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   // Vendor CLIs such as Codex refuse to run outside a git repository. Nothing is committed.
   if (!existsSync(join(dir, '.git'))) execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });

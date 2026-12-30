@@ -128,7 +128,7 @@ export async function reviewProposal(
   const base = p.base_commit || git(['merge-base', 'HEAD', head]).trim();
   const diff = git(['diff', base, head]);
 
-  const dir = join(flowDir(d.fwHome), 'reviews', p.id);
+  const dir = inside(flowDir(d.fwHome), 'reviews', p.id);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });
