@@ -95,7 +95,8 @@ test('the dollar limit counts what the runs recorded', async () => {
   const { path, w } = home({ teams: { main: { usd_per_day: 0.25 } } });
   expect((await run(path, w, 'one', 0.16)).status).toBe('review');
   expect((await run(path, w, 'two', 0.16)).status).toBe('review');
-  expect(usedToday(w, path, 'main', new Date()).usd).toBeCloseTo(0.32);
+  const used = usedToday(w, path, 'main', new Date());
+  expect(used === 'broken' ? Number.NaN : used.usd).toBeCloseTo(0.32);
   expect((await run(path, w, 'three', 0.16)).error).toMatch(
     /limit of \$0\.25 a day is reached \(\$0\.32 spent\)/,
   );
@@ -119,6 +120,17 @@ test('a limits file that cannot be read stops every run until it is fixed', asyn
     const { path, w } = home(bad);
     expect(teamLimit(path, 'main')).toBe('broken');
     expect((await run(path, w, 'one')).error).toMatch(/limits file cannot be read/);
+    expect(runDirs(path)).toBe(0);
+  }
+});
+
+test('a count of today that cannot be read stops the run: it is never read as nothing used', async () => {
+  for (const bad of ['{ not json', '[]', JSON.stringify({ day: 'today' }), JSON.stringify({ day: 'today', teams: { main: 'x' } })]) {
+    const { path, w } = home({ teams: { main: { runs_per_day: 5 } } });
+    mkdirSync(join(path, 'office'), { recursive: true });
+    writeFileSync(join(path, 'office', 'limits-state.json'), bad);
+    expect(usedToday(w, path, 'main', new Date())).toBe('broken');
+    expect((await run(path, w, 'one')).error).toMatch(/count of today's office runs cannot be read/);
     expect(runDirs(path)).toBe(0);
   }
 });

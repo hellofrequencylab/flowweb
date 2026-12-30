@@ -46,25 +46,44 @@ export function teamLimit(fwHome: string, team: string): TeamLimit | null | 'bro
   }
 }
 
-function readState(fwHome: string, day: string): State {
+/**
+ * Today's count. A missing file, or one from an earlier day, is an empty count. A file that is there but cannot
+ * be read is 'broken', never empty: an unreadable count must not turn into "nothing used yet".
+ */
+function readState(fwHome: string, day: string): State | 'broken' {
+  const p = statePath(fwHome);
+  if (!existsSync(p)) return { day, teams: {} };
   try {
-    const s = JSON.parse(readFileSync(statePath(fwHome), 'utf8')) as State;
-    if (s && s.day === day && s.teams && typeof s.teams === 'object') return s;
+    const s = JSON.parse(readFileSync(p, 'utf8')) as State;
+    if (!s || typeof s !== 'object' || typeof s.day !== 'string') return 'broken';
+    if (!s.teams || typeof s.teams !== 'object' || Array.isArray(s.teams)) return 'broken';
+    if (Object.values(s.teams).some((k) => !Array.isArray(k) || k.some((x) => typeof x !== 'string')))
+      return 'broken';
+    return s.day === day ? s : { day, teams: {} };
   } catch {
-    /* no count yet today */
+    return 'broken';
   }
-  return { day, teams: {} };
 }
 
 /** What the team has used today: its runs, and the dollars those runs recorded. */
-export function usedToday(r: Reader, fwHome: string, team: string, now: Date): { runs: number; usd: number } {
-  const keys = (readState(fwHome, localNow(now).day).teams[team] ?? []).filter((k) => typeof k === 'string');
-  if (!keys.length) return { runs: 0, usd: 0 };
-  const usd = r.get<{ usd: number | null }>(
-    `SELECT SUM(usd) AS usd FROM spend_entries WHERE idempotency_key IN (${keys.map(() => '?').join(',')})`,
-    keys,
-  )?.usd;
-  return { runs: keys.length, usd: Number(usd ?? 0) };
+export function usedToday(
+  r: Reader,
+  fwHome: string,
+  team: string,
+  now: Date,
+): { runs: number; usd: number } | 'broken' {
+  const state = readState(fwHome, localNow(now).day);
+  if (state === 'broken') return 'broken';
+  const keys = state.teams[team] ?? [];
+  let usd = 0;
+  for (const key of keys) {
+    usd += Number(
+      r.get<{ usd: number | null }>('SELECT SUM(usd) AS usd FROM spend_entries WHERE idempotency_key = ?', [
+        key,
+      ])?.usd ?? 0,
+    );
+  }
+  return { runs: keys.length, usd };
 }
 
 /**
@@ -84,7 +103,9 @@ export function takeRun(
   if (limit === 'broken') why = 'The office limits file cannot be read, so nothing ran until it is fixed.';
   else {
     const used = usedToday(w, fwHome, team, now);
-    if (limit.runs_per_day !== null && used.runs >= limit.runs_per_day)
+    if (used === 'broken')
+      why = "The count of today's office runs cannot be read, so nothing ran until it is fixed.";
+    else if (limit.runs_per_day !== null && used.runs >= limit.runs_per_day)
       why = `This team's limit of ${limit.runs_per_day} runs a day is reached, so this did not run.`;
     else if (limit.usd_per_day !== null && used.usd >= limit.usd_per_day)
       why = `This team's limit of $${limit.usd_per_day.toFixed(2)} a day is reached ($${used.usd.toFixed(2)} spent), so this did not run.`;
@@ -103,6 +124,8 @@ export function takeRun(
     return why;
   }
   const state = readState(fwHome, localNow(now).day);
+  if (state === 'broken')
+    return "The count of today's office runs cannot be read, so nothing ran until it is fixed.";
   state.teams[team] = [...(state.teams[team] ?? []), key];
   writeJsonAtomic(statePath(fwHome), state);
   return null;
