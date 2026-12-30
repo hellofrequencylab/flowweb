@@ -14,6 +14,7 @@ import { runCredentials } from '../pipeline/credentials.ts';
 import { chooseAdapter } from '../pipeline/route.ts';
 import { addFlowSpend, type CycleDeps, copyFlowFiles, flowEngine, flowStream } from './cycle.ts';
 import { SupervisorError, supervisorView } from './index.ts';
+import { askLocal } from './local-ai.ts';
 import { meterTurn } from './meter.ts';
 
 const GOAL = [
@@ -46,21 +47,6 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
   writeFileSync(join(dir, 'inbound.txt'), text, { mode: 0o600 });
 
   const stream = flowStream(d.repoRoot, flow) ?? {};
-  const engine = flowEngine(d.repoRoot, flow, d.fwHome);
-  const name =
-    d.env.FW_VENDOR ??
-    engine.adapter ??
-    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
-  if (!isAdapterName(name)) throw new SupervisorError('CONFLICT', `unknown adapter ${name}`);
-  const env = { ...d.env };
-  if (engine.auth && engine.adapter === name) {
-    if (name === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
-    if (name === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
-  }
-  const adapter = (d.adapterFactory ?? createAdapter)(name as AdapterName, {
-    env,
-    ...(name === 'codex' ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } } : {}),
-  });
   const caps = { max_turns: 6 };
   const order = {
     id: `wo_intake_${stamp}`,
@@ -92,22 +78,15 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
       approver: { kind: 'owner', id: 'owner' },
     },
   } as unknown as WorkOrder;
-  const requests = runCredentials(order, name as AdapterName, env);
-  const creds = injectCredentials(requests, {
-    home: d.fwHome,
-    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
-  });
+  const expires = new Date(Date.now() + 3600e3).toISOString();
   const input = {
     schema_version: '1',
     run_id: `int_${stamp}`,
     attempt: 1,
     work_order: order,
     workspace: { path: dir, base_commit: '0'.repeat(40), read_only: false },
-    credentials_handle: {
-      handle_id: requests[0]?.handle ?? 'crd_none0000',
-      scopes: requests[0] ? [...requests[0].scopes] : [],
-      expires_at: new Date(Date.now() + 3600e3).toISOString(),
-    },
+    // No credential yet: the local model needs none, and the flow's own AI gets its handle below.
+    credentials_handle: { handle_id: 'crd_none0000', scopes: [], expires_at: expires },
     budget: caps,
     caps: { max_turns: caps.max_turns, max_wall_clock_s: 180 },
     sandbox: { isolation: 'worktree_only', network_policy: 'allowlist', egress_allowlist: [] },
@@ -115,10 +94,56 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
     context_provenance: { untrusted_inputs: ['inbound.txt'], rule_of_two: {} },
     planner_text_is_data: true,
   } as unknown as VendorAdapterInput;
-  const run = adapter.start(input, {
-    credentialEnv: creds.env,
-    ...(name === 'fake' ? { scenario: 'event_extract' } : {}),
+  const read = (): unknown =>
+    (JSON.parse(readFileSync(join(dir, 'events.json'), 'utf8')) as { events?: unknown }).events ?? [];
+  // FW-C-285: the local model answers first when Settings gives it this job; fromEngine still checks every field.
+  const local = await askLocal(d, {
+    flow,
+    step: 'intake',
+    item: stamp,
+    input,
+    files: ['inbound.txt'],
+    schema: {
+      type: 'object',
+      properties: { events: { type: 'array', items: { type: 'object' } } },
+      required: ['events'],
+    },
+    out: 'events.json',
+    read,
   });
+  if (local !== null) return local;
+
+  const engine = flowEngine(d.repoRoot, flow, d.fwHome);
+  const name =
+    d.env.FW_VENDOR ??
+    engine.adapter ??
+    chooseAdapter({ env: d.env, fwHome: d.fwHome, repoDir: d.repoRoot }).name;
+  if (!isAdapterName(name)) throw new SupervisorError('CONFLICT', `unknown adapter ${name}`);
+  const env = { ...d.env };
+  if (engine.auth && engine.adapter === name) {
+    if (name === 'claude' && !env.FW_CLAUDE_AUTH) env.FW_CLAUDE_AUTH = engine.auth;
+    if (name === 'codex' && !env.FW_CODEX_AUTH) env.FW_CODEX_AUTH = engine.auth;
+  }
+  const adapter = (d.adapterFactory ?? createAdapter)(name as AdapterName, {
+    env,
+    ...(name === 'codex' ? { codex: { auth: env.FW_CODEX_AUTH === 'signin' ? 'signin' : 'api_key' } } : {}),
+  });
+  const requests = runCredentials(order, name as AdapterName, env);
+  const creds = injectCredentials(requests, {
+    home: d.fwHome,
+    ...(d.keychain !== undefined ? { keychain: d.keychain } : {}),
+  });
+  const run = adapter.start(
+    {
+      ...input,
+      credentials_handle: {
+        handle_id: requests[0]?.handle ?? 'crd_none0000',
+        scopes: requests[0] ? [...requests[0].scopes] : [],
+        expires_at: expires,
+      },
+    },
+    { credentialEnv: creds.env, ...(name === 'fake' ? { scenario: 'event_extract' } : {}) },
+  );
   for await (const _ of run.events) {
     // drain: the result settles after the events end
   }
@@ -130,7 +155,7 @@ export async function extractWithEngine(d: CycleDeps, flow: string, text: string
     d.log,
   );
   try {
-    return (JSON.parse(readFileSync(join(dir, 'events.json'), 'utf8')) as { events?: unknown }).events ?? [];
+    return read();
   } catch {
     throw new SupervisorError('CONFLICT', `the engine wrote no events (it ended ${result.status})`);
   }

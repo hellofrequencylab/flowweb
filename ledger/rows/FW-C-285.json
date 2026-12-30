@@ -1,0 +1,39 @@
+{
+  "id": "FW-C-285",
+  "title": "The small flow jobs can run on the Owner's local model, and fall back to the flow's own AI when its answer does not pass",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "E1.4 Second vendor and routing",
+  "priority": "P2",
+  "size": "M",
+  "lane": "daemon",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-284"
+  ],
+  "description": "The Owner wants a model on his own machine doing FlowWeb work all the time. Three flow jobs are small enough for a small model: reading a reply's intent, reading pasted events and rewriting one draft. A new settings file, $FW_HOME/local-ai.json, says where the model server is, which model, and which of those jobs it takes. A listed job asks the local model first through the `local` adapter (FW-C-284). Its answer counts only when the run completed and the file passes the same check fwd already applies to the flow's own AI: a label from the list, events that parse, a body that is not empty. Otherwise the answer is deleted, one line is logged, and the flow's own AI runs exactly as before. Every local attempt is metered at zero dollars and adds nothing to the flow's spend. The kill switch, the pause and the budget still come first, and FW_VENDOR given when fwd starts still overrides everything. GET and POST /v1/local-ai read and save the settings for the Owner.",
+  "acceptance": [
+    "`writeLocalAi` saves the server address, the model, the extra request fields and the steps in $FW_HOME/local-ai.json (mode 600), and refuses an address with credentials, a query or a hash, an unknown step, an unknown setting or anything shaped like a key",
+    "With a step listed, that job asks the local model first; an answer that passes fwd's own check is used and the flow's own AI is not started",
+    "An answer that does not pass, a failed run or a server that is down is thrown away with one log line, and the flow's own AI runs as before",
+    "Every local attempt is metered with vendor local and zero dollars, and adds no flow spend",
+    "With FW_VENDOR set, or the step not listed, the local model is never asked",
+    "GET /v1/local-ai shows the settings and the three steps in plain English; POST saves them for the Owner and answers 400 for bad input",
+    "No new dependency"
+  ],
+  "verify_probe": "pnpm probe flows/local-small-jobs",
+  "files_hint": [
+    "packages/daemon/src/overseer/local-ai.ts",
+    "packages/daemon/src/overseer/reply-engine.ts",
+    "packages/daemon/src/overseer/intake-engine.ts",
+    "packages/daemon/src/overseer/rewrite.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/daemon/test/local-ai.test.ts",
+    "ledger/rows/FW-C-285.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/flows/local-small-jobs.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-29 in the project DARKLORD: \"I want to install an AI on this computer that this computer can handle and be able to have it running FlowWeb tasks all the time.\""
+}
