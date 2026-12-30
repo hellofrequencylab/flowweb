@@ -370,18 +370,18 @@ export function isOutsideAsk(r: Reader, cardId: string): boolean {
   );
 }
 
+export type AskErrorCode =
+  | 'not_found'
+  | 'not_outside'
+  | 'conflict'
+  | 'stale_hash'
+  | 'kill_switch_engaged'
+  | 'invalid';
 export class AskError extends Error {
-  constructor(
-    readonly code:
-      | 'not_found'
-      | 'not_outside'
-      | 'conflict'
-      | 'stale_hash'
-      | 'kill_switch_engaged'
-      | 'invalid',
-    message: string,
-  ) {
+  readonly code: AskErrorCode;
+  constructor(code: AskErrorCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 
