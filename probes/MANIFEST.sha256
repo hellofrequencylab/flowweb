@@ -413,3 +413,4 @@ c37df74971cba22572b74fa197c4de0ef68a3e97b861604bd790ae2349865942  probes/securit
 a65ef16a780e27437f0a4c766fe03b857ad32cc864254c4b880a78f3ca952659  probes/ui/local-ai-settings.mjs
 f75e3b64fdd79a7987facbc2b889d3a7f72bdfcb12e36c6046f9a16943c126ca  probes/ui/local-ai-settings.spec.tsx
 9f4428d767f4ed9e90849d105567823ef4737509b6b1d0ac62bfbae94c670ed7  probes/security/aikido-daemon-reads.test.ts
+37356d7605c06a741edebb34e0df49774e6e7d0e5de6a00761fb70b19b3c5973  probes/office/team-daily-limit.test.ts

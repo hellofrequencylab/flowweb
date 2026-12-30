@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 286,
+    "row_count": 287,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -10136,6 +10136,38 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-30 in the thread 'Fix the Aikido security issues': Fix everything I can, even the noise"
+    },
+    {
+      "id": "FW-C-288",
+      "title": "A team can have a hard limit on office runs and dollars a day",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P2",
+      "size": "S",
+      "lane": "workstreams",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [],
+      "description": "An office seat's run had caps on turns and minutes but a team had no cap for the day, so a team with a duty and an alert seat could run as often as things went wrong. A file at $FW_HOME/office/limits.json, such as { \"teams\": { \"darklord\": { \"runs_per_day\": 3, \"usd_per_day\": 0.5 } } }, now gives a team a hard limit. Before an office run starts, fwd counts that team's runs today and their recorded cost. At the limit the run does not start, the to-do stays on the list with one plain sentence saying why, and a health event is recorded. A team with no entry has no limit, so teams that have none behave exactly as before. A limits file that cannot be read stops every team until it is fixed, because a broken limit must not mean no limit.",
+      "acceptance": [
+        "With no limits file every team runs as today",
+        "At the run limit or the dollar limit the run is refused before any AI is called",
+        "The refused to-do is kept, with the reason in plain words",
+        "The count starts again each day",
+        "A limits file that cannot be read refuses every run and records an event",
+        "No migration, no new dependency and no new route"
+      ],
+      "verify_probe": "pnpm probe office/team-daily-limit",
+      "files_hint": [
+        "packages/daemon/src/office/limits.ts",
+        "packages/daemon/src/office/run.ts",
+        "ledger/rows/FW-C-288.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/office/team-daily-limit.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-29 in the thread 'Make darklord smarter and more secure' (\"build a web department for this server\"), and on 2026-12-30 \"Do it\" and \"get it all done\" after reading the department plan."
     }
   ]
 }
