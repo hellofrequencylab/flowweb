@@ -10,6 +10,7 @@ import {
 } from './claude/index.ts';
 import { CODEX_API_KEY_ENV, type CodexAdapterOptions, createCodexAdapter } from './codex/index.ts';
 import { createFakeAdapter, type FakeAdapterOptions } from './fake/index.ts';
+import { createLocalAdapter, type LocalAdapterOptions } from './local/index.ts';
 import { createNoopAdapter } from './noop/index.ts';
 import {
   parseRoutingTable,
@@ -60,6 +61,13 @@ export {
   FAKE_SCENARIOS,
   fakeScenarioOf,
 } from './fake/index.ts';
+export {
+  createLocalAdapter,
+  LOCAL_DEFAULT_URL,
+  LOCAL_MAX_PROMPT,
+  type LocalAdapterOptions,
+  localPrompt,
+} from './local/index.ts';
 export { createNoopAdapter, NOOP_DESCRIPTION, NOOP_MODEL, NOOP_VERSION } from './noop/index.ts';
 export type { Pricing, TokenUsage } from './sdk/cost.ts';
 export { costRecord, estimateUsd } from './sdk/cost.ts';
@@ -73,7 +81,7 @@ export type * from './sdk/types.ts';
 export * from './site/index.ts';
 export { type OpenSiteOptions, openCatalogReader, openSitePlatform, SITE_PLATFORMS } from './site/open.ts';
 
-export const ADAPTER_NAMES = ['fake', 'noop', 'claude', 'codex'] as const;
+export const ADAPTER_NAMES = ['fake', 'noop', 'claude', 'codex', 'local'] as const;
 export type AdapterName = (typeof ADAPTER_NAMES)[number];
 
 /**
@@ -117,6 +125,8 @@ export const ADAPTER_CREDENTIALS: Readonly<Record<AdapterName, readonly AdapterC
   ],
   // Not required: the sign-in lane (FW_CODEX_AUTH=signin) runs on the Codex CLI's own login instead.
   codex: [{ handle: 'crd_codex0001', env: CODEX_API_KEY_ENV, required: false, scopes: ['vendor.api'] }],
+  // A model on the Owner's own machine: no account, so no credential.
+  local: [],
 };
 
 /**
@@ -143,6 +153,7 @@ export interface CreateAdapterOptions {
   fake?: FakeAdapterOptions;
   claude?: ClaudeAdapterOptions;
   codex?: CodexAdapterOptions;
+  local?: LocalAdapterOptions;
   /** Environment that picks the default credential lane (FW_CLAUDE_AUTH). Default process.env. */
   env?: Record<string, string | undefined>;
 }
@@ -158,6 +169,8 @@ export function createAdapter(name: AdapterName, options: CreateAdapterOptions =
       return createClaudeAdapter({ auth: claudeAuthFromEnv(options.env), ...options.claude });
     case 'codex':
       return createCodexAdapter(options.codex);
+    case 'local':
+      return createLocalAdapter(options.local);
     default:
       throw new Error(`unknown adapter: ${String(name)}`);
   }
