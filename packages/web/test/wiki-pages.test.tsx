@@ -147,6 +147,8 @@ describe('wiki pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Make water safe' }));
     const what = await screen.findByRole('region', { name: 'What changes' });
     expect(what.querySelector('del')?.textContent).toBe('Boil it for 9 minutes.');
+    expect(what.textContent).toContain('The program says the wiki has now:');
+    expect(what.textContent).toContain('others could be missing');
     expect(what.textContent).toContain('Would become: Boil it for <b>1</b> minute.');
     expect(what.textContent).toContain('A new part');
     expect(what.querySelectorAll('a')).toHaveLength(1);

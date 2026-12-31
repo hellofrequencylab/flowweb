@@ -65,7 +65,7 @@ const NOTES =
   'facts_changed no_official_source few_official_sources official_unread fact_wikipedia_only'.split(' ');
 const MAX_CHANGES = 200;
 const MAX_TITLES = 20;
-/** A subject a household could look up: letters and plain marks only, so a title can hold no address and no order. */
+/** Letters and plain marks only, so a title can hold no web address or markup. It can still be any sentence: the Owner reads it. */
 const TITLE = /^[A-Z][A-Za-z ,'()-]{3,79}$/;
 const COUNTS = ['pages', 'written', 'approved', 'waiting', 'held'] as const;
 

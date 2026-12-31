@@ -126,7 +126,7 @@ function Changes({ page }: { page: WikiPage }) {
           {c.old ? (
             <>
               <p>
-                <strong>Now in the wiki:</strong> <del>{c.old}</del>
+                <strong>The program says the wiki has now:</strong> <del>{c.old}</del>
               </p>
               <p>
                 <strong>Would become:</strong> {c.new}
@@ -152,7 +152,8 @@ function Changes({ page }: { page: WikiPage }) {
         </div>
       ))}
       <p className="small muted">
-        The program that wrote this lists its own changes. The whole page as it would be is below.
+        The program that wrote this lists its own changes, and others could be missing. The whole page as it
+        would be is below.
       </p>
     </section>
   );
