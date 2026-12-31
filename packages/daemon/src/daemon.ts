@@ -100,6 +100,7 @@ import {
 } from './streams/digest/index.ts';
 import { membershipView, setTeamMember, TeamError } from './team/index.ts';
 import { assignFlowOwner, flowOwnerHolds } from './team/ownership.ts';
+import * as wiki from './wiki/pages.ts';
 
 export const DEFAULT_PORT = 7317;
 /** How long a stop waits for interrupted runs to be recorded before it gives up (clean: false). */
@@ -512,6 +513,24 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   };
   const asksTimer = setInterval(readOutsideAsks, Number(process.env.FW_OUTSIDE_ASKS_MS) || 30_000);
   asksTimer.unref();
+  // ---- wiki pages: a local writer that is not FlowWeb (FW-C-293) --------------------------------------
+  // Off until $FW_HOME/wiki-pages/config.json exists. The kill switch and the flows' pause also pause it.
+  const wikiStopped = (): boolean => {
+    const s = supervisorView({ reader: writer, repoRoot: REPO_ROOT, fwHome });
+    return s.kill_switch || s.paused;
+  };
+  let wikiPaused: boolean | null = null;
+  const syncWiki = (): void => {
+    try {
+      const now = wiki.syncPause({ fwHome, stopped: wikiStopped });
+      if (now !== wikiPaused) log(`wiki pages: ${now === null ? 'off' : now ? 'paused' : 'not paused'}`);
+      wikiPaused = now;
+    } catch (e) {
+      log(`wiki pages: error: ${(e as Error)?.message ?? e}`);
+    }
+  };
+  const wikiTimer = setInterval(syncWiki, Number(process.env.FW_WIKI_PAGES_MS) || 15_000);
+  wikiTimer.unref();
   // ---- daily duties (FW-C-233) ------------------------------------------------------------------
   // Each seat's duty becomes today's to-do at its time and runs once. Checked every few minutes, so a duty missed
   // while the Mac slept runs when it wakes, the same day. Not while the kill switch or a pause is on.
@@ -939,6 +958,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
         return out;
       },
     },
+    wiki: {
+      view: () => wiki.wikiView(fwHome, wikiStopped),
+      page: (id) => {
+        const folder = wiki.wikiFolder(fwHome);
+        return folder ? wiki.readPage(folder, id) : null;
+      },
+      pause: (body, session) => wiki.setPaused({ fwHome, writer, stopped: wikiStopped, session }, body),
+      answer: (id, body, session) =>
+        wiki.answerPage({ fwHome, writer, stopped: wikiStopped, session }, id, body),
+    },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),
       park: async (code, reason) => parkRow(writer, code, { reason }),
@@ -1027,6 +1056,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(chainTimer);
     clearInterval(decisionTimer);
     clearInterval(asksTimer);
+    clearInterval(wikiTimer);
     clearInterval(adsTimer);
     clearInterval(senseTimer);
     clearInterval(dutiesTimer);
@@ -1230,6 +1260,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     clearInterval(chainTimer);
     clearInterval(decisionTimer);
     clearInterval(asksTimer);
+    clearInterval(wikiTimer);
     stopKillWatch();
     clearInterval(adsTimer);
     clearInterval(senseTimer);

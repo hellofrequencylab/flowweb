@@ -56,6 +56,7 @@ import { setupReport } from '../setup/index.ts';
 import { readSiteSettings, saveSiteSettings } from '../site-settings.ts';
 import { spendRollup } from '../spend.ts';
 import { membershipView, TeamError } from '../team/index.ts';
+import { WikiError } from '../wiki/pages.ts';
 import { rowIdOf } from './codes.ts';
 import { checkSender, connectionsOf, saveSender } from './connections.ts';
 import {
@@ -140,6 +141,13 @@ export interface ApiDeps {
   ledger?: LedgerControls;
   /** FW-C-291: the Owner's yes or no on a card made from an outside ask, on fwd's writer. Absent: 501. */
   asks?: { answer(cardId: string, body: Row, session: { id: string }): unknown };
+  /** FW-C-293: the wiki writer's pages, its pause and the Owner's yes or no. Absent: 404. */
+  wiki?: {
+    view(): unknown;
+    page(id: string): unknown;
+    pause(body: Row, session: { id: string }): unknown;
+    answer(id: string, body: Row, session: { id: string }): unknown;
+  };
 }
 
 export interface SiteControls {
@@ -683,6 +691,39 @@ function storedDiff(fwHome: string, bundle: Row): { hash: string; candidates: st
   return { hash, candidates: candidates.filter((p) => isInside(fwHome, p)) };
 }
 
+/** FW-C-293: the wiki writer. Pausing and answering are the Owner's, from a paired browser, never the CLI token. */
+function addWikiRoutes(r: Router, { wiki }: ApiDeps, env: (read: () => { data: unknown }) => unknown): void {
+  if (!wiki) return;
+  const act = async (req: IncomingMessage, run: (body: Row, session: { id: string }) => unknown) => {
+    const p = principalOf.get(req);
+    if (p?.kind !== 'session')
+      throw new ApiError(403, 'forbidden', 'this is done from a paired browser, not the CLI');
+    const body = await readJsonBody(req);
+    try {
+      const data = run(body, p.session);
+      return env(() => ({ data }));
+    } catch (e) {
+      if (!(e instanceof WikiError)) throw e;
+      if (e.code === 'not_found') throw new ApiError(404, 'not_found', e.message);
+      if (e.code === 'invalid') throw new ApiError(400, 'validation_failed', e.message);
+      throw new ApiError(409, e.code, e.message);
+    }
+  };
+  const base = '/v1/flows/wiki-pages';
+  r.get(base, () => env(() => ({ data: wiki.view() })));
+  r.get(`${base}/pages/{id}`, ({ params }) =>
+    env(() => {
+      const data = wiki.page(params.id ?? '');
+      if (!data) throw notFound('page', params.id);
+      return { data };
+    }),
+  );
+  r.post(`${base}/pause`, ({ req }) => act(req, (body, s) => wiki.pause(body, s)));
+  r.post(`${base}/pages/{id}/answer`, ({ req, params }) =>
+    act(req, (body, s) => wiki.answer(params.id ?? '', body, s)),
+  );
+}
+
 export function buildRouter(deps: ApiDeps): Router {
   const { reader } = deps;
   const r = new Router();
@@ -831,6 +872,7 @@ export function buildRouter(deps: ApiDeps): Router {
       return { data: { ...view, enabled, ...live } };
     }),
   );
+  addWikiRoutes(r, deps, env);
   addFlowAdminRoutes(r, deps);
   addLeadRoutes(r, deps);
   localPulse.addLocalPulseRoutes(r, deps);

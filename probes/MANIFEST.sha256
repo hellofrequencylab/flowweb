@@ -417,3 +417,4 @@ f75e3b64fdd79a7987facbc2b889d3a7f72bdfcb12e36c6046f9a16943c126ca  probes/ui/loca
 86a46f0d68bdff02a55ca06fee94fe7f17a6bd9428013de5495661f850c93ec3  probes/ops/machine-watch.test.ts
 5ed7c13fc4b18ed0d7b22ba8244e3673aead6b030df41b34a918f1e56a1690e0  probes/security/policy-requirements-comment.test.ts
 51835e826a69d9f781161c3c366ef3451499ce3da99b493db13aa0cf99ff124d  probes/ops/outside-asks.test.ts
+2a918b5bf33ba0facbee640d1f50584b77ab5ccc4df232b52c223e058d0e2bd2  probes/ops/wiki-pages.test.ts

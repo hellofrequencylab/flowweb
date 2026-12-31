@@ -14,6 +14,7 @@ import { stateOf } from './drafts';
 import { DIAL, flowSpec } from './flowState';
 import { MoreProfiles } from './MoreProfiles';
 import { liveFlows } from './visible';
+import { WikiCard } from './WikiPages';
 import './flows-home.css';
 
 /** Every flow moves through the same five stages. Nothing is sent by FlowWeb: "Sent" is the Owner's send. */
@@ -185,6 +186,7 @@ export function FlowsHome() {
         <EveryFlow sup={s} counts={c} loading={sup.honesty === 'loading'} />
       </section>
 
+      <WikiCard />
       <MoreProfiles />
 
       <section className="flows-home-section" aria-label="What the flows are moving">

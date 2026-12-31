@@ -1036,6 +1036,48 @@ export interface AdsFigures {
   cost_per_subscription_usd: number | null;
 }
 
+/** FW-C-293: GET /v1/flows/wiki-pages. On a machine without a wiki writer only `configured: false` comes. */
+export interface WikiPageRow {
+  id: string;
+  title: string;
+  section: string;
+  safety: boolean;
+  state: 'held' | 'ready';
+  problems: string[];
+  notes: string[];
+  score: number;
+  round: number;
+  made: string | null;
+  checksum: string;
+  answer: 'yes' | 'no' | null;
+}
+export interface WikiPages extends Envelope {
+  configured: boolean;
+  status: {
+    at: string;
+    state: 'working' | 'waiting' | 'paused';
+    why: string;
+    now: string;
+    minutes_today: number;
+    counts: { pages: number; written: number; approved: number; waiting: number; held: number };
+  } | null;
+  paused: boolean;
+  stopped: boolean;
+  pages: WikiPageRow[];
+  unreadable: number;
+}
+export interface WikiPage extends WikiPageRow, Envelope {
+  body: string;
+  sources: { n: number; url: string; title: string; official: boolean }[];
+  checks: {
+    sentences: number;
+    one_source: number;
+    clashes: number;
+    traps_sent: number;
+    traps_caught: number;
+  };
+}
+
 export type AdsNextMove =
   | { kind: 'waiting_for_data'; why: string }
   | { kind: 'learning'; why: string; days_left: number }
