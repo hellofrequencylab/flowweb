@@ -5,6 +5,8 @@
 //   $FW_HOME/wiki-pages/config.json   { "folder": "/absolute/path" }   absent: off, nothing read or written
 //   <folder>/out/status/status.json   written by the program: counts and one word from WHY
 //   <folder>/out/drafts/<id>.json     written by the program: one page waiting to be read
+//   <folder>/out/ideas/ideas.json      written by the program: titles it suggests, nothing looked up yet
+//   <folder>/control/titles/<id>.json  written here: the yes or no to such a title
 //   <folder>/control/pause/state.json written here: { "v": 1, "paused": true | false }
 //   <folder>/control/decisions/<id>.json   written here: the yes or no, bound to everything the page showed
 //   <folder>/control/approved/<id>.json    written here on a yes: the page as it was read. The program that wrote
@@ -54,13 +56,17 @@ const HOUSE =
   /\.(?:local|localhost|localdomain|lan|home|internal|intranet|private|corp|arpa|test|example|invalid|onion|ts\.net)$/;
 /** The only reasons the program may give for not working, and the only problems a page may have. */
 const WHY =
-  'paused quiet_hours daily_limit too_warm someone_else low_memory ai_away disk_full nothing_due no_index'.split(
+  'paused quiet_hours daily_limit too_warm someone_else low_memory ai_away disk_full nothing_due no_index enough_waiting'.split(
     ' ',
   );
 const PROBLEMS = 'nothing_held challenger_not_trusted key_fact_clash no_key_facts key_fact_unsure'.split(' ');
 /** Where the evidence is weaker than it looks. Shown beside the page before the Owner answers. */
 const NOTES =
   'facts_changed no_official_source few_official_sources official_unread fact_wikipedia_only'.split(' ');
+const MAX_CHANGES = 200;
+const MAX_TITLES = 20;
+/** A subject a household could look up: letters and plain marks only, so a title can hold no address and no order. */
+const TITLE = /^[A-Z][A-Za-z ,'()-]{3,79}$/;
 const COUNTS = ['pages', 'written', 'approved', 'waiting', 'held'] as const;
 
 type Obj = Record<string, unknown>;
@@ -97,6 +103,8 @@ export interface WikiPageRow {
   checksum: string;
   /** sha256 of everything shown, made here from what was read. An answer has to name it. */
   seal: string;
+  /** 'correction': made from a text that is in the wiki. 'new': a page of its own. */
+  kind: 'new' | 'correction';
   /** The Owner's answer to exactly this page, if there is one. */
   answer: 'yes' | 'no' | null;
 }
@@ -114,6 +122,11 @@ export interface WikiPage extends WikiPageRow {
     official: boolean;
     fetched: string | null;
   }[];
+  /** sha256 of the wiki's text this one was made from, or null. The wiki takes a correction only while it has that text. */
+  base: string | null;
+  /** What the program says it changed. FlowWeb does not have the old page, so it cannot tell if this is all. An empty
+   *  `old` is a new part. Each `new` really is in the body. */
+  changes: { old: string; new: string; url: string }[];
   /** How many sources are not in the list above, because there were too many. */
   sources_cut: number;
   checks: {
@@ -229,6 +242,14 @@ export function pageOf(id: string, raw: unknown): Draft | null {
     .map(obj)
     .flatMap((x) => [x.title, x.publisher, x.licence]);
   if ([d.title, d.section, ...named].some((x) => HIDDEN.test(str(x)))) return null;
+  // A text it does not name rightly, or a change that is not in the page, could make the Owner say yes to something else.
+  const base = d.base === undefined || d.base === null ? null : str(d.base);
+  if (base !== null && !HEX64.test(base)) return null;
+  const changes = list(d.changes)
+    .map(obj)
+    .map((x) => ({ old: str(x.old), new: str(x.new), url: publicUrl(x.url) }));
+  if (changes.length > MAX_CHANGES || (base === null) !== (changes.length === 0)) return null;
+  if (changes.some((x) => !x.new || HIDDEN.test(x.old + x.new) || !body.includes(x.new))) return null;
   const c = obj(d.checks);
   const traps = obj(c.traps);
   const problems = PROBLEMS.filter((p) => list(d.problems).includes(p));
@@ -248,6 +269,9 @@ export function pageOf(id: string, raw: unknown): Draft | null {
     round: count(d.round),
     made: time(d.made),
     checksum,
+    kind: base ? 'correction' : 'new',
+    base,
+    changes,
     body,
     sources: list(d.sources)
       .slice(0, MAX_SOURCES)
@@ -325,7 +349,15 @@ export function wikiView(fwHome: string, stopped: () => boolean) {
       unreadable++;
       continue;
     }
-    const { body: _body, sources: _sources, sources_cut: _cut, checks: _checks, ...row } = p;
+    const {
+      body: _body,
+      sources: _sources,
+      sources_cut: _cut,
+      checks: _checks,
+      base: _base,
+      changes: _changes,
+      ...row
+    } = p;
     pages.push(row);
   }
   pages.sort(
@@ -348,7 +380,47 @@ export function wikiView(fwHome: string, stopped: () => boolean) {
     stopped: stop,
     pages,
     unreadable,
+    titles: readTitles(folder),
   };
+}
+
+export interface WikiTitle {
+  id: string;
+  title: string;
+  /** Titles of pages whose sources name this subject. */
+  from: string[];
+  /** How many such pages there are. */
+  pages: number;
+}
+
+/** The id a title has, on both sides: a made-up pair of id and title fits neither. */
+const titleId = (title: string): string =>
+  `new-${title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/^-+|-+$/g, '')}-${sha256Hex(title).slice(0, 6)}`;
+
+/** The suggested titles that have no answer yet. */
+export function readTitles(folder: string): WikiTitle[] {
+  const out = new Map<string, WikiTitle>();
+  for (const x of list(obj(readJson(inside(folder, 'out', 'ideas', 'ideas.json'))).ideas).slice(0, 200)) {
+    const i = obj(x);
+    const title = str(i.title);
+    if (out.size >= MAX_TITLES || !TITLE.test(title) || i.id !== titleId(title)) continue;
+    if (obj(readJson(inside(folder, 'control', 'titles', `${i.id}.json`))).answer) continue;
+    out.set(i.id, {
+      id: i.id,
+      title,
+      from: list(i.from)
+        .filter((f) => typeof f === 'string' && !HIDDEN.test(f))
+        .slice(0, 8)
+        .map((f) => clean(f, 120)),
+      pages: count(i.pages),
+    });
+  }
+  return [...out.values()];
 }
 
 export type WikiErrorCode = 'not_found' | 'invalid' | 'conflict' | 'stale_hash' | 'kill_switch_engaged';
@@ -433,5 +505,25 @@ export function answerPage(o: By, id: string, body: Obj): { id: string; answer: 
     })
   )
     throw new WikiError('conflict', 'the answer could not be written: the decisions folder is missing');
+  return { id, answer };
+}
+
+/**
+ * The Owner's yes or no to a suggested title. Only a yes lets the program look the subject up on the internet. `safety`
+ * says if a mistake on such a page could hurt someone; a page about safety waits until its index has checked facts.
+ */
+export function answerTitle(o: By, id: string, body: Obj): { id: string; answer: 'yes' | 'no' } {
+  const { answer, safety } = body;
+  if (answer !== 'yes' && answer !== 'no') throw new WikiError('invalid', 'answer must be yes or no');
+  if (typeof safety !== 'boolean') throw new WikiError('invalid', 'safety must be true or false');
+  const folder = wikiFolder(o.fwHome);
+  const idea = folder ? readTitles(folder).find((t) => t.id === id && t.title === body.title) : undefined;
+  if (!folder || !idea) throw new WikiError('not_found', 'there is no such title to answer');
+  if (answer === 'yes' && o.stopped())
+    throw new WikiError('kill_switch_engaged', 'FlowWeb is stopped or paused; nothing can be approved');
+  record(o, { title: idea.title, title_id: id, answer, safety });
+  const kept = { v: 1, id, title: idea.title, answer, safety, at: nowIso(new Date()) };
+  if (!writeControl(inside(folder, 'control', 'titles'), `${id}.json`, kept))
+    throw new WikiError('conflict', 'the answer could not be written: the titles folder is missing');
   return { id, answer };
 }

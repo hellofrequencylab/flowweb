@@ -1,0 +1,43 @@
+{
+  "id": "FW-C-294",
+  "title": "The Owner sees what a local AI wants to change in a wiki page, and answers its new titles",
+  "core_milestone": "C1",
+  "phase": 1,
+  "epic": "C1.5 First flow",
+  "priority": "P2",
+  "size": "L",
+  "lane": "security",
+  "agent_suitability": "pair",
+  "gate": "none",
+  "depends_on": [
+    "FW-C-293"
+  ],
+  "description": "The program behind FW-C-293 can also check pages that are already in the wiki, fill gaps in them and suggest new titles, but the Owner could only see a whole page with no sign of what changed, and could not answer a title. A draft may now carry base (the checksum of the text it was made from) and changes (old, new, source address). The page shows old beside new above the whole text; both are under the seal and in the approved file, so whatever adds the page to the wiki can refuse it when the wiki's text has changed. Suggested titles come from out/ideas/ideas.json and get a yes or no in control/titles/, with a mark for subjects where a mistake could hurt someone. Everything read stays hostile input. No new port, migration or dependency.",
+  "acceptance": [
+    "A draft with a base that is no checksum, a change that is not in the page, or only one of base and changes is not shown",
+    "A yes to a correction is refused when its base or its changes are not the ones on screen",
+    "The approved file holds the base",
+    "A title is shown only as plain letters and with the id made from it",
+    "The CLI token cannot answer a title; a yes is refused while FlowWeb is stopped",
+    "A title is a safety page unless the Owner unticks it",
+    "A draft without base and changes works as before",
+    "Closing a page does not empty the screen in a browser where scrollIntoView returns a promise"
+  ],
+  "verify_probe": "pnpm probe ops/wiki-corrections",
+  "files_hint": [
+    "packages/daemon/src/wiki/pages.ts",
+    "packages/daemon/src/daemon.ts",
+    "packages/daemon/src/api/routes.ts",
+    "packages/web/src/api/client.ts",
+    "packages/web/src/api/types.ts",
+    "packages/web/src/flows/WikiPages.tsx",
+    "packages/web/test/wiki-pages.test.tsx",
+    "docs/api/LOCAL-API-V1.md",
+    "docs/api/WIKI-PAGES.md",
+    "ledger/rows/FW-C-294.json",
+    "ledger/backlog/CORE-BACKLOG.json",
+    "probes/ops/wiki-corrections.test.ts",
+    "probes/MANIFEST.sha256"
+  ],
+  "origin": "Owner request 2026-12-31"
+}

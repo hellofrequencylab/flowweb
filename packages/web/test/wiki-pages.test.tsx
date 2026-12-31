@@ -17,6 +17,7 @@ const row = {
   made: null,
   checksum: 'c'.repeat(64),
   seal: 'd'.repeat(64),
+  kind: 'new',
   answer: null,
 };
 const page = {
@@ -55,15 +56,17 @@ const page = {
     },
   ],
   sources_cut: 3,
+  base: null as string | null,
+  changes: [] as { old: string; new: string; url: string }[],
   checks: { sentences: 1, one_source: 0, clashes: 0, traps_sent: 5, traps_caught: 5 },
 };
 const counts = { pages: 9, written: 1, approved: 0, waiting: 1, held: 0 };
 
-function stub(view: Record<string, unknown>) {
+function stub(view: Record<string, unknown>, shown: Record<string, unknown> = page) {
   const posts: [string, unknown][] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     if (init.method === 'POST') posts.push([url, JSON.parse(String(init.body))]);
-    const data = url.endsWith('/pages/water') ? page : url.endsWith('/flows/wiki-pages') ? view : {};
+    const data = url.endsWith('/pages/water') ? shown : url.endsWith('/flows/wiki-pages') ? view : {};
     return new Response(JSON.stringify({ data, as_of: new Date().toISOString(), head_seq: 1 }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -79,6 +82,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   stopped: false,
   pages: [row],
   unreadable: 0,
+  titles: [],
   ...over,
 });
 afterEach(() => {
@@ -123,6 +127,70 @@ describe('wiki pages', () => {
         { answer: 'yes', seal: row.seal },
       ]),
     );
+  });
+
+  it('shows the old text beside the new one before a change is approved', async () => {
+    const changes = [
+      {
+        old: 'Boil it for 9 minutes.',
+        new: 'Boil it for <b>1</b> minute.',
+        url: 'https://www.example.gov/water',
+      },
+      { old: '', new: '## How long does it keep?\n- Six months.', url: '' },
+    ];
+    stub(view({ pages: [{ ...row, kind: 'correction' }] }), { ...page, kind: 'correction', changes });
+    render(
+      <LiveProvider>
+        <WikiPages />
+      </LiveProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Make water safe' }));
+    const what = await screen.findByRole('region', { name: 'What changes' });
+    expect(what.querySelector('del')?.textContent).toBe('Boil it for 9 minutes.');
+    expect(what.textContent).toContain('Would become: Boil it for <b>1</b> minute.');
+    expect(what.textContent).toContain('A new part');
+    expect(what.querySelectorAll('a')).toHaveLength(1);
+    screen.getByRole('button', { name: 'Approve this change' });
+  });
+
+  it('asks about a new title, as a safety page unless the Owner says otherwise', async () => {
+    const t = (id: string, title: string) => ({ id, title, from: ['Water'], pages: 4 });
+    const posts = stub(view({ titles: [t('new-a', 'Solar still'), t('new-b', 'Hand pump')] }));
+    render(
+      <LiveProvider>
+        <WikiPages />
+      </LiveProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes to Solar still' }));
+    const at = (id: string) => `/v1/flows/wiki-pages/titles/${id}/answer`;
+    await waitFor(() =>
+      expect(posts.at(-1)).toEqual([at('new-a'), { title: 'Solar still', answer: 'yes', safety: true }]),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: /Hand pump/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Yes to Hand pump' })).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Yes to Hand pump' }));
+    await waitFor(() =>
+      expect(posts.at(-1)).toEqual([at('new-b'), { title: 'Hand pump', answer: 'yes', safety: false }]),
+    );
+  });
+
+  it('closes a page in a browser whose scrolling returns a promise', async () => {
+    stub(view());
+    Element.prototype.scrollIntoView = (() => Promise.resolve()) as unknown as () => void;
+    try {
+      render(
+        <LiveProvider>
+          <WikiPages />
+        </LiveProvider>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Make water safe' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      screen.getByRole('heading', { name: 'Wiki pages' });
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 
   it('pauses, and says so when the writer has gone quiet', async () => {

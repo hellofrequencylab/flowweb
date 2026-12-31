@@ -1,10 +1,10 @@
-// FW-C-293: the pages a local AI on this machine writes for an offline wiki. Progress, pause, and one page at a
+// FW-C-293 and FW-C-294: the pages a local AI on this machine writes for an offline wiki. Progress, pause, and one page at a
 // time to read and answer. Page text began on the open internet: it is shown as plain text, with no links or
 // markup of its own. The only links are the sources' own https addresses, listed under the page.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../api/client';
 import { useResource } from '../api/resource';
-import type { WikiPage, WikiPageRow, WikiPages as WikiView } from '../api/types';
+import type { WikiPage, WikiPageRow, WikiTitle, WikiPages as WikiView } from '../api/types';
 import { Link } from '../shell/router';
 import { Button } from '../ui-kit/Button';
 import { AsOf, ResourceView } from '../ui-kit/honest';
@@ -21,7 +21,8 @@ const WHY: Record<string, string> = {
   ai_away: 'The local AI is not answering.',
   disk_full: 'Stopped: the disk is getting full.',
   nothing_due: 'Nothing to do right now. It looks again soon.',
-  no_index: 'Waiting for a finished index of pages to write.',
+  no_index: 'Waiting for the index, or for the pages of the wiki.',
+  enough_waiting: 'Enough waits for you to read, so it rests.',
 };
 const PROBLEM: Record<string, string> = {
   nothing_held: 'No sentence passed the checks yet.',
@@ -114,11 +115,126 @@ export function WikiText({ title, body }: { title: string; body: string }) {
   );
 }
 
+/** What the program says it changed, old beside new. FlowWeb does not have the old page, so the whole text stays below. */
+function Changes({ page }: { page: WikiPage }) {
+  if (!page.changes.length) return null;
+  return (
+    <section className="stack" aria-label="What changes">
+      <h3>What changes</h3>
+      {page.changes.map((c) => (
+        <div key={`${c.old}\n${c.new}`} className="panel stack">
+          {c.old ? (
+            <>
+              <p>
+                <strong>Now in the wiki:</strong> <del>{c.old}</del>
+              </p>
+              <p>
+                <strong>Would become:</strong> {c.new}
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                <strong>A new part</strong>
+              </p>
+              <WikiText title="" body={c.new} />
+            </>
+          )}
+          <p className="small muted">
+            {c.url ? (
+              <a href={c.url} target="_blank" rel="noopener noreferrer">
+                Look at {new URL(c.url).hostname}
+              </a>
+            ) : (
+              'No public address for this one. See the sources below.'
+            )}
+          </p>
+        </div>
+      ))}
+      <p className="small muted">
+        The program that wrote this lists its own changes. The whole page as it would be is below.
+      </p>
+    </section>
+  );
+}
+
+function Titles({ rows, lock, onDone }: { rows: WikiTitle[]; lock: string | null; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [plain, setPlain] = useState<string[]>([]);
+  if (!rows.length) return null;
+  const answer = async (t: WikiTitle, a: 'yes' | 'no') => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.answerWikiTitle(t, a, !plain.includes(t.id));
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+    onDone();
+  };
+  return (
+    <section className="panel stack" aria-label="New titles">
+      <h2>New titles ({rows.length})</h2>
+      <p className="small muted">
+        Subjects that the sources of several pages name. Nothing is looked up before you say yes.
+      </p>
+      {error && (
+        <p className="callout callout-warn" role="alert">
+          {error}
+        </p>
+      )}
+      {rows.map((t) => (
+        <div key={t.id} className="stack">
+          <p>
+            <strong>{t.title}</strong>{' '}
+            <span className="small muted">
+              named by the sources of {t.pages} pages{t.from.length > 0 && `, such as ${t.from.join(', ')}`}
+            </span>
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={!plain.includes(t.id)}
+              onChange={(e) =>
+                setPlain(e.target.checked ? plain.filter((x) => x !== t.id) : [...plain, t.id])
+              }
+            />{' '}
+            A mistake on “{t.title}” could hurt someone. The page then waits for checked facts.
+          </label>
+          <div className="card-actions">
+            <Button
+              aria-label={`No to ${t.title}`}
+              onClick={() => void answer(t, 'no')}
+              disabledReason={busy ? 'Saving your answer.' : lock}
+            >
+              No
+            </Button>
+            <span className="spacer" />
+            <Button
+              aria-label={`Yes to ${t.title}`}
+              onClick={() => void answer(t, 'yes')}
+              disabledReason={busy ? 'Saving your answer.' : lock}
+            >
+              Yes, write it
+            </Button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClose: () => void }) {
   const res = useResource(`wiki-page:${id}`, () => api.wikiPage(id));
   const [busy, setBusy] = useState(false);
   const top = useRef<HTMLElement>(null);
-  useEffect(() => top.current?.scrollIntoView?.({ block: 'start' }), []);
+  // In braces: newer browsers return a promise here, and React would call it as the clean-up and empty the screen.
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const answer = async (p: WikiPage, a: 'yes' | 'no') => {
     setBusy(true);
@@ -173,6 +289,7 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                   </ul>
                 </div>
               )}
+              <Changes page={p} />
               <p className="small muted">
                 Sentences: {p.checks.sentences}, with only one source: {p.checks.one_source}. Places where
                 sources disagree: {p.checks.clashes}. Planted mistakes the second agent caught:{' '}
@@ -180,7 +297,9 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
               </p>
               <figure className="panel" style={{ margin: 0 }} aria-label="The draft's own text">
                 <figcaption className="small muted">
-                  The draft's own text, written by the local AI. FlowWeb did not write or check these words.
+                  {p.kind === 'correction'
+                    ? 'The whole page as it would be. FlowWeb did not write or check these words.'
+                    : "The draft's own text, written by the local AI. FlowWeb did not write or check these words."}
                 </figcaption>
                 <WikiText title={p.title} body={p.body} />
               </figure>
@@ -238,7 +357,7 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                     onClick={() => void answer(p, 'yes')}
                     disabledReason={lock ?? (p.state === 'held' ? 'Held back by its own checks.' : null)}
                   >
-                    Approve this page
+                    {p.kind === 'correction' ? 'Approve this change' : 'Approve this page'}
                   </Button>
                 </div>
               )}
@@ -261,6 +380,7 @@ function Rows({ rows, onOpen }: { rows: WikiPageRow[]; onOpen: (id: string) => v
           <span className="small muted">
             {p.section}
             {p.safety ? ' · safety' : ''}
+            {p.kind === 'correction' ? ' · change to a page' : ''}
             {p.answer === 'yes' ? ' · approved' : p.answer === 'no' ? ' · turned down' : ''}
           </span>
         </li>
@@ -347,6 +467,11 @@ export function WikiPages() {
                 <h2>To read ({ready.length})</h2>
                 {ready.length ? <Rows rows={ready} onOpen={setOpen} /> : <p>Nothing waits for you.</p>}
               </section>
+              <Titles
+                rows={v.titles}
+                lock={res.honesty !== 'current' ? 'Not current.' : null}
+                onDone={res.reload}
+              />
               {held.length > 0 && (
                 <details className="fold">
                   <summary>

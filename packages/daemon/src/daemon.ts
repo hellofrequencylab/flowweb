@@ -967,6 +967,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       pause: (body, session) => wiki.setPaused({ fwHome, writer, stopped: wikiStopped, session }, body),
       answer: (id, body, session) =>
         wiki.answerPage({ fwHome, writer, stopped: wikiStopped, session }, id, body),
+      answerTitle: (id, body, session) =>
+        wiki.answerTitle({ fwHome, writer, stopped: wikiStopped, session }, id, body),
     },
     ledger: {
       close: (code, mergedSha, repoDir) => closeRow(writer, code, { mergedSha, repoDir }),
