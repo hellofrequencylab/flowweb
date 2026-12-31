@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 291,
+    "row_count": 292,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -10308,6 +10308,52 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner choice 2026-12-31 on the card \"How should the site watcher get past Vercel's bot check?\" in the thread 'Set up automated web development department': \"Let it through with a secret header\"."
+    },
+    {
+      "id": "FW-C-293",
+      "title": "The Owner follows, pauses and approves the pages a local AI writes for an offline wiki",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P2",
+      "size": "L",
+      "lane": "security",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-291"
+      ],
+      "description": "A program on this machine writes the pages of an offline wiki with a local AI, and nothing showed the Owner how far it is, paused it or took a yes to a page. With a file at $FW_HOME/wiki-pages/config.json naming a folder, fwd reads the program's status and drafts from out/ as hostile input (no links, capped sizes, fixed words, a checksum that fits the text, no hidden characters) and writes control/pause/state.json and one answer file per page. A Wiki pages page at /flows/wiki-pages shows progress, a pause button and one page at a time as plain text; Home shows one line. Pausing and answering need a paired browser. A yes is bound to a checksum of everything on screen, is refused for a held page and while FlowWeb is stopped. The kill switch and the flows' pause also pause the program. No shared token, no new port, no migration, no new dependency.",
+      "acceptance": [
+        "With no config file nothing is read, nothing is written and the web shows nothing",
+        "A draft whose checksum does not fit its text, or that hides control, invisible or direction characters, is not shown",
+        "A link, a folder, a file over 512 KiB or another name in out/drafts/ never comes through",
+        "The page's words are shown as plain text; the only links are the sources' own public https addresses",
+        "The CLI token can neither pause nor answer; a paired browser can",
+        "A yes needs the seal of everything on screen (title, text, sources, notes, safety mark), a page that is not held and a FlowWeb that is not stopped",
+        "The pause file is true while the Owner paused it, while the kill switch or the flows' pause is on, and when those cannot be read",
+        "A yes keeps the page as it was read in control/approved/, where the writing program cannot write; a no to that same text removes it",
+        "Each pause and answer is an event with the browser session, written before the file"
+      ],
+      "verify_probe": "pnpm probe ops/wiki-pages",
+      "files_hint": [
+        "packages/daemon/src/wiki/pages.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/api/routes.ts",
+        "packages/web/src/api/client.ts",
+        "packages/web/src/api/types.ts",
+        "packages/web/src/flows/FlowsHome.tsx",
+        "packages/web/src/flows/WikiPages.tsx",
+        "packages/web/src/shell/Layout.tsx",
+        "packages/web/test/wiki-pages.test.tsx",
+        "docs/api/LOCAL-API-V1.md",
+        "docs/api/WIKI-PAGES.md",
+        "ledger/rows/FW-C-293.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/ops/wiki-pages.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner request 2026-12-30"
     }
   ]
 }

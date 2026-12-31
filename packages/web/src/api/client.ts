@@ -908,6 +908,19 @@ export const api = {
     return { data_as_of: e.as_of, ...e.data };
   },
 
+  /** FW-C-293: the wiki writer on this machine: its progress, one page to read, its pause, and a yes or no. */
+  async wikiPages(): Promise<V.WikiPages> {
+    const e = await get<Omit<V.WikiPages, 'data_as_of'>>('/flows/wiki-pages');
+    return { data_as_of: e.as_of, ...e.data } as V.WikiPages;
+  },
+  async wikiPage(id: string): Promise<V.WikiPage> {
+    const e = await get<Omit<V.WikiPage, 'data_as_of'>>(`/flows/wiki-pages/pages/${enc(id)}`);
+    return { data_as_of: e.as_of, ...e.data };
+  },
+  pauseWiki: (paused: boolean) => post<unknown>('/flows/wiki-pages/pause', { paused }),
+  answerWikiPage: (id: string, answer: 'yes' | 'no', seal: string) =>
+    post<unknown>(`/flows/wiki-pages/pages/${enc(id)}/answer`, { answer, seal }),
+
   /** FW-C-072: what's working, from the flow's latest weekly review. */
   async reviewSummary(key: string): Promise<V.ReviewSummary> {
     const e = await get<Omit<V.ReviewSummary, 'data_as_of'>>(

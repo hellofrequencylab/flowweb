@@ -7,6 +7,7 @@ import { AdminPage } from '../flows';
 import { ActivationPage } from '../flows/ActivationPage';
 import { FlowCopyPage, isCopyKey } from '../flows/FlowCopyPage';
 import { FlowsHome } from '../flows/FlowsHome';
+import { WikiPages } from '../flows/WikiPages';
 import { HoodTabs } from '../hood';
 import { chosenAccount } from '../hosted/auth';
 import { useSiteOnly } from '../hosted/features';
@@ -121,6 +122,7 @@ export function Layout({ pairedAt, onSignedOut }: { pairedAt: string; onSignedOu
       case 'evidence':
         return <EvidencePage id={id} />;
       case 'growth':
+        if (id === 'wiki-pages') return <WikiPages />;
         return isCopyKey(id) ? <FlowCopyPage flow={id} /> : <ActivationPage flow={id || undefined} />;
       case 'growth-admin':
         return <AdminPage />;
