@@ -197,12 +197,22 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                       s.title
                     )}{' '}
                     <span className="small muted">
-                      {s.url ? new URL(s.url).hostname : 'a document on this machine'}
+                      {s.url
+                        ? new URL(s.url).hostname
+                        : s.kind === 'shelf'
+                          ? 'a document on this machine'
+                          : 'its address was refused, so it is not shown'}
                       {s.official ? ', official' : ''}
+                      {s.publisher && `. By ${s.publisher}`}
+                      {s.licence && `. Licence: ${s.licence}`}
+                      {s.fetched && `. Read ${s.fetched.slice(0, 10)}`}
                     </span>
                   </li>
                 ))}
               </ul>
+              {p.sources_cut > 0 && (
+                <p className="callout callout-warn">{p.sources_cut} more sources are not shown here.</p>
+              )}
               {error && (
                 <p className="callout callout-warn" role="alert">
                   {error}

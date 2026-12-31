@@ -40,13 +40,15 @@ const MAX_FILE = 1_048_576;
 const MAX_DRAFT = 524_288;
 const MAX_BODY = 200_000;
 const MAX_PAGES = 1_000;
+const MAX_SOURCES = 60;
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 /** What nobody sees or what turns the reading direction: control, format, private and half characters, line and
- *  paragraph separators, Hangul fillers. A page with one of these anywhere is not shown. New line is fine. */
+ *  paragraph separators, fillers, joiners and variation marks. A page with one of these anywhere is not shown.
+ *  New line is fine. */
 const HIDDEN =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: finding control characters is what it is for
-  /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}\p{Co}\u2028\u2029\u115f\u1160\u3164\uffa0]/u;
+  /\u034f|[\u{e0100}-\u{e01ef}]|[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}\p{Co}\u2028\u2029\u115f\u1160\u3164\uffa0]/u;
 /** Names that lead into a house or to this machine, not to a public website. */
 const HOUSE =
   /\.(?:local|localhost|localdomain|lan|home|internal|intranet|private|corp|arpa|test|example|invalid|onion|ts\.net)$/;
@@ -100,7 +102,20 @@ export interface WikiPageRow {
 }
 export interface WikiPage extends WikiPageRow {
   body: string;
-  sources: { n: number; url: string; title: string; official: boolean }[];
+  sources: {
+    n: number;
+    /** web: a public address. shelf: a document on this machine. refused: an address that is not shown. */
+    kind: 'web' | 'shelf' | 'refused';
+    /** Empty unless kind is web. */
+    url: string;
+    title: string;
+    publisher: string;
+    licence: string;
+    official: boolean;
+    fetched: string | null;
+  }[];
+  /** How many sources are not in the list above, because there were too many. */
+  sources_cut: number;
   checks: {
     sentences: number;
     one_source: number;
@@ -210,8 +225,10 @@ export function pageOf(id: string, raw: unknown): Draft | null {
   if (d.v !== 1 || d.id !== id || typeof body !== 'string' || typeof checksum !== 'string') return null;
   if (!HEX64.test(checksum) || !body || body.length > MAX_BODY || HIDDEN.test(body)) return null;
   if (sha256Hex(body) !== checksum) return null;
-  if ([d.title, d.section, ...list(d.sources).map((x) => obj(x).title)].some((x) => HIDDEN.test(str(x))))
-    return null;
+  const named = list(d.sources)
+    .map(obj)
+    .flatMap((x) => [x.title, x.publisher, x.licence]);
+  if ([d.title, d.section, ...named].some((x) => HIDDEN.test(str(x)))) return null;
   const c = obj(d.checks);
   const traps = obj(c.traps);
   const problems = PROBLEMS.filter((p) => list(d.problems).includes(p));
@@ -233,14 +250,25 @@ export function pageOf(id: string, raw: unknown): Draft | null {
     checksum,
     body,
     sources: list(d.sources)
-      .slice(0, 60)
+      .slice(0, MAX_SOURCES)
       .map(obj)
-      .map((x) => ({
+      .map((x) => ({ x, url: publicUrl(x.url) }))
+      .map(({ x, url }) => ({
         n: count(x.n),
-        url: publicUrl(x.url),
+        // Read off the address itself: what the file says about it does not count.
+        kind: url
+          ? ('web' as const)
+          : str(x.url).startsWith('shelf:')
+            ? ('shelf' as const)
+            : ('refused' as const),
+        url,
         title: clean(x.title, 200),
+        publisher: clean(x.publisher, 120),
+        licence: clean(x.licence, 120),
         official: x.official === true,
+        fetched: time(x.fetched),
       })),
+    sources_cut: Math.max(0, list(d.sources).length - MAX_SOURCES),
     checks: {
       sentences: count(c.sentences),
       one_source: count(c.one_source),
@@ -297,7 +325,7 @@ export function wikiView(fwHome: string, stopped: () => boolean) {
       unreadable++;
       continue;
     }
-    const { body: _body, sources: _sources, checks: _checks, ...row } = p;
+    const { body: _body, sources: _sources, sources_cut: _cut, checks: _checks, ...row } = p;
     pages.push(row);
   }
   pages.sort(

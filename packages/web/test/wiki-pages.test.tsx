@@ -22,7 +22,39 @@ const row = {
 const page = {
   ...row,
   body: '# Make water safe\n\n## Boil\n- **Boil** it. <img src=x onerror=alert(1)> [click](https://bad.example)\n',
-  sources: [{ n: 1, url: 'https://www.example.gov/water', title: 'Water', official: true }],
+  sources: [
+    {
+      n: 1,
+      kind: 'web',
+      url: 'https://www.example.gov/water',
+      title: 'Water',
+      publisher: 'Water Office',
+      licence: 'Public domain',
+      official: true,
+      fetched: '2026-12-30T10:00:00.000Z',
+    },
+    {
+      n: 2,
+      kind: 'shelf',
+      url: '',
+      title: 'My notes',
+      publisher: '',
+      licence: '',
+      official: false,
+      fetched: null,
+    },
+    {
+      n: 3,
+      kind: 'refused',
+      url: '',
+      title: 'Odd',
+      publisher: '',
+      licence: '',
+      official: false,
+      fetched: null,
+    },
+  ],
+  sources_cut: 3,
   checks: { sentences: 1, one_source: 0, clashes: 0, traps_sent: 5, traps_caught: 5 },
 };
 const counts = { pages: 9, written: 1, approved: 0, waiting: 1, held: 0 };
@@ -77,6 +109,12 @@ describe('wiki pages', () => {
     await screen.findByText(/A mistake here could hurt someone/);
     screen.getByText('An official source could not be read here.');
     screen.getByText('Something else to check.');
+    screen.getByText('a document on this machine');
+    screen.getByText('its address was refused, so it is not shown');
+    screen.getByText('3 more sources are not shown here.');
+    screen.getByText(
+      /www\.example\.gov, official\. By Water Office\. Licence: Public domain\. Read 2026-12-30/,
+    );
     expect(screen.getByRole('figure', { name: "The draft's own text" }).textContent).toContain('Boil');
     fireEvent.click(screen.getByRole('button', { name: 'Approve this page' }));
     await waitFor(() =>

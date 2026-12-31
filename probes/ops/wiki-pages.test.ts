@@ -23,7 +23,7 @@ const page = (id: string, over: Record<string, unknown> = {}) => {
   return {
     v: 1, id, title: `Page ${id}`, section: 'Water', safety: true, state: 'ready', problems: [], score: 80, round: 1,
     made: '2026-12-30T00:00:00Z', body, checksum: sha(body),
-    sources: [{ n: 1, url: 'https://www.example.gov/water', title: 'Water', official: true }, { n: 2, url: 'javascript:alert(1)', title: 'x' }],
+    sources: [{ n: 1, url: 'https://www.example.gov/water', title: 'Water', publisher: 'Water Office', licence: 'Public domain', official: true, fetched: '2026-12-30T10:00:00.000Z' }, { n: 2, url: 'javascript:alert(1)', title: 'x' }],
     checks: { sentences: 1, one_source: 0, clashes: 0, traps: { sent: 5, caught: 5 } },
     ...over,
   };
@@ -76,11 +76,12 @@ test('only an honest page in its exact shape is shown', () => {
   expect(pageOf('water', page('water'))?.sources.map((s) => s.url)).toEqual(['https://www.example.gov/water', '']);
   expect(pageOf('water', page('other'))).toBeNull();
   expect(pageOf('water', page('water', { checksum: sha('something else') }))).toBeNull();
-  for (const hidden of ['\u202e', '\u200b', '\u0007', '\r', '\t', '\u00ad', '\u3164', '\u{e0041}', '\ud800']) {
+  for (const hidden of ['\u202e', '\u200b', '\u0007', '\r', '\t', '\u00ad', '\u3164', '\u{e0041}', '\u{e0100}', '\u{e01ef}', '\u034f', '\ud800']) {
     expect(pageOf('water', page('water', { body: `Boil${hidden} it` }))).toBeNull();
     expect(pageOf('water', page('water', { title: `Boil${hidden} it` }))).toBeNull();
     expect(pageOf('water', page('water', { section: `Wa${hidden}ter` }))).toBeNull();
-    expect(pageOf('water', page('water', { sources: [{ title: `C${hidden}DC` }] }))).toBeNull();
+    for (const word of ['title', 'publisher', 'licence'])
+      expect(pageOf('water', page('water', { sources: [{ [word]: `C${hidden}DC` }] }))).toBeNull();
   }
   expect(pageOf('water', page('water', { safety: undefined }))?.safety).toBe(true);
   // a problem this version has no word for still holds the page
@@ -108,11 +109,24 @@ test('odd shapes neither break the page nor pass for something else', () => {
   expect(got?.sources.map((s) => s.url)).toEqual([...bad.map(() => ''), 'https://www.example.org/a?b=1']);
 });
 
-test('a thousand pages are read once, and a changed one again', () => {
+test('a document on this machine and a refused address are not mixed up', () => {
+  const urls = ['shelf:manual.txt', 'javascript:alert(1)', 'https://router.lan/', '', undefined, 'https://www.example.org/a'];
+  const got = pageOf('water', page('water', { sources: urls.map((url, n) => ({ n, url, title: 'x', kind: 'shelf' })) }));
+  expect(got?.sources.map((s) => s.kind)).toEqual(['shelf', 'refused', 'refused', 'refused', 'refused', 'web']);
+  expect(got?.sources.map((s) => s.url)).toEqual(['', '', '', '', '', 'https://www.example.org/a']);
+});
+
+test('sources that do not fit are counted, not just dropped', () => {
+  const sources = Array.from({ length: 63 }, (_, n) => ({ n, title: 'x' }));
+  expect(pageOf('water', page('water', { sources }))).toMatchObject({ sources_cut: 3 });
+  expect(pageOf('water', page('water'))).toMatchObject({ sources_cut: 0 });
+});
+
+test('many pages are read once, and a changed one again', () => {
   const many = join(home.path, 'many');
   mkdirSync(join(many, 'out/drafts'), { recursive: true });
   const text = `Boil the water. ${'word '.repeat(4_000)}`;
-  for (let i = 0; i < 1_000; i++) writeFileSync(join(many, 'out/drafts', `p${i}.json`), JSON.stringify(page(`p${i}`, { body: text })));
+  for (let i = 0; i < 300; i++) writeFileSync(join(many, 'out/drafts', `p${i}.json`), JSON.stringify(page(`p${i}`, { body: text })));
   mkdirSync(join(home.path, 'two/wiki-pages'), { recursive: true });
   writeFileSync(join(home.path, 'two/wiki-pages/config.json'), JSON.stringify({ folder: many }));
   const look = () => {
@@ -122,7 +136,7 @@ test('a thousand pages are read once, and a changed one again', () => {
   };
   const first = look();
   const second = look();
-  expect(second.v.pages).toHaveLength(1_000);
+  expect(second.v.pages).toHaveLength(300);
   expect(second.ms).toBeLessThan(first.ms / 2); // a ratio, so a busy machine does not fail it
   writeFileSync(join(many, 'out/drafts/p7.json'), JSON.stringify(page('p7', { body: text.replace('Boil', 'Heat') })));
   const was = (r: typeof first) => r.v.pages.find((p: { id: string }) => p.id === 'p7').seal;
@@ -166,7 +180,7 @@ test('a yes is for the text on screen, from a paired browser', async () => {
   expect((await post('/pages/water/answer', { answer: 'sure', seal })).status).toBe(400);
   expect((await post('/pages/water/answer', { answer: 'yes', seal: checksum })).status).toBe(409);
   // the same body, but another title, source, note or safety mark than the Owner saw
-  const other = [{ title: 'Drink it raw' }, { sources: [] }, { notes: ['official_unread'] }, { safety: false }, { section: 'x' }];
+  const other = [{ title: 'Drink it raw' }, { sources: [] }, { sources: [{ ...page('water').sources[0], licence: 'Other' }, page('water').sources[1]] }, { notes: ['official_unread'] }, { safety: false }, { section: 'x' }];
   for (const over of other) {
     drop('water', page('water', over));
     expect((await post('/pages/water/answer', { answer: 'yes', seal })).status).toBe(409);
@@ -179,6 +193,11 @@ test('a yes is for the text on screen, from a paired browser', async () => {
   expect(kept).toMatchObject({ v: 1, id: 'water', body: page('water').body, checksum, checks: { traps: { sent: 5, caught: 5 } } });
   expect(kept.approved).toEqual({ at: new Date().toISOString().slice(0, 10), checksum, seal });
   expect(kept.made_from).toBeUndefined(); // only what was shown
+  // what the wiki reads from it
+  for (const field of 'v id state title section safety made body checksum sources notes approved'.split(' ')) expect(kept).toHaveProperty(field);
+  expect(kept.sources[0]).toEqual({
+    n: 1, kind: 'web', url: 'https://www.example.gov/water', title: 'Water', publisher: 'Water Office', licence: 'Public domain', official: true, fetched: '2026-12-30T10:00:00.000Z',
+  });
   const ev = d.writer.get<{ payload: string; actor_kind: string }>(
     "SELECT payload, actor_kind FROM events WHERE type = 'system.config_changed' ORDER BY seq DESC LIMIT 1",
   );

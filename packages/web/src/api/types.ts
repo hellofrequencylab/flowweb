@@ -1070,7 +1070,17 @@ export interface WikiPages extends Envelope {
 }
 export interface WikiPage extends WikiPageRow, Envelope {
   body: string;
-  sources: { n: number; url: string; title: string; official: boolean }[];
+  sources: {
+    n: number;
+    kind: 'web' | 'shelf' | 'refused';
+    url: string;
+    title: string;
+    publisher: string;
+    licence: string;
+    official: boolean;
+    fetched: string | null;
+  }[];
+  sources_cut: number;
   checks: {
     sentences: number;
     one_source: number;
