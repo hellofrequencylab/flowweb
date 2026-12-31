@@ -8,6 +8,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { Writer } from '@fw/eventlog';
+import { resolveCredential } from '../creds/index.ts';
 import { inside } from '../fs-inside.ts';
 import { changeTask } from '../office/tasks.ts';
 import { writeJsonAtomic } from './neighborhood-admin.ts';
@@ -26,6 +27,11 @@ export interface WatchConfig {
   min_errors: number;
   timeout_ms: number;
   alert_seat: { team: string; role: string } | null;
+  /**
+   * FW-C-292: a header the site's firewall lets through its bot check, and the credential handle holding its
+   * value. The value is sent on page checks only and is never written to history, events or to-dos.
+   */
+  pass: { header: string; credential: string } | null;
 }
 
 export interface PageCheck {
@@ -42,6 +48,8 @@ export interface WatchCheck {
   /** Production errors in the window, or null when the logs could not be read. */
   errors: number | null;
   errors_source: SourceStatus;
+  /** Whether the pass header went out: sent, missing (its credential could not be read) or off (none set). */
+  pass?: 'sent' | 'missing' | 'off';
 }
 
 export type AlertKind = 'page_down' | 'error_spike';
@@ -63,6 +71,8 @@ const MAX_CLOSED = 50;
 const MIN_PRIOR = 6;
 const PATH = /^\/[A-Za-z0-9/_.~-]{0,200}$/;
 const SEAT = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const PASS_HEADER = /^x-[a-z0-9-]{1,40}$/;
+const HANDLE = /^crd_[0-9A-Za-z]{4,40}$/;
 
 export const watchDir = (fwHome: string) => join(flowDir(fwHome), 'watch');
 
@@ -77,6 +87,7 @@ export function watchConfig(cfg: SiteImprovementConfig | null): WatchConfig | nu
     ? w.pages.filter((p): p is string => typeof p === 'string' && PATH.test(p))
     : [];
   const seat = w.alert_seat as { team?: unknown; role?: unknown } | null | undefined;
+  const pass = w.pass as { header?: unknown; credential?: unknown } | null | undefined;
   return {
     every_minutes: int(w.every_minutes, 5, 1440, 60),
     pages: pages.slice(0, 10),
@@ -90,6 +101,14 @@ export function watchConfig(cfg: SiteImprovementConfig | null): WatchConfig | nu
       SEAT.test(seat.team) &&
       SEAT.test(seat.role)
         ? { team: seat.team, role: seat.role }
+        : null,
+    pass:
+      pass &&
+      typeof pass.header === 'string' &&
+      typeof pass.credential === 'string' &&
+      PASS_HEADER.test(pass.header) &&
+      HANDLE.test(pass.credential)
+        ? { header: pass.header, credential: pass.credential }
         : null,
   };
 }
@@ -126,12 +145,25 @@ export function watchDue(fwHome: string, w: WatchConfig, now: Date): boolean {
   return !Number.isFinite(at) || now.getTime() - at >= w.every_minutes * 60_000;
 }
 
-async function checkPage(base: string, path: string, timeoutMs: number): Promise<PageCheck> {
+async function checkPage(
+  base: string,
+  path: string,
+  timeoutMs: number,
+  headers: Record<string, string>,
+): Promise<PageCheck> {
   const t0 = Date.now();
   try {
-    const res = await fetch(`${base}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`${base}${path}`, {
+      redirect: 'manual',
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     await res.body?.cancel();
-    return { path, status: res.status, ms: Date.now() - t0, ok: res.status < 400 };
+    const out: PageCheck = { path, status: res.status, ms: Date.now() - t0, ok: res.status < 400 };
+    // Vercel's bot check answers a challenge to a client that can't run it. Say so, so nobody reads it as an outage.
+    if (res.headers.get('x-vercel-mitigated') === 'challenge')
+      out.error = "stopped by the site's own bot check";
+    return out;
   } catch (e) {
     const why = (e as Error)?.name === 'TimeoutError' ? `no answer in ${timeoutMs} ms` : 'could not connect';
     return { path, status: null, ms: null, ok: false, error: why };
@@ -156,7 +188,8 @@ export function judge(
     if (p.ok) continue;
     const before = prev?.pages.find((x) => x.path === p.path);
     if (!before || before.ok) continue;
-    const said = p.status === null ? (p.error ?? 'no answer') : `answered ${p.status}`;
+    const said =
+      p.status === null ? (p.error ?? 'no answer') : `answered ${p.status}${p.error ? ` (${p.error})` : ''}`;
     raised.push({
       id: `down:${p.path}`,
       kind: 'page_down',
@@ -204,8 +237,18 @@ export async function runWatch(o: {
   const w = watchConfig(cfg);
   if (!cfg || !w) return { ok: false, check: null, opened: [], closed: [], tasks: [] };
   const base = (env.FW_FREQUENCY_URL || cfg.site.url).replace(/\/$/, '');
+  const headers: Record<string, string> = {};
+  let pass: WatchCheck['pass'] = 'off';
+  if (w.pass) {
+    try {
+      headers[w.pass.header] = resolveCredential(w.pass.credential, { home: o.fwHome });
+      pass = 'sent';
+    } catch {
+      pass = 'missing';
+    }
+  }
   const [pages, er] = await Promise.all([
-    Promise.all(w.pages.map((p) => checkPage(base, p, w.timeout_ms))),
+    Promise.all(w.pages.map((p) => checkPage(base, p, w.timeout_ms, headers))),
     pullErrors(cfg, o.fwHome, env, now, `${w.every_minutes}m`),
   ]);
   const check: WatchCheck = {
@@ -213,6 +256,7 @@ export async function runWatch(o: {
     pages,
     errors: er.data ? er.data.reduce((s, c) => s + c.hits, 0) : null,
     errors_source: er.status,
+    pass,
   };
   const prior = readHistory(o.fwHome);
   const { raised, unknown } = judge(prior, check, w);

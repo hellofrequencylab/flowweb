@@ -47,6 +47,10 @@
     "alert_seat": {
       "team": "frequency",
       "role": "site-watcher"
+    },
+    "pass": {
+      "header": "x-flowweb-watch",
+      "credential": "crd_sitewatch"
     }
   },
   "security": {

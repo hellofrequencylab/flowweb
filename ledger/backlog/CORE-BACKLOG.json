@@ -4,7 +4,7 @@
     "profile": "core",
     "schema": "ledger-row/1",
     "generated": "2026-11-09",
-    "row_count": 290,
+    "row_count": 291,
     "conventions": {
       "verify_probe": "Same convention as 04-build-plan/backlog.json: 'pnpm probe <path>' runs probes/<path>.probe.ts, a Tier 0 file written before the implementation row starts and never edited by the agent doing the row. Every probe fails today because its target does not exist (a missing probe file exits 2, a missing behaviour exits 1). The probe pack for a milestone is committed by the Owner or a pair session before the milestone's rows start.",
       "status": "All rows start as open. Status lives only in the ledger database (imported with fw ledger sync), never in prose.",
@@ -10276,6 +10276,38 @@
         "probes/MANIFEST.sha256"
       ],
       "origin": "Owner request 2026-12-30 in the DARKLORD project: \"keep approvals on Flowweb\", and \"create flow web agents to systematically bring everything over and re organize it\"; the file sorting engine needs the Owner's yes for each batch."
+    },
+    {
+      "id": "FW-C-292",
+      "title": "The Site watcher gets past the site's own bot check with a secret header",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "S",
+      "lane": "flows",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-275"
+      ],
+      "description": "Since 2026-12-29 21:03 UTC every page check by the Site watcher has been answered 429. That's Vercel's managed bot check stopping a plain fetch, while real browsers get 200. The office read it as all four pages being down. The watch config now names a pass header (x-flowweb-watch) and the credential handle holding its value (crd_sitewatch). Page checks send it, and a frequency-web firewall rule lets that header and value through. The value goes in no file, event or to-do. Each check records whether the header went out (sent, missing or off). A challenged page now says it was stopped by the site's own bot check, so nobody takes it for an outage.",
+      "acceptance": [
+        "With crd_sitewatch on file every page check sends x-flowweb-watch and records pass sent",
+        "The secret is in no watch file",
+        "Without the credential pass is missing and a challenged page names the bot check"
+      ],
+      "verify_probe": "pnpm probe flows/site-watch-pass",
+      "files_hint": [
+        "packages/daemon/src/flows/site-watch.ts",
+        "flows/site-improvement/config.json",
+        "flows/site-improvement/README.md",
+        "ledger/rows/FW-C-292.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/flows/site-watch-pass.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner choice 2026-12-31 on the card \"How should the site watcher get past Vercel's bot check?\" in the thread 'Set up automated web development department': \"Let it through with a secret header\"."
     }
   ]
 }
