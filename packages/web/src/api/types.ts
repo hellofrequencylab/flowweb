@@ -1051,7 +1051,15 @@ export interface WikiPageRow {
   checksum: string;
   /** Stands for everything the page shows; an answer has to name it. */
   seal: string;
+  /** FW-C-294: a correction was made from a text that is in the wiki. */
+  kind: 'new' | 'correction';
   answer: 'yes' | 'no' | null;
+}
+export interface WikiTitle {
+  id: string;
+  title: string;
+  from: string[];
+  pages: number;
 }
 export interface WikiPages extends Envelope {
   configured: boolean;
@@ -1067,6 +1075,7 @@ export interface WikiPages extends Envelope {
   stopped: boolean;
   pages: WikiPageRow[];
   unreadable: number;
+  titles: WikiTitle[];
 }
 export interface WikiPage extends WikiPageRow, Envelope {
   body: string;
@@ -1081,6 +1090,8 @@ export interface WikiPage extends WikiPageRow, Envelope {
     fetched: string | null;
   }[];
   sources_cut: number;
+  base: string | null;
+  changes: { old: string; new: string; url: string }[];
   checks: {
     sentences: number;
     one_source: number;

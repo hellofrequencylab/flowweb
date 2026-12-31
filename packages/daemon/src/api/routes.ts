@@ -147,6 +147,8 @@ export interface ApiDeps {
     page(id: string): unknown;
     pause(body: Row, session: { id: string }): unknown;
     answer(id: string, body: Row, session: { id: string }): unknown;
+    /** FW-C-294: a suggested title. */
+    answerTitle(id: string, body: Row, session: { id: string }): unknown;
   };
 }
 
@@ -721,6 +723,9 @@ function addWikiRoutes(r: Router, { wiki }: ApiDeps, env: (read: () => { data: u
   r.post(`${base}/pause`, ({ req }) => act(req, (body, s) => wiki.pause(body, s)));
   r.post(`${base}/pages/{id}/answer`, ({ req, params }) =>
     act(req, (body, s) => wiki.answer(params.id ?? '', body, s)),
+  );
+  r.post(`${base}/titles/{id}/answer`, ({ req, params }) =>
+    act(req, (body, s) => wiki.answerTitle(params.id ?? '', body, s)),
   );
 }
 

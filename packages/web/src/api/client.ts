@@ -920,6 +920,9 @@ export const api = {
   pauseWiki: (paused: boolean) => post<unknown>('/flows/wiki-pages/pause', { paused }),
   answerWikiPage: (id: string, answer: 'yes' | 'no', seal: string) =>
     post<unknown>(`/flows/wiki-pages/pages/${enc(id)}/answer`, { answer, seal }),
+  /** FW-C-294: a suggested title. */
+  answerWikiTitle: (t: V.WikiTitle, answer: 'yes' | 'no', safety: boolean) =>
+    post<unknown>(`/flows/wiki-pages/titles/${enc(t.id)}/answer`, { title: t.title, answer, safety }),
 
   /** FW-C-072: what's working, from the flow's latest weekly review. */
   async reviewSummary(key: string): Promise<V.ReviewSummary> {
