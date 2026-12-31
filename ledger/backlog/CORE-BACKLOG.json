@@ -10278,6 +10278,38 @@
       "origin": "Owner request 2026-12-30 in the DARKLORD project: \"keep approvals on Flowweb\", and \"create flow web agents to systematically bring everything over and re organize it\"; the file sorting engine needs the Owner's yes for each batch."
     },
     {
+      "id": "FW-C-292",
+      "title": "The Site watcher gets past the site's own bot check with a secret header",
+      "core_milestone": "C1",
+      "phase": 1,
+      "epic": "C1.5 First flow",
+      "priority": "P1",
+      "size": "S",
+      "lane": "flows",
+      "agent_suitability": "pair",
+      "gate": "none",
+      "depends_on": [
+        "FW-C-275"
+      ],
+      "description": "Since 2026-12-29 21:03 UTC every page check by the Site watcher has been answered 429. That's Vercel's managed bot check stopping a plain fetch, while real browsers get 200. The office read it as all four pages being down. The watch config now names a pass header (x-flowweb-watch) and the credential handle holding its value (crd_sitewatch). Page checks send it, and a frequency-web firewall rule lets that header and value through. The value goes in no file, event or to-do. Each check records whether the header went out (sent, missing or off). A challenged page now says it was stopped by the site's own bot check, so nobody takes it for an outage.",
+      "acceptance": [
+        "With crd_sitewatch on file every page check sends x-flowweb-watch and records pass sent",
+        "The secret is in no watch file",
+        "Without the credential pass is missing and a challenged page names the bot check"
+      ],
+      "verify_probe": "pnpm probe flows/site-watch-pass",
+      "files_hint": [
+        "packages/daemon/src/flows/site-watch.ts",
+        "flows/site-improvement/config.json",
+        "flows/site-improvement/README.md",
+        "ledger/rows/FW-C-292.json",
+        "ledger/backlog/CORE-BACKLOG.json",
+        "probes/flows/site-watch-pass.test.ts",
+        "probes/MANIFEST.sha256"
+      ],
+      "origin": "Owner choice 2026-12-31 on the card \"How should the site watcher get past Vercel's bot check?\" in the thread 'Set up automated web development department': \"Let it through with a secret header\"."
+    },
+    {
       "id": "FW-C-293",
       "title": "The Owner follows, pauses and approves the pages a local AI writes for an offline wiki",
       "core_milestone": "C1",

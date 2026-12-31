@@ -29,6 +29,10 @@ Every morning this flow reads where people get stuck on Frequency and ranks the 
    seat (`watch.alert_seat`, the Site watcher in Frequency's office) gets a to-do that runs, and the alert shows
    on `GET /v1/flows/site-improvement` and in every office briefing until a healthy check closes it. Unreadable
    logs count as unknown, never zero. Check now: `POST /v1/flows/site-improvement/watch`.
+   The site's Vercel bot check stops plain page fetches, so the page checks send `watch.pass.header`
+   (`x-flowweb-watch`) with the secret in `watch.pass.credential` (`crd_sitewatch`). The frequency-web firewall
+   has a bypass rule for that header and value. Without the credential the checks still run, `pass` reads
+   `missing`, and a challenged page says "stopped by the site's own bot check" (FW-C-292).
 
 7. **Security** (FW-C-276). Every `security.every_hours` fwd reads Aikido (with `crd_aikido`) and, for each repo
    in `security.repos`, its open Dependabot and code scanning alerts with `gh api`, into one list ranked critical
