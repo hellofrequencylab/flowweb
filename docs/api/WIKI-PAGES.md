@@ -15,7 +15,7 @@ Write `$FW_HOME/wiki-pages/config.json`: `{ "folder": "/absolute/path" }`. Witho
 
 ## What fwd takes from `out/`
 
-It is hostile input: the words began on the open internet. Files are opened without following links and are at most 1 MiB. Counts are whole numbers. Reasons and problems come from fixed lists. A page is shown only when its `checksum` is the SHA-256 of its `body` and the body hides no control, invisible or direction characters. The web page shows the body as plain text: headings, list items and bold, no links. The only links are the sources' own `https` addresses, listed separately.
+It is hostile input: the words began on the open internet. Files are opened without following links and are at most 512 KiB, half of what fwd keeps, so an approved page can always be taken back. Each file is read again only when it changes. Counts are whole numbers. Reasons and problems come from fixed lists. A page is shown only when its `checksum` is the SHA-256 of its `body` and neither the body, the title, the section nor a source's name holds a character nobody can see (control, format and private characters, Hangul fillers). The web page shows the body as plain text: headings, list items and bold, no links. It stands in its own frame, labelled as the draft's own words. The only links are the sources' own addresses, listed separately: `https` websites by name, no sign-ins, ports, numbers or names inside a house. A problem or note this version does not know is shown as "Something else to check".
 
 `status.json`: `{ v: 1, at, state: working | waiting | paused, why, now, minutes_today, counts: { pages, written, approved, waiting, held } }`
 
@@ -24,10 +24,14 @@ It is hostile input: the words began on the open internet. Files are opened with
 ## What fwd writes in `control/`
 
 - `pause/state.json`: `{ v: 1, paused }`. True while the Owner paused it, while the kill switch is on, while the flows are paused, and when those cannot be read. Checked every 15 seconds.
-- `decisions/<id>.json`: `{ v: 1, id, checksum, answer: yes | no, at }`. The program must act only when `checksum` is still that of its draft.
+- `decisions/<id>.json`: `{ v: 1, id, checksum, seal, answer: yes | no, at }`. The program must act only when `checksum` is still that of its draft.
 
-- `approved/<id>.json`: on a yes, the draft exactly as it was read plus `approved: { at: YYYY-MM-DD, checksum }`. The program cannot write here, so it cannot approve its own page. A newer draft leaves it alone. A no to that same text removes it. A reader should call a page approved only when the SHA-256 of `body`, `checksum` and `approved.checksum` are all the same.
+- `approved/<id>.json`: on a yes, what the page showed and nothing else the file held, in the draft's own form, plus `approved: { at: YYYY-MM-DD, checksum, seal }`. The program cannot write here, so it cannot approve its own page. A newer draft leaves it alone. A no to that same text removes it. A reader should call a page approved only when the SHA-256 of `body`, `checksum` and `approved.checksum` are all the same.
+
+**The seal.** fwd makes one SHA-256 over everything a page shows (`JSON.stringify` of the fields) as it reads the file, and an answer has to name it. If the title, a source, a note or the safety mark changes after the page was opened, the answer is refused. `checksum`, over the body alone, stays for the program and for later readers.
 
 Only a paired browser can pause, resume or answer. Each is recorded as an event with the browser session before the file is written. A held page can be turned down but not approved. Nothing is approved while FlowWeb is stopped.
 
 **`control/approved/` is a proposal, not proof.** Pairing keeps web pages and the CLI token from answering, but FlowWeb's own agents run under fwd's account, so one that misbehaves could write these files itself. Whatever puts pages in a wiki should take its own copy, show the Owner what is in it, and add only what a signed-in person presses to add there. Putting pages in a wiki is that separate step and is not part of FlowWeb.
+
+The hosted app cannot reach these pages: the Owner reads and answers them in FlowWeb on the machine itself.

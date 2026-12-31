@@ -6,13 +6,13 @@
 //   <folder>/out/status/status.json   written by the program: counts and one word from WHY
 //   <folder>/out/drafts/<id>.json     written by the program: one page waiting to be read
 //   <folder>/control/pause/state.json written here: { "v": 1, "paused": true | false }
-//   <folder>/control/decisions/<id>.json   written here: the yes or no, bound to the sha256 of the page's text
+//   <folder>/control/decisions/<id>.json   written here: the yes or no, bound to everything the page showed
 //   <folder>/control/approved/<id>.json    written here on a yes: the page as it was read. The program that wrote
 //                                          the page cannot write here, so it cannot approve its own work
 //
 // Everything in out/ is hostile input: its words began on the open internet. Files are opened without following
 // links, sizes are capped, shapes are checked, and the text is only ever shown as plain text. A page whose
-// checksum does not match its text, or that hides control or direction characters, is not shown at all.
+// checksum does not match its text, or that holds a character nobody can see, is not shown at all.
 // The kill switch and the flows' own pause also pause the program. If they cannot be read, that is a pause too.
 import {
   closeSync,
@@ -36,25 +36,20 @@ import { clean } from '../machine/watch.ts';
 
 export const FLOW_KEY = 'wiki-pages';
 const MAX_FILE = 1_048_576;
+/** Smaller than what is kept, so a page that could be approved can always be taken back. */
+const MAX_DRAFT = 524_288;
 const MAX_BODY = 200_000;
 const MAX_PAGES = 1_000;
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
-/** Characters that could make a page read differently from what it says: control, invisible and direction ones. */
-const HIDDEN: [number, number][] = [
-  [0x00, 0x09],
-  [0x0b, 0x1f],
-  [0x7f, 0x9f],
-  [0x200b, 0x200f],
-  [0x2028, 0x202e],
-  [0x2060, 0x2069],
-  [0xfeff, 0xfeff],
-];
-const hides = (text: string): boolean =>
-  Array.from(text).some((ch) => {
-    const c = ch.codePointAt(0) ?? 0;
-    return HIDDEN.some(([from, to]) => c >= from && c <= to);
-  });
+/** What nobody sees or what turns the reading direction: control, format, private and half characters, line and
+ *  paragraph separators, Hangul fillers. A page with one of these anywhere is not shown. New line is fine. */
+const HIDDEN =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: finding control characters is what it is for
+  /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cf}\p{Cs}\p{Co}\u2028\u2029\u115f\u1160\u3164\uffa0]/u;
+/** Names that lead into a house or to this machine, not to a public website. */
+const HOUSE =
+  /\.(?:local|localhost|localdomain|lan|home|internal|intranet|private|corp|arpa|test|example|invalid|onion|ts\.net)$/;
 /** The only reasons the program may give for not working, and the only problems a page may have. */
 const WHY =
   'paused quiet_hours daily_limit too_warm someone_else low_memory ai_away disk_full nothing_due no_index'.split(
@@ -71,6 +66,7 @@ const obj = (x: unknown): Obj => (x && typeof x === 'object' && !Array.isArray(x
 const count = (x: unknown): number =>
   Number.isSafeInteger(x) && (x as number) >= 0 && (x as number) <= 1_000_000 ? (x as number) : 0;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+const str = (x: unknown): string => (typeof x === 'string' ? x : '');
 const time = (x: unknown): string | null => {
   const t = typeof x === 'string' && x.length < 40 ? Date.parse(x) : Number.NaN;
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
@@ -95,8 +91,11 @@ export interface WikiPageRow {
   score: number;
   round: number;
   made: string | null;
+  /** sha256 of the body alone: what the program and later readers compare. */
   checksum: string;
-  /** The Owner's answer to exactly this text, if there is one. */
+  /** sha256 of everything shown, made here from what was read. An answer has to name it. */
+  seal: string;
+  /** The Owner's answer to exactly this page, if there is one. */
   answer: 'yes' | 'no' | null;
 }
 export interface WikiPage extends WikiPageRow {
@@ -111,12 +110,24 @@ export interface WikiPage extends WikiPageRow {
   };
 }
 
-function readJson(path: string): unknown {
+/** The address of a public website, or '' for anything else: no sign-ins, ports, numbers or names in a house. */
+function publicUrl(x: unknown): string {
+  if (typeof x !== 'string' || x.length > 1900 || HIDDEN.test(x)) return '';
+  try {
+    const u = new URL(x);
+    const named = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(u.hostname) && !HOUSE.test(u.hostname);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && named ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function readJson(path: string, most = MAX_FILE): unknown {
   let fd: number | undefined;
   try {
     fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const st = fstatSync(fd);
-    if (!st.isFile() || st.nlink !== 1 || st.size > MAX_FILE) return null;
+    if (!st.isFile() || st.nlink !== 1 || st.size > most) return null;
     return JSON.parse(readFileSync(fd, 'utf8'));
   } catch {
     return null;
@@ -180,38 +191,42 @@ export function syncPause(o: { fwHome: string; stopped: () => boolean }): boolea
 export function statusOf(raw: unknown): WikiStatus | null {
   const s = obj(raw);
   const at = time(s.at);
-  if (s.v !== 1 || !at || !['working', 'waiting', 'paused'].includes(String(s.state))) return null;
+  if (s.v !== 1 || !at || !['working', 'waiting', 'paused'].includes(str(s.state))) return null;
   const c = obj(s.counts);
   return {
     at,
     state: s.state as WikiStatus['state'],
-    why: WHY.includes(String(s.why)) ? String(s.why) : '',
-    now: clean(s.now, 120),
+    why: WHY.includes(str(s.why)) ? str(s.why) : '',
+    now: HIDDEN.test(str(s.now)) ? '' : clean(s.now, 120),
     minutes_today: count(s.minutes_today),
     counts: Object.fromEntries(COUNTS.map((k) => [k, count(c[k])])) as WikiStatus['counts'],
   };
 }
 
 /** One draft file as a page, or null when anything about it is off. */
-export function pageOf(id: string, raw: unknown): Omit<WikiPage, 'answer'> | null {
+export function pageOf(id: string, raw: unknown): Draft | null {
   const d = obj(raw);
   const { body, checksum } = d;
   if (d.v !== 1 || d.id !== id || typeof body !== 'string' || typeof checksum !== 'string') return null;
-  if (!HEX64.test(checksum) || !body || body.length > MAX_BODY || hides(body)) return null;
+  if (!HEX64.test(checksum) || !body || body.length > MAX_BODY || HIDDEN.test(body)) return null;
   if (sha256Hex(body) !== checksum) return null;
+  if ([d.title, d.section, ...list(d.sources).map((x) => obj(x).title)].some((x) => HIDDEN.test(str(x))))
+    return null;
   const c = obj(d.checks);
   const traps = obj(c.traps);
-  const problems = list(d.problems)
-    .map(String)
-    .filter((p) => PROBLEMS.includes(p));
-  return {
+  const problems = PROBLEMS.filter((p) => list(d.problems).includes(p));
+  const notes = NOTES.filter((n) => list(d.notes).includes(n));
+  // A word this version does not know is still said to be there.
+  if (d.notes !== undefined && !(Array.isArray(d.notes) && d.notes.every((n) => NOTES.includes(str(n)))))
+    notes.push('other');
+  const page: Omit<Draft, 'seal'> = {
     id,
     title: clean(d.title, 120) || id,
     section: clean(d.section, 80),
     safety: d.safety !== false, // not said: treat it as safety
-    state: d.state === 'ready' && list(d.problems).length === 0 ? 'ready' : 'held',
+    state: d.state === 'ready' && Array.isArray(d.problems) && d.problems.length === 0 ? 'ready' : 'held',
     problems,
-    notes: NOTES.filter((n) => list(d.notes).includes(n)),
+    notes,
     score: Math.min(100, count(d.score)),
     round: count(d.round),
     made: time(d.made),
@@ -219,11 +234,13 @@ export function pageOf(id: string, raw: unknown): Omit<WikiPage, 'answer'> | nul
     body,
     sources: list(d.sources)
       .slice(0, 60)
-      .flatMap((s) => {
-        const x = obj(s);
-        const url = typeof x.url === 'string' && /^https:\/\/[^\s<>"'`\\]{3,1900}$/.test(x.url) ? x.url : '';
-        return [{ n: count(x.n), url, title: clean(x.title, 200), official: x.official === true }];
-      }),
+      .map(obj)
+      .map((x) => ({
+        n: count(x.n),
+        url: publicUrl(x.url),
+        title: clean(x.title, 200),
+        official: x.official === true,
+      })),
     checks: {
       sentences: count(c.sentences),
       one_source: count(c.one_source),
@@ -232,14 +249,37 @@ export function pageOf(id: string, raw: unknown): Omit<WikiPage, 'answer'> | nul
       traps_caught: count(traps.caught),
     },
   };
+  return { ...page, seal: sha256Hex(JSON.stringify(page)) };
+}
+
+type Draft = Omit<WikiPage, 'answer'>;
+/** What each draft file held, for as long as the file is the same one: every look would read them all otherwise. */
+const seen = new Map<string, { mark: string; page: Draft | null }>();
+
+function readDraft(folder: string, id: string): Draft | null {
+  if (!ID.test(id)) return null;
+  const path = inside(folder, 'out', 'drafts', `${id}.json`);
+  let mark: string;
+  try {
+    const st = lstatSync(path);
+    mark = [st.ino, st.size, st.mtimeMs, st.ctimeMs].join(' ');
+  } catch {
+    seen.delete(path);
+    return null;
+  }
+  const kept = seen.get(path);
+  if (kept?.mark === mark) return kept.page;
+  const page = pageOf(id, readJson(path, MAX_DRAFT));
+  if (seen.size >= 2 * MAX_PAGES) seen.clear();
+  seen.set(path, { mark, page });
+  return page;
 }
 
 export function readPage(folder: string, id: string): WikiPage | null {
-  if (!ID.test(id)) return null;
-  const page = pageOf(id, readJson(inside(folder, 'out', 'drafts', `${id}.json`)));
+  const page = readDraft(folder, id);
   if (!page) return null;
   const a = obj(readJson(inside(folder, 'control', 'decisions', `${id}.json`)));
-  const answered = a.checksum === page.checksum && (a.answer === 'yes' || a.answer === 'no');
+  const answered = a.seal === page.seal && (a.answer === 'yes' || a.answer === 'no');
   return { ...page, answer: answered ? (a.answer as 'yes' | 'no') : null };
 }
 
@@ -318,8 +358,8 @@ export function setPaused(o: By, body: Obj): { paused: boolean } {
 }
 
 /**
- * The Owner's yes or no to one page. `checksum` is the one that was on screen: if the page has changed since,
- * nothing is written. A held page can be turned down but never approved, and nothing is approved while
+ * The Owner's yes or no to one page. `seal` is the one that was on screen and stands for everything shown there: if
+ * any of it has changed since, nothing is written. A held page can be turned down but never approved, and nothing is approved while
  * FlowWeb is stopped. A yes keeps the page as it was read in control/approved/; a later no to that same text
  * takes it away again.
  */
@@ -327,26 +367,30 @@ export function answerPage(o: By, id: string, body: Obj): { id: string; answer: 
   const answer = body.answer;
   if (answer !== 'yes' && answer !== 'no') throw new WikiError('invalid', 'answer must be yes or no');
   const folder = wikiFolder(o.fwHome);
-  const draft = folder && ID.test(id) ? readJson(inside(folder, 'out', 'drafts', `${id}.json`)) : null;
-  const page = pageOf(id, draft);
+  const page = folder ? readDraft(folder, id) : null;
   if (!folder || !page) throw new WikiError('not_found', 'there is no such page to answer');
-  if (body.checksum !== page.checksum)
+  if (body.seal !== page.seal)
     throw new WikiError('stale_hash', 'this page has changed since you opened it. Read it again');
   if (answer === 'yes' && page.state !== 'ready')
     throw new WikiError('conflict', 'this page is held by its own checks and cannot be approved');
   if (answer === 'yes' && o.stopped())
     throw new WikiError('kill_switch_engaged', 'FlowWeb is stopped or paused; nothing can be approved');
   // Written down first: an answer that is not on record must not count.
-  record(o, { page: id, answer, checksum: page.checksum });
+  record(o, { page: id, answer, checksum: page.checksum, seal: page.seal });
   const at = nowIso(new Date());
   const approved = inside(folder, 'control', 'approved');
   const kept = inside(approved, `${id}.json`);
   if (answer === 'no' && obj(obj(readJson(kept)).approved).checksum === page.checksum) unlinkSync(kept);
+  // Only what was shown is kept, in the draft's own form. Anything else the file held was never read by the Owner.
+  const { seal, checks, ...shown } = page;
+  const { traps_sent: sent, traps_caught: caught, ...counts } = checks;
   if (
     answer === 'yes' &&
     !writeControl(approved, `${id}.json`, {
-      ...obj(draft),
-      approved: { at: at.slice(0, 10), checksum: page.checksum },
+      v: 1,
+      ...shown,
+      checks: { ...counts, traps: { sent, caught } },
+      approved: { at: at.slice(0, 10), checksum: page.checksum, seal },
     })
   )
     throw new WikiError('conflict', 'the page could not be kept: the approved folder is missing');
@@ -355,6 +399,7 @@ export function answerPage(o: By, id: string, body: Obj): { id: string; answer: 
       v: 1,
       id,
       checksum: page.checksum,
+      seal,
       answer,
       at,
     })

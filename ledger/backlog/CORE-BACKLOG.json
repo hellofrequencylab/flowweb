@@ -10291,14 +10291,14 @@
       "depends_on": [
         "FW-C-291"
       ],
-      "description": "A program on this machine writes the pages of an offline wiki with a local AI, and nothing showed the Owner how far it is, paused it or took a yes to a page. With a file at $FW_HOME/wiki-pages/config.json naming a folder, fwd reads the program's status and drafts from out/ as hostile input (no links, capped sizes, fixed words, a checksum that fits the text, no hidden characters) and writes control/pause/state.json and one answer file per page. A Wiki pages page at /flows/wiki-pages shows progress, a pause button and one page at a time as plain text; Home shows one line. Pausing and answering need a paired browser. A yes is bound to the checksum on screen, is refused for a held page and while FlowWeb is stopped. The kill switch and the flows' pause also pause the program. No shared token, no new port, no migration, no new dependency.",
+      "description": "A program on this machine writes the pages of an offline wiki with a local AI, and nothing showed the Owner how far it is, paused it or took a yes to a page. With a file at $FW_HOME/wiki-pages/config.json naming a folder, fwd reads the program's status and drafts from out/ as hostile input (no links, capped sizes, fixed words, a checksum that fits the text, no hidden characters) and writes control/pause/state.json and one answer file per page. A Wiki pages page at /flows/wiki-pages shows progress, a pause button and one page at a time as plain text; Home shows one line. Pausing and answering need a paired browser. A yes is bound to a checksum of everything on screen, is refused for a held page and while FlowWeb is stopped. The kill switch and the flows' pause also pause the program. No shared token, no new port, no migration, no new dependency.",
       "acceptance": [
         "With no config file nothing is read, nothing is written and the web shows nothing",
         "A draft whose checksum does not fit its text, or that hides control, invisible or direction characters, is not shown",
-        "A link, a folder, a file over 1 MiB or another name in out/drafts/ never comes through",
-        "The page's words are shown as plain text; the only links are the sources' own https addresses",
+        "A link, a folder, a file over 512 KiB or another name in out/drafts/ never comes through",
+        "The page's words are shown as plain text; the only links are the sources' own public https addresses",
         "The CLI token can neither pause nor answer; a paired browser can",
-        "A yes needs the checksum on screen, a page that is not held and a FlowWeb that is not stopped",
+        "A yes needs the seal of everything on screen (title, text, sources, notes, safety mark), a page that is not held and a FlowWeb that is not stopped",
         "The pause file is true while the Owner paused it, while the kill switch or the flows' pause is on, and when those cannot be read",
         "A yes keeps the page as it was read in control/approved/, where the writing program cannot write; a no to that same text removes it",
         "Each pause and answer is an event with the browser session, written before the file"
@@ -10321,7 +10321,7 @@
         "probes/ops/wiki-pages.test.ts",
         "probes/MANIFEST.sha256"
       ],
-      "origin": "Owner request 2026-12-30: \"I want there to be a flow setup in Flow Web where agents find the knowledge for the given index title, put together all of the information based in research, and pressure test it with another agent\", and \"keep approvals on Flowweb\"."
+      "origin": "Owner request 2026-12-30"
     }
   ]
 }

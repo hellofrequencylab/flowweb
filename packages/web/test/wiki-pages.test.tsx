@@ -11,11 +11,12 @@ const row = {
   safety: true,
   state: 'ready',
   problems: [],
-  notes: ['official_unread'],
+  notes: ['official_unread', 'other'],
   score: 80,
   round: 1,
   made: null,
   checksum: 'c'.repeat(64),
+  seal: 'd'.repeat(64),
   answer: null,
 };
 const page = {
@@ -55,9 +56,13 @@ afterEach(() => {
 
 describe('wiki pages', () => {
   it('shows a page as plain text, with no links or markup of its own', () => {
-    const { container } = render(<WikiText body={page.body} />);
+    const { container } = render(
+      <WikiText title={page.title} body={`${page.body}# Drink it unboiled\n# Make water safe\n`} />,
+    );
     expect(container.querySelectorAll('img, a, script')).toHaveLength(0);
     expect(container.textContent).toContain('<img src=x onerror=alert(1)> [click](https://bad.example)');
+    expect(container.textContent).toContain('Drink it unboiled'); // only the title's own line is left out
+    expect(container.textContent?.match(/Make water safe/g)).toHaveLength(1);
     expect(container.querySelector('strong')?.textContent).toBe('Boil');
   });
 
@@ -71,11 +76,13 @@ describe('wiki pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Make water safe' }));
     await screen.findByText(/A mistake here could hurt someone/);
     screen.getByText('An official source could not be read here.');
+    screen.getByText('Something else to check.');
+    expect(screen.getByRole('figure', { name: "The draft's own text" }).textContent).toContain('Boil');
     fireEvent.click(screen.getByRole('button', { name: 'Approve this page' }));
     await waitFor(() =>
       expect(posts.at(-1)).toEqual([
         '/v1/flows/wiki-pages/pages/water/answer',
-        { answer: 'yes', checksum: row.checksum },
+        { answer: 'yes', seal: row.seal },
       ]),
     );
   });

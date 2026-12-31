@@ -1049,6 +1049,8 @@ export interface WikiPageRow {
   round: number;
   made: string | null;
   checksum: string;
+  /** Stands for everything the page shows; an answer has to name it. */
+  seal: string;
   answer: 'yes' | 'no' | null;
 }
 export interface WikiPages extends Envelope {

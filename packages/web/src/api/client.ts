@@ -918,8 +918,8 @@ export const api = {
     return { data_as_of: e.as_of, ...e.data };
   },
   pauseWiki: (paused: boolean) => post<unknown>('/flows/wiki-pages/pause', { paused }),
-  answerWikiPage: (id: string, answer: 'yes' | 'no', checksum: string) =>
-    post<unknown>(`/flows/wiki-pages/pages/${enc(id)}/answer`, { answer, checksum }),
+  answerWikiPage: (id: string, answer: 'yes' | 'no', seal: string) =>
+    post<unknown>(`/flows/wiki-pages/pages/${enc(id)}/answer`, { answer, seal }),
 
   /** FW-C-072: what's working, from the flow's latest weekly review. */
   async reviewSummary(key: string): Promise<V.ReviewSummary> {

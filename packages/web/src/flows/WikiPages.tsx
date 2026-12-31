@@ -98,14 +98,15 @@ const bold = (text: string): ReactNode[] =>
   text.split('**').map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
 
 /** The page's words. Headings, list items and bold are the only marks; everything else is shown as it is. */
-export function WikiText({ body }: { body: string }) {
+export function WikiText({ title, body }: { title: string; body: string }) {
   return (
     <div className="stack" data-testid="wiki-text">
       {body.split('\n').map((line, i) => {
         const at = `${i}`;
         if (!line.trim()) return null;
         if (line.startsWith('## ')) return <h3 key={at}>{line.slice(3)}</h3>;
-        if (line.startsWith('# ')) return null; // the title is already above
+        if (i === 0 && line === `# ${title}`) return null; // the title is already above
+        if (line.startsWith('# ')) return <h3 key={at}>{line.slice(2)}</h3>;
         if (line.startsWith('- ')) return <p key={at}>• {bold(line.slice(2))}</p>;
         return <p key={at}>{bold(line)}</p>;
       })}
@@ -123,7 +124,7 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
     setBusy(true);
     setError(null);
     try {
-      await api.answerWikiPage(p.id, a, p.checksum);
+      await api.answerWikiPage(p.id, a, p.seal);
       onDone();
     } catch (e) {
       setError(message(e));
@@ -154,9 +155,12 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                   A mistake here could hurt someone. Check the amounts against the sources before you approve.
                 </p>
               )}
+              {p.state === 'held' && p.problems.length === 0 && (
+                <p className="callout callout-warn">Held back by its own checks.</p>
+              )}
               {p.problems.map((x) => (
                 <p key={x} className="callout callout-warn">
-                  Held back. {PROBLEM[x]}
+                  Held back. {PROBLEM[x] ?? 'Something else to check.'}
                 </p>
               ))}
               {p.notes.length > 0 && (
@@ -164,7 +168,7 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                   <strong>Look closer</strong>
                   <ul>
                     {p.notes.map((n) => (
-                      <li key={n}>{NOTE[n]}</li>
+                      <li key={n}>{NOTE[n] ?? 'Something else to check.'}</li>
                     ))}
                   </ul>
                 </div>
@@ -174,7 +178,12 @@ function Reader({ id, onDone, onClose }: { id: string; onDone: () => void; onClo
                 sources disagree: {p.checks.clashes}. Planted mistakes the second agent caught:{' '}
                 {p.checks.traps_caught} of {p.checks.traps_sent}.
               </p>
-              <WikiText body={p.body} />
+              <figure className="panel" style={{ margin: 0 }} aria-label="The draft's own text">
+                <figcaption className="small muted">
+                  The draft's own text, written by the local AI. FlowWeb did not write or check these words.
+                </figcaption>
+                <WikiText title={p.title} body={p.body} />
+              </figure>
               <h3>Open the sources</h3>
               <ul>
                 {p.sources.map((s) => (
